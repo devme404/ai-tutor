@@ -14,6 +14,7 @@ import { BlindTestArena } from '../BlindTestArena.tsx';
 import { LlmEvolutionTimeline } from '../LlmEvolutionTimeline.tsx';
 import { TokenizerMoeCalc } from '../TokenizerMoeCalc.tsx';
 import { EffortQuantStage } from '../stages/ExtraStages.tsx';
+import { BLIND_Q4_METRICS, ZH_TOKENIZER_COUNTS } from '../../data/derivedMetrics.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import {
   InteractiveCanvasShell,
@@ -67,31 +68,31 @@ const EP05_MODAL_TABS: CanvasModalTab[] = [
   { id: 'tok', label: 'BPE 分词对比实验室' },
   { id: 'moe', label: 'KV Cache 显存与 MoE 计算器' },
   { id: 'effort', label: 'max_tokens 与 Reasoning 模拟' },
-  { id: 'blind', label: 'Q4 网页排版盲测擂台' },
+  { id: 'blind', label: 'Q4 微任务排序盲测擂台' },
   { id: 'evo', label: '模型能力演进时间线' },
 ];
 
 const TOKENIZER_DATA = {
   deepseek: {
     name: 'DeepSeek V4.1 词表',
-    tokens: 42,
+    tokens: ZH_TOKENIZER_COUNTS.deepseek,
     ratio: '基准 1.00×',
-    note: '中文高频工程词与双字词合并充分（69 个汉字仅拆为 42 tokens）。',
-    chunks: ['我们需要', '在', '前端', '静态', '网页', '里', '实现', '一个', '离线', '回放', '轨迹', '查看器', '…(42t)'],
+    note: `中文高频工程词与双字词合并充分（${ZH_TOKENIZER_COUNTS.charCount} 个汉字仅拆为 ${ZH_TOKENIZER_COUNTS.deepseek} tokens）。`,
+    chunks: ['我们需要', '在', '前端', '静态', '网页', '里', '实现', '一个', '离线', '回放', '轨迹', '查看器', `…(${ZH_TOKENIZER_COUNTS.deepseek}t)`],
   },
   o200k: {
     name: 'GPT-4o (o200k_base)',
-    tokens: 50,
-    ratio: '+19% vs DeepSeek',
-    note: '20 万大词表明显改善多语言压缩率，69 个汉字切分为 50 tokens。',
-    chunks: ['我们', '需要', '在', '前端', '静态', '网', '页', '里', '实现', '一个', '离线', '回放', '…(50t)'],
+    tokens: ZH_TOKENIZER_COUNTS.o200k,
+    ratio: `+${ZH_TOKENIZER_COUNTS.o200kVsDeepseekPct}% vs DeepSeek`,
+    note: `20 万大词表明显改善多语言压缩率，${ZH_TOKENIZER_COUNTS.charCount} 个汉字切分为 ${ZH_TOKENIZER_COUNTS.o200k} tokens。`,
+    chunks: ['我们', '需要', '在', '前端', '静态', '网', '页', '里', '实现', '一个', '离线', '回放', `…(${ZH_TOKENIZER_COUNTS.o200k}t)`],
   },
   cl100k: {
     name: '旧词表 cl100k_base',
-    tokens: 76,
-    ratio: '+81% vs DeepSeek · +52% vs o200k',
+    tokens: ZH_TOKENIZER_COUNTS.cl100k,
+    ratio: `+${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}% vs DeepSeek · +${ZH_TOKENIZER_COUNTS.cl100kVsO200kPct}% vs o200k`,
     note: '大量生僻汉字退化成多字节 UTF-8 碎片，同一段中文请求成本直接多出近一倍。',
-    chunks: ['我', '们', '需', '要', '在', '前', '端', '静', '态', '网', '页', '里', '实', '现', '…(76t)'],
+    chunks: ['我', '们', '需', '要', '在', '前', '端', '静', '态', '网', '页', '里', '实', '现', `…(${ZH_TOKENIZER_COUNTS.cl100k}t)`],
   },
 };
 
@@ -124,7 +125,7 @@ const ARCH_PRESETS = {
 
 function getCaptionEp05(t: number): string {
   if (t < 22.0) {
-    return '同样的 69 字中文需求，DeepSeek 词表切为 42 tokens，o200k 为 50 tokens，而旧词表 cl100k_base 膨胀到 76 tokens（+81%）。';
+    return `同样的 ${ZH_TOKENIZER_COUNTS.charCount} 字中文需求，DeepSeek 词表切为 ${ZH_TOKENIZER_COUNTS.deepseek} tokens，o200k 为 ${ZH_TOKENIZER_COUNTS.o200k} tokens，而旧词表 cl100k_base 膨胀到 ${ZH_TOKENIZER_COUNTS.cl100k} tokens（+${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%）。`;
   }
   if (t < 44.0) {
     return '32B Q4 模型权重固定占 18GB；上下文拉到 32k 时 KV Cache 涨到 8GB（合计 26GB），直接撑爆 24GB 显卡。EP 02 的缓存正是复用这些 KV 张量。';
@@ -133,7 +134,8 @@ function getCaptionEp05(t: number): string {
     return '生成阶段每秒吐字速度近似「显存带宽 ÷ 单 Token 激活权重」：量化缩小体积，MoE 只激活 37B/671B 参数。';
   }
   if (t < 82.0) {
-    return '盲测 Q4 实测：Flash (low) 配详尽排版提示写出完整 4,457 字符网页仅花 $0.0054；Pro (high) 极简提示花 $0.0164 却跑偏。';
+    const { A, B, C } = BLIND_Q4_METRICS.bySlot;
+    return `盲测 Q4（V8 微任务排序 1→2→3→5→4）三方均答对：Slot A 排版诱导输出 ${A.charCount.toLocaleString()} 字花 $${A.costUsd.toFixed(4)}；Slot B Pro(high) 仅 ${B.charCount} 字却烧了 ${B.reasoningTokens.toLocaleString()} 隐藏思考（$${B.costUsd.toFixed(4)} / ${B.totalSecStr}s）；Slot C Flash(high) 仅 $${C.costUsd.toFixed(4)} 最稳。`;
   }
   return '若设置 max_tokens=350 且开启高思考，内部 reasoning_tokens 可能先吃光全部额度，导致可见正文为空。';
 }
@@ -225,9 +227,9 @@ export function Ep05InteractiveCanvas({
               <span className="text-[12px] text-stone-500 px-2">切换分词词表：</span>
               {(
                 [
-                  ['deepseek', 'DeepSeek (42t)'],
-                  ['o200k', 'GPT-4o o200k (50t)'],
-                  ['cl100k', 'cl100k_base (76t · +81%)'],
+                  ['deepseek', `DeepSeek (${ZH_TOKENIZER_COUNTS.deepseek}t)`],
+                  ['o200k', `GPT-4o o200k (${ZH_TOKENIZER_COUNTS.o200k}t)`],
+                  ['cl100k', `cl100k_base (${ZH_TOKENIZER_COUNTS.cl100k}t · +${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%)`],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -456,9 +458,9 @@ export function Ep05InteractiveCanvas({
                 <div className="col-span-5 rounded-2xl bg-white border border-stone-200 p-5 flex flex-col justify-center gap-3.5">
                   {(
                     [
-                      ['deepseek', 'DeepSeek V4.1', 42, 'bg-emerald-600'],
-                      ['o200k', 'GPT-4o o200k_base', 50, 'bg-sky-600'],
-                      ['cl100k', 'cl100k_base', 76, 'bg-rose-600'],
+                      ['deepseek', 'DeepSeek V4.1', ZH_TOKENIZER_COUNTS.deepseek, 'bg-emerald-600'],
+                      ['o200k', 'GPT-4o o200k_base', ZH_TOKENIZER_COUNTS.o200k, 'bg-sky-600'],
+                      ['cl100k', 'cl100k_base', ZH_TOKENIZER_COUNTS.cl100k, 'bg-rose-600'],
                     ] as const
                   ).map(([id, label, count, color]) => (
                     <div key={id} className="space-y-1">
@@ -471,7 +473,7 @@ export function Ep05InteractiveCanvas({
                       <div className="h-4 rounded-full bg-stone-100 overflow-hidden">
                         <div
                           style={{
-                            width: `${(count / 76) * 100 * Math.max(0.4, overrideProg)}%`,
+                            width: `${(count / ZH_TOKENIZER_COUNTS.cl100k) * 100 * Math.max(0.4, overrideProg)}%`,
                           }}
                           className={`h-full rounded-full transition-all duration-500 ${color}`}
                         />
@@ -688,12 +690,12 @@ export function Ep05InteractiveCanvas({
             <div className="flex items-end justify-between border-b border-stone-200 pb-3">
               <div>
                 <div className="text-[12px] font-mono uppercase tracking-wider text-stone-500">
-                  EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 网页排版实测) &amp; REASONING 预算
+                  EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 V8 微任务顺序实测 1→2→3→5→4) &amp; REASONING 预算
                 </div>
                 <h2 className="text-[26px] font-bold text-stone-900 mt-0.5">
                   {mode === 'trunc'
                     ? '警惕 max_tokens 陷阱：思考 Token 会先耗尽输出配额'
-                    : '贵的模型不一定赢：清晰约束比盲目开高档推理更决定成品质量'}
+                    : '全员答对仍差 8.2 倍成本：警惕风格诱导膨胀与隐形思考税'}
                 </h2>
               </div>
               <button
@@ -711,29 +713,29 @@ export function Ep05InteractiveCanvas({
                   {
                     slot: '候选 A',
                     model: 'Flash (low) + 详尽排版提示',
-                    chars: '4,457 字符',
-                    reasoning: '2,761 reasoning · 34.6s',
-                    cost: '$0.005372',
-                    verdict: '结构完整、可直接渲染运行的单页应用',
-                    winner: true,
+                    chars: `${BLIND_Q4_METRICS.bySlot.A.charCount.toLocaleString()} 字符`,
+                    reasoning: `${BLIND_Q4_METRICS.bySlot.A.reasoningTokens.toLocaleString()} reasoning · ${BLIND_Q4_METRICS.bySlot.A.totalSecStr}s`,
+                    cost: `$${BLIND_Q4_METRICS.bySlot.A.costUsd.toFixed(6)}`,
+                    verdict: '结论正确（1→2→3→5→4），但详尽排版要求制造了大量低价值长篇输出',
+                    winner: false,
                   },
                   {
                     slot: '候选 B',
-                    model: 'Pro (high) + 极简提示',
-                    chars: '109 字符',
-                    reasoning: '7,382 reasoning · 81.7s',
-                    cost: '$0.016367',
-                    verdict: '花费 3 倍账单和 81.7 秒，只吐出极简占位文本',
+                    model: 'Pro (high) + 极简 3–5 行提示',
+                    chars: `${BLIND_Q4_METRICS.bySlot.B.charCount.toLocaleString()} 字符`,
+                    reasoning: `${BLIND_Q4_METRICS.bySlot.B.reasoningTokens.toLocaleString()} reasoning · ${BLIND_Q4_METRICS.bySlot.B.totalSecStr}s`,
+                    cost: `$${BLIND_Q4_METRICS.bySlot.B.costUsd.toFixed(6)}`,
+                    verdict: '结论同样正确且表面最简短，但背后隐形思考税高达 7,382t（最贵最慢）',
                     winner: false,
                   },
                   {
                     slot: '候选 C',
-                    model: 'Flash (high)',
-                    chars: '694 字符',
-                    reasoning: '1,431 reasoning · 14.4s',
-                    cost: '$0.001985',
-                    verdict: '仅提供基础骨架，缺少详细交互样式',
-                    winner: false,
+                    model: 'Flash (high) · 无风格滤镜',
+                    chars: `${BLIND_Q4_METRICS.bySlot.C.charCount.toLocaleString()} 字符`,
+                    reasoning: `${BLIND_Q4_METRICS.bySlot.C.reasoningTokens.toLocaleString()} reasoning · ${BLIND_Q4_METRICS.bySlot.C.totalSecStr}s`,
+                    cost: `$${BLIND_Q4_METRICS.bySlot.C.costUsd.toFixed(6)}`,
+                    verdict: '结论准确、推理精炼、耗时短且费用最低，是日常编码与逻辑题首选主力档',
+                    winner: true,
                   },
                 ].map((cand) => (
                   <div

@@ -21,10 +21,10 @@ export interface LabCatalogEntry {
 export const ALL_LABS: LabCatalogEntry[] = [
   { id: 'snowball-bill', label: '多轮发包与缓存模拟器', epCode: 'EP 02', slug: '02-context-cache', labTabId: 'cost' },
   { id: 'attention-cache', label: '注意力分散与 Cache 扫描', epCode: 'EP 02', slug: '02-context-cache', labTabId: 'cache' },
-  { id: 'agent-loop', label: 'Agent 护栏与工具阶梯', epCode: 'EP 03', slug: '03-agent-harness', labTabId: 'mini-agent' },
+  { id: 'agent-loop', label: 'Agent 护栏与工具阶梯', epCode: 'EP 03', slug: '03-agent-harness', labTabId: 'mini' },
   { id: 'vision-eval', label: '15 图多模态 Eval 评测', epCode: 'EP 04', slug: '05-extensions', labTabId: 'vision' },
-  { id: 'llm-evolution', label: '4 阶段模型能力演进', epCode: 'EP 05', slug: '01-llm-basics', labTabId: 'evolution' },
-  { id: 'tokenizer-moe', label: '分词对照与 KV 显存计算', epCode: 'EP 05', slug: '01-llm-basics', labTabId: 'tokenizer' },
+  { id: 'llm-evolution', label: '4 阶段模型能力演进', epCode: 'EP 05', slug: '01-llm-basics', labTabId: 'evo' },
+  { id: 'tokenizer-moe', label: '分词对照与 KV 显存计算', epCode: 'EP 05', slug: '01-llm-basics', labTabId: 'tok' },
   { id: 'blind-test', label: '4 题盲测对比', epCode: 'EP 05', slug: '01-llm-basics', labTabId: 'blind' },
   { id: 'vibe-race', label: 'Vibe vs. Spec 消耗对比', epCode: 'EP 06', slug: '04-build-with-agent', labTabId: 'race' },
 ];

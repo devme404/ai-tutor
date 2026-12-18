@@ -440,7 +440,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
         summary:
           '避开 `max_tokens: 350` 被思考链吃光正式输出的陷阱，并用盲测 Q4 的真实三方账单（A `$0.0054` vs B `$0.0164` vs C `$0.0020`）看懂“隐形推理开销”与模型分级原则。',
         bullets: [
-          'Q4 实录里仅 109 字符的 Slot B 背后烧了 `7,382` 个 `reasoning_tokens`（成本反贵 3 倍）；Flash (low) + 详尽提示的 Slot A 写出 4,457 字符完整网页仅 `$0.0054`。',
+          'Q4（V8 微任务排序 `1→2→3→5→4`）三方全员答对：Slot B（Pro high）仅输出 109 字却烧了 `7,382` 个隐藏 `reasoning_tokens`（`$0.0164` / 81.7s）；Slot A（Flash low + 详尽排版提示）输出 4,457 字花 `$0.0054`；无风格滤镜的 Slot C（Flash high）仅 `$0.0020` / 14.4s。',
         ],
       },
     ],

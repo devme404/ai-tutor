@@ -13,6 +13,7 @@ import { CodeVisualEmbed } from '../CodeVisualEmbed.tsx';
 import { TraceViewer } from '../TraceViewer.tsx';
 import { VisionEvalBoard } from '../VisionEvalBoard.tsx';
 import { assetUrl } from '../../lib/assets.ts';
+import { VISION_EVAL_METRICS, WORKFLOW_METRICS } from '../../data/derivedMetrics.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import {
   InteractiveCanvasShell,
@@ -68,60 +69,61 @@ const EP04_MODAL_TABS: CanvasModalTab[] = [
   { id: 'workflow', label: '确定性 Workflow 完整轨迹' },
 ];
 
-const VISION_TILES = Array.from({ length: 15 }, (_, idx) => {
-  const num = String(idx + 1).padStart(2, '0');
-  const isErrorSecret = num === '03';
-  return {
-    num,
-    isErrorSecret,
-    tag: isErrorSecret ? 'error_screenshot · 含密钥' : idx % 3 === 0 ? 'ui_screen' : 'code_diff',
-  };
-});
+const VISION_TILES = VISION_EVAL_METRICS.groundTruth.map((item) => ({
+  num: item.id,
+  category: item.category,
+  hasSecret: item.has_secret,
+  description: item.description,
+}));
+
+const wfStepCosts = WORKFLOW_METRICS.stepCosts;
+const fmtCost = (idx: number, fallback: string) =>
+  wfStepCosts[idx] ? `$${wfStepCosts[idx].costUsd.toFixed(6)}` : fallback;
 
 const PARSE_BUDGET_NODES = [
   {
     id: 'n1',
     name: '节点 1 · 拆解器',
-    cost: '$0.000624',
+    cost: fmtCost(0, '$0.000624'),
     status: 'pass',
     summary: '输出 JSON 规格：支持 $/¥ 与千分位逗号，负数/非法字符/非字符串必须 throw Error。',
   },
   {
     id: 'n2-v1',
     name: '节点 2 · 生成器 #1',
-    cost: '$0.003063',
+    cost: fmtCost(1, '$0.003063'),
     status: 'warn',
     summary: '正则使用 [\\d,]* 并直接调用 raw.trim()，存在格式与类型边界漏洞。',
   },
   {
     id: 'n3-v1',
     name: '节点 3 · 独立校验器 #1',
-    cost: '$0.002069',
+    cost: fmtCost(2, '$0.002069'),
     status: 'fail',
     summary: '打回重写（approved=false）：允许 $1,,000/$12,34，且 null/NaN 抛出 TypeError 而非 Error。',
   },
   {
     id: 'n2-v2',
     name: '节点 2 · 生成器 #2',
-    cost: '$0.002152',
+    cost: fmtCost(3, '$0.002152'),
     status: 'pass',
     summary: '增加 typeof raw !== "string" 守卫与严格千分位 (?:\\d{1,3}(?:,\\d{3})+|\\d+) 正则。',
   },
   {
     id: 'n3-v2',
     name: '节点 3 · 独立校验器 #2',
-    cost: '$0.008787',
+    cost: fmtCost(4, '$0.008787'),
     status: 'pass',
-    summary: '独立校验通过（approved=true，issues: []），累计 16,211 tokens · $0.016695。',
+    summary: `独立校验通过（approved=true，issues: []），累计 ${WORKFLOW_METRICS.totalTokens.toLocaleString()} tokens · $${WORKFLOW_METRICS.totalCostUsd.toFixed(6)}。`,
   },
 ];
 
 function getCaptionEp04(t: number): string {
   if (t < 11.0) {
-    return '15 张混合截图测试中，模糊提示词 v1 虽然便宜（$0.0094），但因缺少结构化字段约束导致 0/15 通过。';
+    return `${VISION_EVAL_METRICS.v1.total} 张混合截图测试中，模糊提示词 v1 虽然便宜（$${VISION_EVAL_METRICS.v1.costUsd.toFixed(4)}），但因缺少结构化字段约束导致 ${VISION_EVAL_METRICS.v1.score}/${VISION_EVAL_METRICS.v1.total} 通过。`;
   }
   if (t < 22.0) {
-    return '改为明确 JSON Schema + #03 密钥识别边界规则（v2）后，总价仅 $0.0102，评测通过率升至 15/15。';
+    return `改为明确 JSON Schema + #03 密钥识别边界规则（v2）后，总价仅 $${VISION_EVAL_METRICS.v2.costUsd.toFixed(4)}，评测通过率升至 ${VISION_EVAL_METRICS.v2.score}/${VISION_EVAL_METRICS.v2.total}。`;
   }
   if (t < 42.0) {
     return '生成复杂前端图表或科普页面时，让模型专注输出 JSON 数据、由确定性前端代码渲染布局，能稳定保住 Prefix Cache。';
@@ -213,7 +215,7 @@ export function Ep04InteractiveCanvas({
                     : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
                 }`}
               >
-                v1 模糊提示 (0/15 · $0.0094)
+                {`v1 模糊提示 (${VISION_EVAL_METRICS.v1.score}/${VISION_EVAL_METRICS.v1.total} · $${VISION_EVAL_METRICS.v1.costUsd.toFixed(4)})`}
               </button>
               <button
                 type="button"
@@ -228,7 +230,7 @@ export function Ep04InteractiveCanvas({
                     : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
                 }`}
               >
-                v2 Schema + 边界规则 (15/15 · $0.0102)
+                {`v2 Schema + 边界规则 (${VISION_EVAL_METRICS.v2.score}/${VISION_EVAL_METRICS.v2.total} · $${VISION_EVAL_METRICS.v2.costUsd.toFixed(4)})`}
               </button>
             </div>
           );
@@ -344,7 +346,9 @@ export function Ep04InteractiveCanvas({
                       : 'bg-rose-50 border border-rose-200 text-rose-800'
                   }`}
                 >
-                  {isV2 ? 'v2：15 / 15 通过 · $0.0102' : 'v1：0 / 15 通过 · $0.0094'}
+                  {isV2
+                    ? `v2：${VISION_EVAL_METRICS.v2.score} / ${VISION_EVAL_METRICS.v2.total} 通过 · $${VISION_EVAL_METRICS.v2.costUsd.toFixed(4)}`
+                    : `v1：${VISION_EVAL_METRICS.v1.score} / ${VISION_EVAL_METRICS.v1.total} 通过 · $${VISION_EVAL_METRICS.v1.costUsd.toFixed(4)}`}
                 </span>
               </div>
 
@@ -354,10 +358,12 @@ export function Ep04InteractiveCanvas({
                   <div className="flex items-center justify-between text-[13px] font-bold text-stone-900 mb-2">
                     <span className="flex items-center gap-2">
                       <ImageIcon className="w-4 h-4 text-stone-600" />
-                      15 张待检测试截图样本矩阵
+                      {VISION_EVAL_METRICS.v2.total} 张待检测试截图样本矩阵
                     </span>
                     <span className="font-mono text-[12px] text-stone-500">
-                      {isV2 ? '15 PASS / 0 FAIL' : '0 PASS / 15 FAIL (缺必需字段或误判)'}
+                      {isV2
+                        ? `${VISION_EVAL_METRICS.v2.score} PASS / ${VISION_EVAL_METRICS.v2.total - VISION_EVAL_METRICS.v2.score} FAIL`
+                        : `${VISION_EVAL_METRICS.v1.score} PASS / ${VISION_EVAL_METRICS.v1.total - VISION_EVAL_METRICS.v1.score} FAIL (中文枚举不匹配)`}
                     </span>
                   </div>
 
@@ -365,8 +371,9 @@ export function Ep04InteractiveCanvas({
                     {VISION_TILES.map((tile) => (
                       <div
                         key={tile.num}
+                        title={tile.description}
                         className={`rounded-xl border p-2.5 flex flex-col justify-between transition-all ${
-                          tile.isErrorSecret
+                          tile.hasSecret
                             ? 'bg-amber-50 border-amber-400 ring-1 ring-amber-300'
                             : isV2
                               ? 'bg-emerald-50/70 border-emerald-300'
@@ -382,7 +389,7 @@ export function Ep04InteractiveCanvas({
                           )}
                         </div>
                         <div className="text-[10.5px] font-mono text-stone-600 mt-1.5 truncate">
-                          {tile.isErrorSecret ? 'has_secret=true' : tile.tag}
+                          {tile.hasSecret ? `${tile.category} · 含密钥` : tile.category}
                         </div>
                       </div>
                     ))}
@@ -390,7 +397,7 @@ export function Ep04InteractiveCanvas({
 
                   <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between text-[12px] text-stone-600">
                     <span>
-                      费用差仅 <code className="font-mono">$0.0008</code>，决定成败的是输出 Schema 与边界说明。
+                      费用差仅 <code className="font-mono">${VISION_EVAL_METRICS.costDeltaUsd.toFixed(4)}</code>，决定成败的是输出 Schema 与边界说明。
                     </span>
                     <button
                       type="button"
@@ -540,7 +547,7 @@ export function Ep04InteractiveCanvas({
                   </h2>
                 </div>
                 <span className="font-mono text-[13px] text-stone-700 font-semibold">
-                  总计 16,211 tokens · $0.016695
+                  总计 {WORKFLOW_METRICS.totalTokens.toLocaleString()} tokens · ${WORKFLOW_METRICS.totalCostUsd.toFixed(6)}
                 </span>
               </div>
 
