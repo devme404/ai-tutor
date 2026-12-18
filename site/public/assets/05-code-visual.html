@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Cache · 前缀命中 vs 失效</title>
+<style>
+  * { box-sizing: border-box; }
+
+  html, body { min-height: 100%; }
+
+  body {
+    margin: 0;
+    padding: 16px 14px 26px;
+    background: #070b14 radial-gradient(1200px 520px at 50% -6%, #14243f 0%, #070b14 62%) no-repeat fixed;
+    color: #e6edf7;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app { max-width: 1000px; margin: 0 auto; }
+
+  /* ---------- Header ---------- */
+  .head { margin-bottom: 14px; }
+  .head h1 {
+    margin: 0 0 6px;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: .2px;
+    background: linear-gradient(90deg, #7dd3fc, #a78bfa 52%, #34d399);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .head .sub {
+    margin: 0;
+    font-size: 12.5px;
+    color: #7c8daa;
+    line-height: 1.5;
+  }
+
+  /* ---------- Controls ---------- */
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 22px;
+    padding: 16px 18px 14px;
+    margin-bottom: 14px;
+    border: 1px solid #1c2842;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #0f1728, #0c1322);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  }
+
+  .ctrl-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+  .ctrl-label { font-size: 12.5px; color: #9fb0c9; }
+  .ctrl-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: #7dd3fc;
+  }
+
+  .rng {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+    display: block;
+  }
+  .rng-pos { background: linear-gradient(90deg, #f59e0b, #eab308 46%, #10b981); }
+  .rng-len { background: linear-gradient(90deg, #1d4ed8, #38bdf8); }
+
+  .rng::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #0b1220;
+    border: 3px solid #e2e8f0;
+    box-shadow: 0 0 0 4px rgba(56, 189, 248, .16), 0 2px 8px rgba(0, 0, 0, .6);
+    cursor: pointer;
+    transition: box-shadow .15s;
+  }
+  .rng::-webkit-slider-thumb:hover {
+    box-shadow: 0 0 0 6px rgba(56, 189, 248, .22), 0 2px 10px rgba(0, 0, 0, .7);
+  }
+  .rng::-moz-range-thumb {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #0b1220;
+    border: 3px solid #e2e8f0;
+    box-shadow: 0 0 0 4px rgba(56, 189, 248, .16), 0 2px 8px rgba(0, 0, 0, .6);
+    cursor: pointer;
+  }
+
+  .ctrl-hint {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 10.5px;
+    color: #5d6d88;
+  }
+
+  .btn-row {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .2s, background .2s, color .2s, border-color .2s;
+  }
+  .btn-primary {
+    color: #fff;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    box-shadow: 0 6px 20px rgba(56, 189, 248, .28);
+  }
+  .btn-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 9px 26px rgba(56, 189, 248, .42);
+  }
+  .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-ghost {
+    background: #16203a;
+    color: #94a6c0;
+    border-color: #22304f;
+  }
+  .btn-ghost:hover { color: #e6edf7; border-color: #31446b; }
+
+  /* ---------- Stage ---------- */
+  .stage {
+    position: relative;
+    padding: 10px 10px 12px;
+    margin-bottom: 14px;
+    border: 1px solid #1c2842;
+    border-radius: 14px;
+    overflow: hidden;
+    background:
+      radial-gradient(680px 200px at 50% 0%, rgba(56, 189, 248, .07), transparent 72%),
+      linear-gradient(180deg, #0d1424, #0a101c);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  }
+  .stage::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(56, 189, 248, .045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56, 189, 248, .045) 1px, transparent 1px);
+    background-size: 28px 28px;
+    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, .85), transparent 85%);
+    mask-image: linear-gradient(180deg, rgba(0, 0, 0, .85), transparent 85%);
+  }
+
+  .stage svg {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .legend {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 18px;
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: #8797b3;
+  }
+  .lg { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .d-hit { background: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, .95); }
+  .d-miss { background: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, .95); }
+  .d-pending { background: #1e2a44; border: 1px solid #2b3a5a; }
+
+  .status {
+    position: relative;
+    z-index: 1;
+    margin-top: 9px;
+    padding: 6px;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 12.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #8fa2bf;
+    transition: color .2s;
+  }
+  .status.hit  { color: #34d399; text-shadow: 0 0 12px rgba(52, 211, 153, .5); }
+  .status.miss { color: #fbbf24; text-shadow: 0 0 12px rgba(251, 191, 36, .45); }
+  .status.done { color: #7dd3fc; text-shadow: 0 0 12px rgba(125, 211, 252, .45); }
+
+  /* ---------- Metrics ---------- */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .metric {
+    position: relative;
+    overflow: hidden;
+    padding: 13px 15px 13px 17px;
+    border: 1px solid #1c2842;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #0f1728, #0b111f);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .3);
+  }
+  .metric::after {
+    content: '';
+    position: absolute;
+    left: 0; top: 0;
+    width: 3px; height: 100%;
+    background: var(--accent, #38bdf8);
+    opacity: .9;
+  }
+  .mlabel { font-size: 11.5px; color: #8b9bb4; letter-spacing: .3px; }
+  .mval {
+    margin-top: 7px;
+    font-size: 25px;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: -.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .msub { margin-top: 5px; font-size: 10.5px; color: #5d6d88; }
+
+  /* ---------- SVG block styles ---------- */
+  .blk {
+    fill: #151f35;
+    stroke: #223052;
+    stroke-width: 1;
+    transition: fill .16s ease, stroke .16s ease, filter .22s ease;
+  }
+  .blk.hit {
+    fill: #0f9d6e;
+    stroke: #34d399;
+    filter: drop-shadow(0 0 5px rgba(16, 185, 129, .75));
+  }
+  .blk.miss {
+    fill: #d97706;
+    stroke: #fbbf24;
+    filter: drop-shadow(0 0 5px rgba(245, 158, 11, .7));
+  }
+  .blk.hit.active {
+    fill: #6ee7b7;
+    stroke: #ecfdf5;
+    filter: drop-shadow(0 0 12px rgba(52, 211, 153, 1));
+  }
+  .blk.miss.active {
+    fill: #fcd34d;
+    stroke: #fffbeb;
+    filter: drop-shadow(0 0 12px rgba(251, 191, 36, 1));
+  }
+
+  @media (max-width: 700px) {
+    .controls { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: 1fr; }
+    .head h1 { font-size: 17px; }
+    .mval { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="head">
+    <h1>Prompt Cache · 前缀命中 vs 失效</h1>
+    <p class="sub">第 2 轮请求的 Prefill 过程模拟 —— 一旦前缀中某个 Token 发生变化，其后的所有 Token 都将失去缓存，必须重新计算。</p>
+  </header>
+
+  <section class="controls">
+    <div class="ctrl">
+      <div class="ctrl-head">
+        <span class="ctrl-label">前缀变更位置 (Token Index)</span>
+        <span class="ctrl-val" id="posVal">85%</span>
+      </div>
+      <input type="range" id="posSlider" class="rng rng-pos" min="0" max="100" step="1" value="85">
+      <div class="ctrl-hint">
+        <span>0% · 改动第 1 行时间戳</span>
+        <span>100% · 前缀完全不变</span>
+      </div>
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-head">
+        <span class="ctrl-label">上下文总长度 (Tokens)</span>
+        <span class="ctrl-val" id="lenVal">8,000</span>
+      </div>
+      <input type="range" id="lenSlider" class="rng rng-len" min="2000" max="16000" step="500" value="8000">
+      <div class="ctrl-hint">
+        <span>2,000</span>
+        <span>16,000</span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="playBtn" class="btn btn-primary">▶ 播放第 2 轮请求 Prefill 过程</button>
+      <button id="resetBtn" class="btn btn-ghost">↺ 重置</button>
+    </div>
+  </section>
+
+  <section class="stage">
+    <svg viewBox="0 0 900 142" preserveAspectRatio="xMidYMid meet" aria-label="Token 缓存命中示意">
+      <g id="gBrackets"></g>
+      <g id="gBlocks"></g>
+      <g id="gMarker"></g>
+    </svg>
+
+    <div class="legend">
+      <span class="lg"><i class="dot d-hit"></i>Cache Hit · 复用 KV（0.02× 耗时）</span>
+      <span class="lg"><i class="dot d-miss"></i>Cache Miss · 重新 Prefill</span>
+      <span class="lg"><i class="dot d-pending"></i>待处理</span>
+    </div>
+
+    <div class="status" id="status">待播放 · 点击按钮开始第 2 轮 Prefill</div>
+  </section>
+
+  <section class="metrics">
+    <div class="metric" style="--accent:#10b981">
+      <div class="mlabel">缓存命中率</div>
+      <div class="mval" id="hitRate" style="color:#34d399">85.0%</div>
+      <div class="msub" id="hitRateSub">—</div>
+    </div>
+    <div class="metric" style="--accent:#38bdf8">
+      <div class="mlabel">模拟 TTFT</div>
+      <div class="mval" id="ttft" style="color:#7dd3fc">—</div>
+      <div class="msub" id="ttftSub">—</div>
+    </div>
+    <div class="metric" style="--accent:#f59e0b">
+      <div class="mlabel">模拟输入费用</div>
+      <div class="mval" id="cost" style="color:#fbbf24">—</div>
+      <div class="msub" id="costSub">—</div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var NS = 'http://www.w3.org/2000/svg';
+
+  /* ---------- 布局常量（viewBox 坐标系） ---------- */
+  var VB_W = 900, VB_H = 142;
+  var PAD_X = 16;
+  var INNER_W = VB_W - PAD_X * 2;      /* 868 */
+  var N_BLOCKS = 56;
+  var GAP = 2;
+  var BW = (INNER_W - GAP * (N_BLOCKS - 1)) / N_BLOCKS;
+  var BY = 46, BH = 56;
+  var STATIC_RATIO = 0.85;             /* 静态文档区占比 */
+
+  /* ---------- 模拟参数 ---------- */
+  var RATE = 9000;          /* 未命中 Token 的 Prefill 吞吐：tokens / 秒 */
+  var HIT_FACTOR = 0.02;    /* 命中 Token 仅消耗 2% 的等效计算时间 */
+  var BASE_MS = 40;         /* 网络 + 调度基础延迟 */
+  var PRICE_M = 15;         /* 输入单价：$/1M tokens */
+  var CACHE_READ = 0.1;     /* 缓存读取折扣：10% 原价 */
+
+  /* ---------- DOM ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+
+  var posSlider = $('posSlider'), lenSlider = $('lenSlider');
+  var playBtn = $('playBtn'), resetBtn = $('resetBtn');
+  var gBlocks = $('gBlocks'), gBrackets = $('gBrackets'), gMarker = $('gMarker');
+  var statusEl = $('status');
+  var hitRateEl = $('hitRate'), ttftEl = $('ttft'), costEl = $('cost');
+  var hitRateSub = $('hitRateSub'), ttftSub = $('ttftSub'), costSub = $('costSub');
+  var posVal = $('posVal'), lenVal = $('lenVal');
+
+  var blocks = [];
+  var state = {
+    total: 8000,
+    ratio: 0.85,
+    changeTok: 6800,
+    hitTok: 6800,
+    missTok: 1200,
+    savePct: 0
+  };
+  var playing = false;
+  var raf = null;
+
+  /* ---------- 工具 ---------- */
+  function mk(tag, attrs) {
+    var el = document.createElementNS(NS, tag);
+    for (var k in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, k)) {
+        el.setAttribute(k, attrs[k]);
+      }
+    }
+    return el;
+  }
+
+  function fmt(n) {
+    return Math.round(n).toLocaleString('en-US');
+  }
+
+  /* ---------- 顶部区域括号 ---------- */
+  function buildBrackets() {
+    gBrackets.innerHTML = '';
+    var sx = PAD_X + STATIC_RATIO * INNER_W;
+    bracket(PAD_X, sx, '#38bdf8', 'System + 静态文档区');
+    bracket(sx, PAD_X + INNER_W, '#a78bfa', '动态末尾提问区');
+  }
+
+  function bracket(x1, x2, color, label) {
+    var y = 32;
+    gBrackets.appendChild(mk('path', {
+      d: 'M' + x1 + ' ' + y + ' L' + x2 + ' ' + y,
+      stroke: color, 'stroke-width': 2, fill: 'none', opacity: 0.78
+    }));
+    gBrackets.appendChild(mk('path', {
+      d: 'M' + x1 + ' ' + y + ' L' + x1 + ' ' + (y + 7) +
+         ' M' + x2 + ' ' + y + ' L' + x2 + ' ' + (y + 7),
+      stroke: color, 'stroke-width': 2, fill: 'none', opacity: 0.78
+    }));
+
+    var t = mk('text', {
+      x: (x1 + x2) / 2,
+      y: 20,
+      'text-anchor': 'middle',
+      fill: color,
+      'font-size': 13,
+      'font-weight': 600,
+      'letter-spacing': '0.4'
+    });
+    t.textContent = label;
+    gBrackets.appendChild(t);
+  }
+
+  /* ---------- Token 块 ---------- */
+  function buildBlocks() {
+    gBlocks.innerHTML = '';
+    blocks = [];
+    for (var i = 0; i < N_BLOCKS; i++) {
+      var x = PAD_X + i * (BW + GAP);
+      var r = mk('rect', {
+        x: x,
+        y: BY,
+        width: BW,
+        height: BH,
+        rx: 3,
+        'class': 'blk'
+      });
+      r._hit = false;
+      gBlocks.appendChild(r);
+      blocks.push(r);
+    }
+  }
+
+  /* ---------- 状态计算 ---------- */
+  function recompute() {
+    state.total = parseInt(lenSlider.value, 10);
+    state.ratio = parseInt(posSlider.value, 10) / 100;
+    state.changeTok = Math.round(state.total * state.ratio);
+    state.hitTok = state.changeTok;
+    state.missTok = state.total - state.changeTok;
+
+    var fullCost = state.total / 1e6 * PRICE_M;
+    var finalCost = state.missTok / 1e6 * PRICE_M +
+                    state.hitTok / 1e6 * PRICE_M * CACHE_READ;
+    state.savePct = fullCost > 0 ? (1 - finalCost / fullCost) * 100 : 0;
+  }
+
+  function classifyBlocks() {
+    var tpb = state.total / N_BLOCKS;
+    for (var i = 0; i < N_BLOCKS; i++) {
+      blocks[i]._hit = (i * tpb) < state.changeTok;
+    }
+  }
+
+  function paint(mode) {
+    for (var i = 0; i < N_BLOCKS; i++) {
+      var b = blocks[i];
+      if (mode === 'final') {
+        b.setAttribute('class', 'blk ' + (b._hit ? 'hit' : 'miss'));
+      } else {
+        b.setAttribute('class', 'blk');
+      }
+    }
+  }
+
+  /* ---------- 变更点标记 ---------- */
+  function renderMarker() {
+    gMarker.innerHTML = '';
+    var x = PAD_X + state.ratio * INNER_W;
+
+    gMarker.appendChild(mk('line', {
+      x1: x, y1: 38, x2: x, y2: 110,
+      stroke: '#f472b6',
+      'stroke-width': 2,
+      'stroke-dasharray': '4 4',
+      opacity: 0.65
+    }));
+
+    var anchor = x < 130 ? 'start' : (x > 770 ? 'end' : 'middle');
+    var t = mk('text', {
+      x: x + (anchor === 'start' ? 4 : (anchor === 'end' ? -4 : 0)),
+      y: 130,
+      'text-anchor': anchor,
+      fill: '#f472b6',
+      'font-size': 11,
+      'font-weight': 600
+    });
+    t.textContent = '变更点 · Token #' + fmt(state.changeTok);
+    gMarker.appendChild(t);
+  }
+
+  /* ---------- 指标渲染 ---------- */
+  function setMetrics(hitDone, missDone) {
+    var total = state.total;
+    var hitRate = total > 0 ? hitDone / total * 100 : 0;
+    var ttft = BASE_MS + (missDone / RATE + hitDone * HIT_FACTOR / RATE) * 1000;
+    var cost = missDone / 1e6 * PRICE_M + hitDone / 1e6 * PRICE_M * CACHE_READ;
+
+    hitRateEl.textContent = hitRate.toFixed(1) + '%';
+    ttftEl.textContent = ttft.toFixed(1) + ' ms';
+    costEl.textContent = '$' + cost.toFixed(4);
+
+    hitRateSub.textContent = '已复用 ' + fmt(hitDone) + ' / ' + fmt(total) + ' tokens';
+    ttftSub.textContent = '无缓存基线：' + (BASE_MS + total / RATE * 1000).toFixed(1) + ' ms';
+    costSub.textContent = '相比无缓存节省 ' + state.savePct.toFixed(1) + '%';
+  }
+
+  /* ---------- 全量刷新 ---------- */
+  function updateAll() {
+    recompute();
+    classifyBlocks();
+    paint('final');
+    renderMarker();
+    setMetrics(state.hitTok, state.missTok);
+
+    posVal.textContent = Math.round(state.ratio * 100) + '%';
+    lenVal.textContent = fmt(state.total);
+
+    statusEl.textContent = '待播放 · 点击按钮开始第 2 轮 Prefill';
+    statusEl.className = 'status';
+  }
+
+  /* ---------- 播放动画 ---------- */
+  function stop() {
+    playing = false;
+    if (raf !== null) {
+      cancelAnimationFrame(raf);
+      raf = null;
+    }
+    playBtn.disabled = false;
+  }
+
+  function updateStatus(elapsed, sched) {
+    var idx = 0;
+    for (var i = 0; i < N_BLOCKS; i++) {
+      if (elapsed >= sched[i].start) { idx = i; } else { break; }
+    }
+    var cur = sched[idx];
+    if (cur.hit) {
+      statusEl.textContent = '⚡ 复用 KV Cache（0.02× 耗时）…  ' + (idx + 1) + ' / ' + N_BLOCKS;
+      statusEl.className = 'status hit';
+    } else {
+      statusEl.textContent = '🔥 重新 Prefill 计算…  ' + (idx + 1) + ' / ' + N_BLOCKS;
+      statusEl.className = 'status miss';
+    }
+  }
+
+  function play() {
+    if (playing) { return; }
+    stop();
+    recompute();
+    classifyBlocks();
+    paint('pending');
+
+    var hitCount = 0, i;
+    for (i = 0; i < N_BLOCKS; i++) { if (blocks[i]._hit) { hitCount++; } }
+    var missCount = N_BLOCKS - hitCount;
+
+    /* 命中块飞快通过，未命中块逐个慢速计算 */
+    var hitMs = 10, missMs = 78;
+    var raw = hitCount * hitMs + missCount * missMs;
+    var scale = raw > 2800 ? 2800 / raw : 1;
+    var hd = hitMs * scale;
+    var md = missMs * scale;
+
+    var t = 0;
+    var sched = [];
+    for (i = 0; i < N_BLOCKS; i++) {
+      var dur = blocks[i]._hit ? hd : md;
+      sched.push({ start: t, dur: dur, hit: blocks[i]._hit });
+      t += dur;
+    }
+    var totalDur = t;
+    var tpb = state.total / N_BLOCKS;
+
+    playing = true;
+    playBtn.disabled = true;
+
+    var t0 = performance.now();
+    var lit = new Array(N_BLOCKS);
+    for (i = 0; i < N_BLOCKS; i++) { lit[i] = false; }
+
+    function tick(now) {
+      if (!playing) { return; }
+
+      var elapsed = now - t0;
+      var hitDone = 0, missDone = 0;
+
+      for (var j = 0; j < N_BLOCKS; j++) {
+        var s = sched[j];
+        var p = (elapsed - s.start) / s.dur;
+        if (p <= 0) { continue; }
+
+        if (p >= 1) {
+          if (!lit[j]) {
+            lit[j] = true;
+            blocks[j].setAttribute('class', 'blk ' + (s.hit ? 'hit' : 'miss'));
+          }
+          if (s.hit) { hitDone += tpb; } else { missDone += tpb; }
+        } else {
+          if (!lit[j]) {
+            blocks[j].setAttribute('class',
+              'blk ' + (s.hit ? 'hit' : 'miss') + ' active');
+          }
+          if (s.hit) { hitDone += p * tpb; } else { missDone += p * tpb; }
+        }
+      }
+
+      if (hitDone > state.hitTok) { hitDone = state.hitTok; }
+      if (missDone > state.missTok) { missDone = state.missTok; }
+
+      setMetrics(hitDone, missDone);
+      updateStatus(elapsed, sched);
+
+      if (elapsed >= totalDur) {
+        for (var k = 0; k < N_BLOCKS; k++) {
+          blocks[k].setAttribute('class', 'blk ' + (blocks[k]._hit ? 'hit' : 'miss'));
+        }
+        setMetrics(state.hitTok, state.missTok);
+        statusEl.textContent = '✅ 第 2 轮 Prefill 完成 · 命中 ' +
+                               fmt(state.hitTok) + ' tokens';
+        statusEl.className = 'status done';
+        playing = false;
+        playBtn.disabled = false;
+        raf = null;
+        return;
+      }
+
+      raf = requestAnimationFrame(tick);
+    }
+
+    raf = requestAnimationFrame(tick);
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  posSlider.addEventListener('input', function () { stop(); updateAll(); });
+  lenSlider.addEventListener('input', function () { stop(); updateAll(); });
+  playBtn.addEventListener('click', play);
+  resetBtn.addEventListener('click', function () { stop(); updateAll(); });
+
+  /* ---------- 初始化 ---------- */
+  buildBrackets();
+  buildBlocks();
+  updateAll();
+
+})();
+</script>
+</body>
+</html>

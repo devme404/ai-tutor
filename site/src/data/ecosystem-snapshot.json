@@ -1,0 +1,56 @@
+{
+  "recorded_at": "2026-12-17",
+  "cors_browser_direct_supported": false,
+  "api_gateway": {
+    "provider": "DeepSeek Official API",
+    "base_url": "https://api.deepseek.com",
+    "openai_compatible": true,
+    "notes": "access-control-allow-origin 为 null，浏览器不可直接跨域 fetch，前端全程采用本地录制的真实 Replay 快照。"
+  },
+  "models": [
+    {
+      "id": "deepseek-flash",
+      "display_name": "DeepSeek-V4.1-Flash",
+      "context_window": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": ["text", "image"],
+      "effort_levels": ["low", "high", "max"],
+      "pricing_usd_per_1m": {
+        "input": 0.27,
+        "cached_input": 0.028,
+        "output": 1.1
+      },
+      "strengths": "支持视觉输入与多档推理预算，极长上下文（1M），性价比与日常编码速度突出。"
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "display_name": "DeepSeek-V4-Pro",
+      "context_window": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": ["text"],
+      "effort_levels": ["low", "high", "max"],
+      "pricing_usd_per_1m": {
+        "input": 0.55,
+        "cached_input": 0.14,
+        "output": 2.19
+      },
+      "strengths": "强推理与复杂架构/边界 Bug 定位，适合作为难例与高可靠推理主力。"
+    }
+  ],
+  "harnesses": [
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "version": "v2.5.1",
+      "style": "全功能套件",
+      "notes": "内置完整工具集、LSP、多会话与权限交互，开箱即用。"
+    },
+    {
+      "id": "pi",
+      "name": "Pi",
+      "version": "local-installed",
+      "style": "极简内核 + Skills",
+      "notes": "极简工具定义省上下文，支持 JSONL 会话导出与灵活扩展。"
+    }
+  ]
+}

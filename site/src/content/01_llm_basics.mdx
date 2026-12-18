@@ -1,0 +1,75 @@
+# EP 05：底层硬核解密 · 词表、GPU 与盲测（75 min）
+
+> **本节目标**：在前四集熟悉上层行为后，彻底掀开底层黑盒：看懂 BPE 词表如何放大账单、四代演进来源、显卡三元指标（算力 / 容量 / 带宽）、KV Cache OOM 与 EP 02 缓存物理真身，以及盲测 Q4 的隐形思考税与路由原则。
+
+---
+
+## 一、BPE 词表：为什么中文模型选型会影响 Token 账单
+
+模型底层只读取整数 Token ID 序列。在 `01-tokenizer-moe.json` 对同一段 69 字中文需求的实测中：
+
+* `deepseek_flash` 为 **42 tokens**，`o200k_base` 为 **50 tokens**；
+* 旧代 `cl100k_base` 将大量汉字拆成 UTF-8 字节碎片，暴涨至 **76 tokens**——**较 `o200k_base` 多出 +52%，较 DeepSeek 多出 +81%**，直接放大每轮输入载荷。
+
+<TokenizerMoeCalc initialTab="tokenizer" autoStartRace={true} />
+
+---
+
+## 二、Next-Token 预测与 4 个能力演进纪元
+
+无论外层套多少工具，神经网络底层永远在预测下一个 Token 的条件概率 `P(x_t | x_<t)`：
+
+1. **Pre-training**：拟合海量语料续写分布，不会主动答问题；
+2. **Post-training（SFT / RLHF）**：学会问答模板与指令遵循，但单步直出易算错嵌套逻辑；
+3. **Reasoning / Test-time Compute**：先生成 `<reasoning_content>` 草稿验算再作答；
+4. **原生多模态 + Agent 化**：输出结构化工具意图，交由 EP 01 讲过的 Harness 执行。
+
+<LlmEvolutionTimeline initialEra={2} />
+
+---
+
+## 三、厨房模型看懂显卡三元、MoE、Q4 与 KV Cache 闭环
+
+用做菜的厨房做比喻即可零门槛看懂显卡物理瓶颈：
+
+* **算力（TFLOPS）= 厨师手速**：决定并行读取全量输入的 **Prefill（首字延迟 TTFT）**；
+* **显存容量（GB）= 灶台面积**：决定能不能摆下「固定模型权重 + 动态 KV 草稿记忆」；
+* **显存带宽（GB/s）= 传菜通道**：**Decode** 每吐 1 个字都要重读全部激活权重，因此吐字速度上限满足 `TPS ≈ VRAM_Bandwidth ÷ Active_Weight_GB`。
+
+### MoE 稀疏激活、Q4 量化与 EP 02 前缀缓存真身
+
+1. **MoE（混合专家）**：例如 671B 总参数模型每字仅唤醒 37B 专家，传菜带宽压力骤降，所以既大又快。
+2. **Q4 量化**：32B 模型从 FP16 的 64GB 压到 18GB 塞进 24GB 显卡，但也会轻微损伤多文件长上下文严格对齐精度；且**Open Weights（开放权重）≠ 完全开源训练配方**。
+3. **KV Cache 与 EP 02 伏笔揭晓**：`KV_Bytes = 2 × L × n_kv × d_head × seq_len × bytes` 随 `seq_len` 线性膨胀。32B Q4 权重 18.0 GB 在 128K 上下文下会叠加 32.0 GB KV Cache，总共 **50.0 GB** 直接炸穿 24GB 单卡（OOM）。而 **EP 02 前缀缓存能打 1 折，物理真相正是云端在显存/内存里留住了之前算好的这层 KV 中间矩阵**——前缀一字不改即可跳过 Prefill 重算直接续写！
+
+<TokenizerMoeCalc initialTab="moe" initialPresetId="qwen-32b-q4" autoSlideOom={true} />
+
+---
+
+## 四、思考配额陷阱、Q4 三方账单反转与模型路由
+
+### 1. 配额截断与本地量化边界
+
+`reasoning_tokens` 占用总 `max_tokens` 配额。当 `max_tokens` 设为 `350` 时，思考链吃光上限，正式 `content` 直接返回空字符串（`finish_reason: "length"`）。
+
+<EffortQuantStage initialEffort="high" initialMaxTokens={350} />
+
+### 2. Blind Test Q4 真相反转：别被“字数短”或“排版长”骗了
+
+在盲测第 4 题（V8 微任务输出顺序 `1→2→3→5→4`）中，三个候选其实**全部答对**，但不同风格提示与思考档位拉开巨大费用差距：
+
+| 候选槽位 | 模型与诱导条件 | 可见字数 | 隐藏思考 `reasoning_tokens` | 实测费用 | 耗时 | 工程启示 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Slot A** | `Flash low` + 详尽排版提示 | 4,457 字 | 2,761 | **\$0.0054** | 34.6s | 排版诱导制造了大量低价值输出 |
+| **Slot B** | `Pro high` + 极简 3–5 行提示 | **109 字** | **7,382** | **\$0.0164（最贵 3×）** | **81.7s** | 表面最简洁，背后“隐形思考税”最高 |
+| **Slot C** | `Flash high`（无风格滤镜） | 694 字 | 1,431 | **\$0.0020（最省 8.2×）** | **14.4s** | **日常编码与明确逻辑题的首选主力档** |
+
+> **模型路由原则**：日常高频编码、脚本编写与常规修 Bug 用快模型配适中思考（Fast / High）；只有遭遇复杂架构拆解、隐蔽并发 Bug 或终审复核时，才上重型思考模型（Pro / High）。
+
+<BlindTestArena initialQuestionIdx={3} wideStage={true} />
+
+---
+
+## 五、生态全景快照与延伸导读
+
+<EcosystemRadar />

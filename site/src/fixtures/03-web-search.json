@@ -1,0 +1,66 @@
+{
+  "recorded_at": "2026-12-17",
+  "model": "deepseek-flash",
+  "query": "我正在用 Node.js 24/26 直接运行一个包含 `interface User { id: number }` 和 `enum Role { Admin, User }` 的 .ts 文件（不安装 tsx / ts-node）。不加任何 flag 时直接运行 `node app.ts` 会怎样？如果要支持 `enum`，需要加什么官方 CLI flag？请精准回答（150字内）。",
+  "source_url": "https://nodejs.org/api/typescript.html",
+  "without_search": {
+    "label": "关闭联网：仅凭模型内部旧权重记忆回答",
+    "output": "Node.js 24/26 默认只做“可擦除”类型剥离：`interface` 会被移除并可运行，但 `enum` 属于不可擦除语法，直接 `node app.ts` 会因 `enum` 报错（不支持该 TS 语法）。\n\n要支持 `enum`，加官方 flag：\n\n```bash\nnode --experimental-transform-types app.ts\n```",
+    "raw_usage": {
+      "prompt_tokens": 115,
+      "completion_tokens": 427,
+      "total_tokens": 542,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 343
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 115
+    },
+    "normalized_usage": {
+      "input_tokens": 115,
+      "cached_tokens": 0,
+      "output_tokens": 427,
+      "reasoning_tokens": 343,
+      "cost_usd": 0.000501,
+      "ttft_ms": 222,
+      "total_ms": 3716
+    }
+  },
+  "with_cropped_fetch": {
+    "label": "开启 Fetch + 裁剪核心正文（只注入关键文档片段）",
+    "extracted_chars": 5500,
+    "token_increment": 1201,
+    "output": "不加 flag 时，`interface` 会被擦除成空白，但 `enum` 需要生成运行时代码，属于非可擦除语法；因此 `node app.ts` 会报错（这类语法不属于纯可擦除的 TypeScript 语法）。Node 24 可加 `--experimental-transform-types`；该 flag 在 v26.0.0 已被移除，在 Node 26 上无法用内置 flag 支持 enum，只能改用 tsx 等第三方包获得完整 TypeScript 支持。",
+    "raw_usage": {
+      "prompt_tokens": 1316,
+      "completion_tokens": 459,
+      "total_tokens": 1775,
+      "prompt_tokens_details": {
+        "cached_tokens": 1152
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 344
+      },
+      "prompt_cache_hit_tokens": 1152,
+      "prompt_cache_miss_tokens": 164
+    },
+    "normalized_usage": {
+      "input_tokens": 1316,
+      "cached_tokens": 1152,
+      "output_tokens": 459,
+      "reasoning_tokens": 344,
+      "cost_usd": 0.000581,
+      "ttft_ms": 171,
+      "total_ms": 3256
+    }
+  },
+  "raw_html_noise_warning": {
+    "label": "反例警示：若直接把整页未清洗 HTML 塞入上下文",
+    "raw_html_bytes": 36702,
+    "estimated_raw_tokens": 11469,
+    "takeaway": "原始官方文档 HTML 体积巨大（含大量标签与侧边栏），抓取后必须先转 Markdown/纯文本并按段落裁剪再喂给模型。"
+  }
+}

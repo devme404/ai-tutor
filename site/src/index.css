@@ -1,0 +1,277 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    scroll-behavior: smooth;
+    background-color: #f8f7f4;
+  }
+
+  code, pre, kbd, samp {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  }
+}
+
+.bg-editorial-grid {
+  background-image: radial-gradient(#d6d3d1 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Kinetic Explorable Explanation Keyframes */
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes pulseRing {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.38);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(37, 99, 235, 0);
+  }
+}
+
+@keyframes oomShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-3px); }
+  40% { transform: translateX(3px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(2px); }
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0.92;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cursorBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.anim-fade-slide {
+  animation: fadeSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-dash-flow {
+  stroke-dasharray: 6 6;
+  animation: dashFlow 0.9s linear infinite;
+}
+
+.anim-pulse-ring {
+  animation: pulseRing 1.6s ease-in-out infinite;
+}
+
+.anim-oom-shake {
+  animation: oomShake 0.4s ease-in-out;
+}
+
+.anim-pop-in {
+  animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-cursor-blink {
+  animation: cursorBlink 0.85s step-end infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade-slide,
+  .anim-dash-flow,
+  .anim-pulse-ring,
+  .anim-oom-shake,
+  .anim-pop-in,
+  .anim-cursor-blink {
+    animation: none !important;
+  }
+}
+
+/* Strictly scope editorial typography so .not-prose interactive widgets are never polluted */
+.prose-editorial {
+  color: #1f2937;
+  line-height: 1.75;
+  font-size: 0.98rem;
+}
+
+.prose-editorial h1 {
+  font-size: 1.95rem;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #111827;
+  margin-bottom: 0.85rem;
+}
+
+.prose-editorial h2 {
+  font-size: 1.325rem;
+  line-height: 1.35;
+  font-weight: 800;
+  color: #111827;
+  margin-top: 2.25rem;
+  margin-bottom: 0.8rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid #e7e5e4;
+  scroll-margin-top: 5rem;
+}
+
+.prose-editorial h3 {
+  font-size: 1.075rem;
+  line-height: 1.45;
+  font-weight: 700;
+  color: #1f2937;
+  margin-top: 1.4rem;
+  margin-bottom: 0.55rem;
+  scroll-margin-top: 5rem;
+}
+
+.prose-editorial p:where(:not(.not-prose, .not-prose *)) {
+  margin-bottom: 0.9rem;
+}
+
+.prose-editorial ul:where(:not(.not-prose, .not-prose *)),
+.prose-editorial ol:where(:not(.not-prose, .not-prose *)) {
+  margin-bottom: 1rem;
+  padding-left: 1.45rem;
+}
+
+.prose-editorial ul:where(:not(.not-prose, .not-prose *)) {
+  list-style-type: disc;
+}
+
+.prose-editorial ol:where(:not(.not-prose, .not-prose *)) {
+  list-style-type: decimal;
+}
+
+.prose-editorial li:where(:not(.not-prose, .not-prose *)) {
+  margin-bottom: 0.4rem;
+}
+
+.prose-editorial li:where(:not(.not-prose, .not-prose *)) > ul,
+.prose-editorial li:where(:not(.not-prose, .not-prose *)) > ol {
+  margin-top: 0.3rem;
+  margin-bottom: 0.3rem;
+}
+
+.prose-editorial strong:where(:not(.not-prose, .not-prose *)) {
+  font-weight: 700;
+  color: #111827;
+}
+
+.prose-editorial a:where(:not(.not-prose, .not-prose *)) {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.prose-editorial a:where(:not(.not-prose, .not-prose *)):hover {
+  color: #1d4ed8;
+}
+
+.prose-editorial :not(pre) > code:where(:not(.not-prose, .not-prose *)) {
+  background-color: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  color: #b45309;
+  padding: 0.1rem 0.36rem;
+  border-radius: 0.35rem;
+  font-size: 0.86em;
+  word-break: break-word;
+}
+
+.prose-editorial blockquote:where(:not(.not-prose, .not-prose *)) {
+  border-left: 3px solid #2563eb;
+  background: #eff6ff;
+  padding: 0.7rem 1rem;
+  border-radius: 0 0.65rem 0.65rem 0;
+  color: #1e3a8a;
+  margin: 1rem 0;
+}
+
+.prose-editorial blockquote:where(:not(.not-prose, .not-prose *)) p:last-child {
+  margin-bottom: 0;
+}
+
+.prose-editorial table:where(:not(.not-prose, .not-prose *)) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.prose-editorial th:where(:not(.not-prose, .not-prose *)),
+.prose-editorial td:where(:not(.not-prose, .not-prose *)) {
+  border-bottom: 1px solid #e7e5e4;
+  padding: 0.6rem 0.85rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose-editorial th:where(:not(.not-prose, .not-prose *)) {
+  background-color: #f5f5f4;
+  font-weight: 700;
+  color: #111827;
+  white-space: nowrap;
+}
+
+.prose-editorial tr:last-child td:where(:not(.not-prose, .not-prose *)) {
+  border-bottom: none;
+}
+
+.prose-editorial td:first-child:where(:not(.not-prose, .not-prose *)) {
+  white-space: nowrap;
+  font-weight: 600;
+  color: #111827;
+}
+
+.prose-editorial tr:nth-child(even) td:where(:not(.not-prose, .not-prose *)) {
+  background-color: #fafaf9;
+}
+
+.prose-editorial hr:where(:not(.not-prose, .not-prose *)) {
+  border: none;
+  border-top: 1px solid #e7e5e4;
+  margin: 1.75rem 0;
+}
+
+.prose-editorial details:where(:not(.not-prose, .not-prose *)) {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  padding: 0.85rem 1.1rem;
+  margin: 1.2rem 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.prose-editorial summary:where(:not(.not-prose, .not-prose *)) {
+  cursor: pointer;
+  font-weight: 700;
+  color: #111827;
+}
+
+/* Comfortable large-text reading mode */
+.reading-large .prose-editorial {
+  font-size: 1.07rem;
+  line-height: 1.85;
+}
+
+.reading-large .narrator-prose {
+  font-size: 14.5px;
+  line-height: 1.78;
+}

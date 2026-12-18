@@ -1,0 +1,171 @@
+{
+  "recorded_at": "2026-12-17",
+  "model": "deepseek-flash",
+  "prediction_prompt": {
+    "question": "对比 A 组两轮请求与 B 组两轮请求，点击你认为破坏了 A 组 Prompt 前缀缓存的那一行：",
+    "bad_group": "A",
+    "bad_line_number": 1,
+    "bad_line_text": "Request Timestamp: 2026-12-17T09:00:01Z | TraceId: req-alpha-101",
+    "explanation": "Prompt Cache 采用严格前缀匹配（Prefix Matching）。A 组把每次变化的时间戳与 TraceId 放在第 1 行，导致后续 3,000+ tokens 全部无法命中缓存；B 组把静态文档固定在最前面、仅在末尾追加新问题，第 2 次请求立即高比例命中缓存。"
+  },
+  "prefix_preview_lines": {
+    "a_run1_head": [
+      "Request Timestamp: 2026-12-17T09:00:01Z | TraceId: req-alpha-101",
+      "",
+      "# NebulaCampus 课程选课与实验评测后端系统架构白皮书（内部版 v2.4）",
+      "",
+      "本文档仅作为系统上下文输入，包含网关鉴权、课程配额扣减、异步评测队列与审计账本四部分规范。",
+      ""
+    ],
+    "a_run2_head": [
+      "Request Timestamp: 2026-12-17T09:00:04Z | TraceId: req-alpha-102",
+      "",
+      "# NebulaCampus 课程选课与实验评测后端系统架构白皮书（内部版 v2.4）",
+      "",
+      "本文档仅作为系统上下文输入，包含网关鉴权、课程配额扣减、异步评测队列与审计账本四部分规范。",
+      ""
+    ],
+    "b_run1_head": [
+      "System Static Context Version: v2.4-stable",
+      "",
+      "# NebulaCampus 课程选课与实验评测后端系统架构白皮书（内部版 v2.4）",
+      "",
+      "本文档仅作为系统上下文输入，包含网关鉴权、课程配额扣减、异步评测队列与审计账本四部分规范。",
+      ""
+    ],
+    "b_run2_head": [
+      "System Static Context Version: v2.4-stable",
+      "",
+      "# NebulaCampus 课程选课与实验评测后端系统架构白皮书（内部版 v2.4）",
+      "",
+      "本文档仅作为系统上下文输入，包含网关鉴权、课程配额扣减、异步评测队列与审计账本四部分规范。",
+      ""
+    ],
+    "b_tail_diff": {
+      "run1_tail": "请根据上述架构文档，简述 S-12 子域的并发抢课重试次数与超时阈值是多少？（50字内）",
+      "run2_tail": "请根据上述架构文档，简述评测沙盒触发外网访问拦截时返回什么错误码？（50字内）"
+    }
+  },
+  "groups": {
+    "group_a_broken_prefix": {
+      "label": "A 组：首行插动态时间戳（缓存失效）",
+      "runs": [
+        {
+          "run": 1,
+          "question": "请根据上述架构文档，简述 S-12 子域的并发抢课重试次数与超时阈值是多少？（50字内）",
+          "answer": "S-12子域并发抢课最多重试3次，超时阈值450ms。",
+          "raw_usage": {
+            "prompt_tokens": 9172,
+            "completion_tokens": 100,
+            "total_tokens": 9272,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 79
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 9172
+          },
+          "normalized_usage": {
+            "input_tokens": 9172,
+            "cached_tokens": 0,
+            "output_tokens": 100,
+            "reasoning_tokens": 79,
+            "cost_usd": 0.002586,
+            "ttft_ms": 345,
+            "total_ms": 990
+          }
+        },
+        {
+          "run": 2,
+          "question": "请根据上述架构文档，简述评测沙盒触发外网访问拦截时返回什么错误码？（50字内）",
+          "answer": "返回错误码 `E_SANDBOX_DENY_403`。",
+          "cache_hit_rate": 0,
+          "raw_usage": {
+            "prompt_tokens": 9168,
+            "completion_tokens": 102,
+            "total_tokens": 9270,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 85
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 9168
+          },
+          "normalized_usage": {
+            "input_tokens": 9168,
+            "cached_tokens": 0,
+            "output_tokens": 102,
+            "reasoning_tokens": 85,
+            "cost_usd": 0.002588,
+            "ttft_ms": 384,
+            "total_ms": 1108
+          }
+        }
+      ]
+    },
+    "group_b_stable_prefix": {
+      "label": "B 组：静态文档前置 + 串行预热（命中缓存）",
+      "runs": [
+        {
+          "run": 1,
+          "question": "请根据上述架构文档，简述 S-12 子域的并发抢课重试次数与超时阈值是多少？（50字内）",
+          "answer": "S-12并发抢课最多重试3次，超时阈值450ms。",
+          "raw_usage": {
+            "prompt_tokens": 9157,
+            "completion_tokens": 55,
+            "total_tokens": 9212,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 36
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 9157
+          },
+          "normalized_usage": {
+            "input_tokens": 9157,
+            "cached_tokens": 0,
+            "output_tokens": 55,
+            "reasoning_tokens": 36,
+            "cost_usd": 0.002533,
+            "ttft_ms": 254,
+            "total_ms": 812
+          }
+        },
+        {
+          "run": 2,
+          "question": "请根据上述架构文档，简述评测沙盒触发外网访问拦截时返回什么错误码？（50字内）",
+          "answer": "返回错误码 E_SANDBOX_DENY_403。",
+          "cache_hit_rate": 0.9789,
+          "raw_usage": {
+            "prompt_tokens": 9153,
+            "completion_tokens": 58,
+            "total_tokens": 9211,
+            "prompt_tokens_details": {
+              "cached_tokens": 8960
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 43
+            },
+            "prompt_cache_hit_tokens": 8960,
+            "prompt_cache_miss_tokens": 193
+          },
+          "normalized_usage": {
+            "input_tokens": 9153,
+            "cached_tokens": 8960,
+            "output_tokens": 58,
+            "reasoning_tokens": 43,
+            "cost_usd": 0.000367,
+            "ttft_ms": 742,
+            "total_ms": 991
+          }
+        }
+      ]
+    }
+  }
+}

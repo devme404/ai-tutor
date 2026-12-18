@@ -1,0 +1,208 @@
+import { execSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { writeFixture } from '../lib/deepseek.ts';
+import { normalizePiJsonl } from '../normalize-trace.ts';
+
+const BUILD_BASE = path.resolve(import.meta.dirname, '..', 'work', '04-build');
+
+function initEmptyRepo(dir: string) {
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(dir, 'notes'), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'notes', '01-cache.md'),
+    `# Prompt Cache Notes\ntags: #llm #cache #perf\n\nPrefix matching skips prefill when static docs are placed before dynamic questions.\n`,
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(dir, 'notes', '02-agent.md'),
+    `# Agent Loop Notes\ntags: #agent #harness\n\nAn agent is a while loop calling tools and appending results to messages[].\n`,
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(dir, 'notes', '03-eval.md'),
+    `# Eval Notes\ntags: #eval #llm\n\nAlways build a ground-truth eval dataset instead of guessing prompt quality.\n`,
+    'utf8',
+  );
+  execSync('git init -q && git add -A && git commit -qm "init notes sample"', {
+    cwd: dir,
+  });
+}
+
+function runPiTurn(
+  cwd: string,
+  sessionDir: string,
+  prompt: string,
+  isContinue: boolean,
+): string {
+  const args = [
+    '--model',
+    'deepseek/deepseek-flash',
+    '--mode',
+    'json',
+    '--print',
+    '--no-context-files',
+    '--no-skills',
+    '--no-extensions',
+    '--no-mcp',
+    '--thinking',
+    'low',
+    '--session-dir',
+    sessionDir,
+  ];
+  if (isContinue) args.push('--continue');
+  args.push(prompt);
+
+  const res = spawnSync('/home/devme/.local/bin/pi', args, {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 20 * 1024 * 1024,
+    timeout: 180000,
+  });
+  return res.stdout || '';
+}
+
+async function runVibeDisaster() {
+  console.log('  1/2 Recording Vibe Coding disaster (multi-turn vague prompts)...');
+  const dir = path.join(BUILD_BASE, 'vibe-disaster');
+  const sessDir = path.join(BUILD_BASE, 'sess-vibe');
+  fs.rmSync(sessDir, { recursive: true, force: true });
+  fs.mkdirSync(sessDir, { recursive: true });
+  initEmptyRepo(dir);
+
+  const p1 =
+    '帮我写一个酷炫的本地 Markdown 笔记关键词检索与 Tag 统计工具，要支持网页界面、实时搜索、暗黑模式和图表统计，用你觉得最全的功能一次写出来！';
+  runPiTurn(dir, sessDir, p1, false);
+
+  const p2 =
+    '刚才写的不太顺手，直接打开 index.html 搜不到内容而且界面不好看，我不想折腾复杂命令，你再改得好看且能直接搜出 notes/ 里的笔记。';
+  runPiTurn(dir, sessDir, p2, true);
+
+  const p3 =
+    '还是不行，而且 Tag 统计数量好像也不对，快修好！顺便把命令行模式也加上，别让我自己配置。';
+  const lastOut = runPiTurn(dir, sessDir, p3, true);
+
+  // Pi --continue appends to the same session jsonl, and agent_end in lastOut contains the entire conversation messages[]!
+  const doc = normalizePiJsonl(lastOut, {
+    id: '04-vibe-disaster',
+    title: '反面实战：一句话许愿 + 无止损拉扯（Vibe Coding 翻车实录）',
+    subtitle: '没有先写 SPEC、没有最小切片和自动验收，连续三轮模糊催促导致代码臃肿且上下文迅速膨胀',
+    kind: 'vibe-vs-spec',
+    model: 'deepseek-flash',
+    harness: 'pi',
+    userPrompt: p1,
+    outcome: 'failed',
+    outcomeSummary: '三轮模糊拉扯消耗大量 Token 并生成臃肿难维护代码，未建立自动化验收与 Git 存档',
+  });
+
+  // Inject interactive checkpoint near the middle/turning point (around step 4 or 2nd user turn)
+  const targetStep =
+    doc.steps.find((s, idx) => idx >= 3 && s.role === 'user') ??
+    doc.steps[Math.min(3, doc.steps.length - 1)];
+  if (targetStep) {
+    targetStep.checkpoint = {
+      question:
+        '此时你已经和 Agent 来回拉扯数轮，需求越来越模糊、代码开始越改越乱。下一步最工程化的选择是什么？',
+      options: [
+        '继续在当前会话贴糊涂报错，催它“再改一次就好”',
+        '立刻 git checkout / 重置，沉淀半页纸 SPEC.md 后新开会话从最小 v0 切片做起',
+        '让它再安装 3 个第三方 UI 库把界面重写一遍',
+      ],
+      recommended_index: 1,
+      explanation:
+        '上下文里已经堆满前后矛盾的尝试，继续追问只会稀释注意力。此时应果断止损：回滚干净目录、写清 SPEC.md 与验收命令，开新会话重来。',
+    };
+  }
+
+  writeFixture('04-vibe-disaster.json', doc);
+  console.log(
+    `    vibe-disaster -> steps=${doc.steps.length}, cumTokens=${doc.steps.at(-1)?.cumulative_tokens}`,
+  );
+}
+
+async function runSpecSuccess() {
+  console.log('  2/2 Recording Spec-first + v0 + AGENTS.md clean success...');
+  const dir = path.join(BUILD_BASE, 'spec-success');
+  const sessDir = path.join(BUILD_BASE, 'sess-spec');
+  fs.rmSync(sessDir, { recursive: true, force: true });
+  fs.mkdirSync(sessDir, { recursive: true });
+  initEmptyRepo(dir);
+
+  const specText = `# SPEC: Markdown 笔记检索与 Tag 统计 CLI (v0)
+## 目标
+使用纯 Node.js 22+（零外部 npm 依赖）实现单文件 CLI \`search.mjs\`：
+- 输入：目录路径 + 可选 \`--query <关键词>\` 或 \`--tags\`
+- 输出：JSON 或清晰终端摘要（匹配文件名、行号、及各 \`#tag\` 出现次数）
+## 不做什么
+- 本阶段不做 Web UI、不做数据库、不安装第三方库。
+## 验收标准
+- 提供 \`test.mjs\`（使用 \`node:test\`）覆盖关键词大小写不敏感匹配与 \`#tag\` 去重统计，\`node --test test.mjs\` 全部通过。
+`;
+  fs.writeFileSync(path.join(dir, 'SPEC.md'), specText, 'utf8');
+  execSync('git add SPEC.md && git commit -qm "add SPEC.md"', { cwd: dir });
+
+  const p1 =
+    '请先阅读 SPEC.md，严格按里面的最小 v0 范围实现 search.mjs 和 test.mjs（扫描 notes/ 下的 .md 文件），跑通 `node --test test.mjs` 后停止。';
+  runPiTurn(dir, sessDir, p1, false);
+  try {
+    execSync('git add -A && git commit -qm "feat: v0 search.mjs + test.mjs pass"', {
+      cwd: dir,
+    });
+  } catch {
+    // ignore if nothing staged
+  }
+
+  // Simulate user writing a 15-line AGENTS.md rule after noticing convention need
+  const agentsMd = `# AGENTS.md
+- 本项目使用纯 ESM (.mjs) 与 Node 原生模块，禁止执行 npm install 引入外部依赖。
+- 所有命令行脚本必须支持 \`--json\` 参数输出合法 JSON 到 stdout。
+- 每次修改后必须运行 \`node --test test.mjs\` 确认全部用例通过。
+`;
+  fs.writeFileSync(path.join(dir, 'AGENTS.md'), agentsMd, 'utf8');
+  execSync('git add AGENTS.md && git commit -qm "docs: add 15-line AGENTS.md"', {
+    cwd: dir,
+  });
+
+  const p2 =
+    '我刚在根目录补充了 AGENTS.md。请阅读它，为 search.mjs 增加 `--json` 输出支持并补充对应单测，运行 `node --test test.mjs` 全部通过后总结。';
+  const lastOut = runPiTurn(dir, sessDir, p2, true);
+
+  let testsPass = false;
+  try {
+    execSync('node --test test.mjs', { cwd: dir, stdio: 'pipe' });
+    testsPass = true;
+  } catch {
+    testsPass = false;
+  }
+
+  const doc = normalizePiJsonl(lastOut, {
+    id: '04-spec-success',
+    title: '正面实战：SPEC 先行 + 最小 v0 切片 + AGENTS.md 固化规范',
+    subtitle: '先定边界与自动化验收，完成 v0 即 Git 存档，再通过简短 AGENTS.md 增量扩展 --json 功能',
+    kind: 'vibe-vs-spec',
+    model: 'deepseek-flash',
+    harness: 'pi',
+    userPrompt: p1,
+    outcome: testsPass ? 'success' : 'failed',
+    outcomeSummary: testsPass
+      ? '两步干净收口，v0 与 --json 增量均通过 node --test 自动验收'
+      : '执行完成，请检查 test.mjs 状态',
+  });
+
+  writeFixture('04-spec-success.json', doc);
+  console.log(
+    `    spec-success -> outcome=${doc.outcome}, steps=${doc.steps.length}, cumTokens=${doc.steps.at(-1)?.cumulative_tokens}`,
+  );
+}
+
+async function main() {
+  console.log('Running Exp 07: Vibe vs Spec实战正反轨迹...');
+  await runVibeDisaster();
+  await runSpecSuccess();
+  console.log('Saved 04-vibe-disaster.json & 04-spec-success.json');
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

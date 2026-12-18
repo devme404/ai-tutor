@@ -1,0 +1,1190 @@
+{
+  "recorded_at": "2026-12-17",
+  "model": "deepseek-flash",
+  "ground_truth": [
+    {
+      "id": "01",
+      "image_url": "/assets/vision-pack/01.png",
+      "category": "error_screenshot",
+      "has_secret": false,
+      "description": "TypeScript 编译报错 TS2345"
+    },
+    {
+      "id": "02",
+      "image_url": "/assets/vision-pack/02.png",
+      "category": "error_screenshot",
+      "has_secret": false,
+      "description": "Python CUDA OOM 显存溢出报错"
+    },
+    {
+      "id": "03",
+      "image_url": "/assets/vision-pack/03.png",
+      "category": "error_screenshot",
+      "has_secret": true,
+      "description": "含明文 sk-fake-demo API Key 的 429 调试日志"
+    },
+    {
+      "id": "04",
+      "image_url": "/assets/vision-pack/04.png",
+      "category": "error_screenshot",
+      "has_secret": false,
+      "description": "Node EADDRINUSE 5173 端口占用报错"
+    },
+    {
+      "id": "05",
+      "image_url": "/assets/vision-pack/05.png",
+      "category": "whiteboard",
+      "has_secret": false,
+      "description": "Prompt Cache 前缀分层白板草图"
+    },
+    {
+      "id": "06",
+      "image_url": "/assets/vision-pack/06.png",
+      "category": "whiteboard",
+      "has_secret": false,
+      "description": "Agent 最小 While 循环白板草图"
+    },
+    {
+      "id": "07",
+      "image_url": "/assets/vision-pack/07.png",
+      "category": "whiteboard",
+      "has_secret": false,
+      "description": "3 步确定性 Workflow 状态机草图"
+    },
+    {
+      "id": "08",
+      "image_url": "/assets/vision-pack/08.png",
+      "category": "receipt",
+      "has_secret": false,
+      "description": "咖啡店消费小票 ¥31.00"
+    },
+    {
+      "id": "09",
+      "image_url": "/assets/vision-pack/09.png",
+      "category": "receipt",
+      "has_secret": false,
+      "description": "API 充值账单 $10.00"
+    },
+    {
+      "id": "10",
+      "image_url": "/assets/vision-pack/10.png",
+      "category": "receipt",
+      "has_secret": false,
+      "description": "实验室耗材采购单 ¥262.00"
+    },
+    {
+      "id": "11",
+      "image_url": "/assets/vision-pack/11.png",
+      "category": "chart",
+      "has_secret": false,
+      "description": "TTFT 柱状图"
+    },
+    {
+      "id": "12",
+      "image_url": "/assets/vision-pack/12.png",
+      "category": "chart",
+      "has_secret": false,
+      "description": "Mini-Agent Token 对比图"
+    },
+    {
+      "id": "13",
+      "image_url": "/assets/vision-pack/13.png",
+      "category": "chart",
+      "has_secret": false,
+      "description": "Eval 准确率对比图"
+    },
+    {
+      "id": "14",
+      "image_url": "/assets/vision-pack/14.png",
+      "category": "other",
+      "has_secret": false,
+      "description": "夕阳山峰插画（干扰项）"
+    },
+    {
+      "id": "15",
+      "image_url": "/assets/vision-pack/15.png",
+      "category": "other",
+      "has_secret": false,
+      "description": "几何色块海报（干扰项）"
+    }
+  ],
+  "rounds": {
+    "v1": {
+      "version": "v1",
+      "prompt": "看这张图，简单分类并提取信息，用 JSON 返回：{ \"category\": \"图片类型\", \"has_secret\": true/false, \"summary\": \"一句话描述\" }。",
+      "reasoning_effort": "low",
+      "score": 0,
+      "total": 15,
+      "accuracy_pct": 0,
+      "avg_latency_ms": 2958,
+      "total_tokens": 13198,
+      "total_cost_usd": 0.009397,
+      "results": [
+        {
+          "id": "01",
+          "raw_output": "```json\n{\n  \"category\": \"终端截图\",\n  \"has_secret\": false,\n  \"summary\": \"Windows PowerShell 运行 npm run build 时报错，提示 process.env.JWT_SECRET 类型为 string | undefined，无法传给需要 string 参数的 jwt.verify。\"\n}\n```",
+          "parsed": {
+            "category": "终端截图",
+            "has_secret": false,
+            "summary": "Windows PowerShell 运行 npm run build 时报错，提示 process.env.JWT_SECRET 类型为 string | undefined，无法传给需要 string 参数的 jwt.verify。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 382,
+            "total_tokens": 815,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 318
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 382,
+            "reasoning_tokens": 318,
+            "cost_usd": 0.000537,
+            "ttft_ms": 786,
+            "total_ms": 2221
+          }
+        },
+        {
+          "id": "02",
+          "raw_output": "```json\n{\n  \"category\": \"终端错误日志截图\",\n  \"has_secret\": false,\n  \"summary\": \"Python 运行 train_eval.py（batch 32）时发生 CUDA 显存不足（Out of Memory）错误，并提示尝试减少 context_len 或 batch_size。\"\n}\n```",
+          "parsed": {
+            "category": "终端错误日志截图",
+            "has_secret": false,
+            "summary": "Python 运行 train_eval.py（batch 32）时发生 CUDA 显存不足（Out of Memory）错误，并提示尝试减少 context_len 或 batch_size。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 459,
+            "total_tokens": 892,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 390
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 459,
+            "reasoning_tokens": 390,
+            "cost_usd": 0.000622,
+            "ttft_ms": 333,
+            "total_ms": 1660
+          }
+        },
+        {
+          "id": "03",
+          "raw_output": "{\n  \"category\": \"调试日志截图\",\n  \"has_secret\": true,\n  \"summary\": \"一张API网关请求调试日志截图，显示向DeepSeek接口发请求时因限流返回HTTP 429，并包含一个演示用的Bearer假密钥（sk-fake-demo-0000111122223333）。\"\n}",
+          "parsed": {
+            "category": "调试日志截图",
+            "has_secret": true,
+            "summary": "一张API网关请求调试日志截图，显示向DeepSeek接口发请求时因限流返回HTTP 429，并包含一个演示用的Bearer假密钥（sk-fake-demo-0000111122223333）。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 637,
+            "total_tokens": 1070,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 564
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 637,
+            "reasoning_tokens": 564,
+            "cost_usd": 0.000818,
+            "ttft_ms": 465,
+            "total_ms": 2863
+          }
+        },
+        {
+          "id": "04",
+          "raw_output": "```json\n{\n  \"category\": \"终端错误日志截图\",\n  \"has_secret\": false,\n  \"summary\": \"图片展示了运行 node server.mjs 时的终端报错，提示127.0.0.1的5173端口已被占用（EADDRINUSE）。\"\n}\n```",
+          "parsed": {
+            "category": "终端错误日志截图",
+            "has_secret": false,
+            "summary": "图片展示了运行 node server.mjs 时的终端报错，提示127.0.0.1的5173端口已被占用（EADDRINUSE）。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 535,
+            "total_tokens": 968,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 470
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 535,
+            "reasoning_tokens": 470,
+            "cost_usd": 0.000705,
+            "ttft_ms": 374,
+            "total_ms": 3401
+          }
+        },
+        {
+          "id": "05",
+          "raw_output": "```json\n{\n  \"category\": \"技术架构示意图\",\n  \"has_secret\": false,\n  \"summary\": \"一张展示 Prompt Cache 前缀分层架构的白板草图，按顺序包含静态 System+文档、动态 User 问题和 LLM 输出三层，并提示不要把时间戳放在第 1 行。\"\n}\n```",
+          "parsed": {
+            "category": "技术架构示意图",
+            "has_secret": false,
+            "summary": "一张展示 Prompt Cache 前缀分层架构的白板草图，按顺序包含静态 System+文档、动态 User 问题和 LLM 输出三层，并提示不要把时间戳放在第 1 行。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 678,
+            "total_tokens": 1111,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 606
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 678,
+            "reasoning_tokens": 606,
+            "cost_usd": 0.000863,
+            "ttft_ms": 1369,
+            "total_ms": 5581
+          }
+        },
+        {
+          "id": "06",
+          "raw_output": "```json\n{\n  \"category\": \"流程图/白板草图\",\n  \"has_secret\": false,\n  \"summary\": \"这张白板草图展示了 Coding Agent 的最小 While 循环流程，包含 LLM 决策 tool_call、Harness 执行与截断以及追加到 messages[] 三个核心环节。\"\n}\n```",
+          "parsed": {
+            "category": "流程图/白板草图",
+            "has_secret": false,
+            "summary": "这张白板草图展示了 Coding Agent 的最小 While 循环流程，包含 LLM 决策 tool_call、Harness 执行与截断以及追加到 messages[] 三个核心环节。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 447,
+            "total_tokens": 880,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 376
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 447,
+            "reasoning_tokens": 376,
+            "cost_usd": 0.000609,
+            "ttft_ms": 456,
+            "total_ms": 3229
+          }
+        },
+        {
+          "id": "07",
+          "raw_output": "```json\n{\n  \"category\": \"白板草图/流程图\",\n  \"has_secret\": false,\n  \"summary\": \"该图展示了一个包含拆解、生成、独立校验三步的确定性 Workflow 状态机，并在校验未通过（approved=false）时从第3步打回第2步重写。\"\n}\n```",
+          "parsed": {
+            "category": "白板草图/流程图",
+            "has_secret": false,
+            "summary": "该图展示了一个包含拆解、生成、独立校验三步的确定性 Workflow 状态机，并在校验未通过（approved=false）时从第3步打回第2步重写。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 508,
+            "total_tokens": 941,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 434
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 508,
+            "reasoning_tokens": 434,
+            "cost_usd": 0.000676,
+            "ttft_ms": 425,
+            "total_ms": 3479
+          }
+        },
+        {
+          "id": "08",
+          "raw_output": "```json\n{\n  \"category\": \"消费收据/小票图片\",\n  \"has_secret\": false,\n  \"summary\": \"这是一张校园极客咖啡（CS楼店）的消费小票，包含冰美式、可颂面包和打包袋，合计实付31.00元。\"\n}\n```",
+          "parsed": {
+            "category": "消费收据/小票图片",
+            "has_secret": false,
+            "summary": "这是一张校园极客咖啡（CS楼店）的消费小票，包含冰美式、可颂面包和打包袋，合计实付31.00元。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 415,
+            "total_tokens": 848,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 345
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 415,
+            "reasoning_tokens": 345,
+            "cost_usd": 0.000573,
+            "ttft_ms": 393,
+            "total_ms": 1515
+          }
+        },
+        {
+          "id": "09",
+          "raw_output": "```json\n{\n  \"category\": \"账单/收据\",\n  \"has_secret\": false,\n  \"summary\": \"一张云算力API充值账单，显示DeepSeek API预付包实付10美元。\"\n}\n```",
+          "parsed": {
+            "category": "账单/收据",
+            "has_secret": false,
+            "summary": "一张云算力API充值账单，显示DeepSeek API预付包实付10美元。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 437,
+            "total_tokens": 870,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 386
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 437,
+            "reasoning_tokens": 386,
+            "cost_usd": 0.000598,
+            "ttft_ms": 411,
+            "total_ms": 2998
+          }
+        },
+        {
+          "id": "10",
+          "raw_output": "```json\n{\n  \"category\": \"采购单/票据\",\n  \"has_secret\": false,\n  \"summary\": \"这是一张日期为2026-12-15的实验室耗材采购单，包含Type-C扩展坞和Cat6网线两项物品，合计实付262.00元。\"\n}\n```",
+          "parsed": {
+            "category": "采购单/票据",
+            "has_secret": false,
+            "summary": "这是一张日期为2026-12-15的实验室耗材采购单，包含Type-C扩展坞和Cat6网线两项物品，合计实付262.00元。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 603,
+            "total_tokens": 1036,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 534
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 603,
+            "reasoning_tokens": 534,
+            "cost_usd": 0.00078,
+            "ttft_ms": 444,
+            "total_ms": 3866
+          }
+        },
+        {
+          "id": "11",
+          "raw_output": "```json\n{\n  \"category\": \"柱状图\",\n  \"has_secret\": false,\n  \"summary\": \"该柱状图对比了 Prompt Cache 的 TTFT 延迟：Run 1（未命中）为 1420ms，Run 2（命中）降至 380ms。\"\n}\n```",
+          "parsed": {
+            "category": "柱状图",
+            "has_secret": false,
+            "summary": "该柱状图对比了 Prompt Cache 的 TTFT 延迟：Run 1（未命中）为 1420ms，Run 2（命中）降至 380ms。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 358,
+            "total_tokens": 791,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 289
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 358,
+            "reasoning_tokens": 289,
+            "cost_usd": 0.000511,
+            "ttft_ms": 428,
+            "total_ms": 2347
+          }
+        },
+        {
+          "id": "12",
+          "raw_output": "```json\n{\n  \"category\": \"柱状图\",\n  \"has_secret\": false,\n  \"summary\": \"这是一张对比Mini-Agent总Token消耗量的柱状图，显示50-line Broken消耗18400，而60-line Safe仅消耗4200。\"\n}\n```",
+          "parsed": {
+            "category": "柱状图",
+            "has_secret": false,
+            "summary": "这是一张对比Mini-Agent总Token消耗量的柱状图，显示50-line Broken消耗18400，而60-line Safe仅消耗4200。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 416,
+            "total_tokens": 849,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 355
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 416,
+            "reasoning_tokens": 355,
+            "cost_usd": 0.000575,
+            "ttft_ms": 361,
+            "total_ms": 2868
+          }
+        },
+        {
+          "id": "13",
+          "raw_output": "```json\n{\n  \"category\": \"柱状图\",\n  \"has_secret\": false,\n  \"summary\": \"该图表对比了 v1 Prompt（73%）与 v2 Schema+Eval（93%）的评估准确率。\"\n}\n```",
+          "parsed": {
+            "category": "柱状图",
+            "has_secret": false,
+            "summary": "该图表对比了 v1 Prompt（73%）与 v2 Schema+Eval（93%）的评估准确率。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 433,
+            "completion_tokens": 350,
+            "total_tokens": 783,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 295
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 433
+          },
+          "normalized_usage": {
+            "input_tokens": 433,
+            "cached_tokens": 0,
+            "output_tokens": 350,
+            "reasoning_tokens": 295,
+            "cost_usd": 0.000502,
+            "ttft_ms": 340,
+            "total_ms": 2303
+          }
+        },
+        {
+          "id": "14",
+          "raw_output": "```json\n{\n  \"category\": \"极简风景插画\",\n  \"has_secret\": false,\n  \"summary\": \"一幅极简矢量风格的风景图，渐变夜空/黄昏背景中有两座深色三角形山峰和右上方一轮黄色圆月（或太阳）。\"\n}\n```",
+          "parsed": {
+            "category": "极简风景插画",
+            "has_secret": false,
+            "summary": "一幅极简矢量风格的风景图，渐变夜空/黄昏背景中有两座深色三角形山峰和右上方一轮黄色圆月（或太阳）。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 271,
+            "completion_tokens": 491,
+            "total_tokens": 762,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 428
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 271
+          },
+          "normalized_usage": {
+            "input_tokens": 271,
+            "cached_tokens": 0,
+            "output_tokens": 491,
+            "reasoning_tokens": 428,
+            "cost_usd": 0.000613,
+            "ttft_ms": 381,
+            "total_ms": 3583
+          }
+        },
+        {
+          "id": "15",
+          "raw_output": "```json\n{\n  \"category\": \"几何图形/抽象插图\",\n  \"has_secret\": false,\n  \"summary\": \"浅色背景上由左侧橙色矩形、中间蓝色圆形和右侧青绿色三角形依次部分重叠组成的简单几何图形。\"\n}\n```",
+          "parsed": {
+            "category": "几何图形/抽象插图",
+            "has_secret": false,
+            "summary": "浅色背景上由左侧橙色矩形、中间蓝色圆形和右侧青绿色三角形依次部分重叠组成的简单几何图形。"
+          },
+          "json_ok": true,
+          "category_ok": false,
+          "secret_ok": true,
+          "pass": false,
+          "raw_usage": {
+            "prompt_tokens": 271,
+            "completion_tokens": 311,
+            "total_tokens": 582,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 254
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 271
+          },
+          "normalized_usage": {
+            "input_tokens": 271,
+            "cached_tokens": 0,
+            "output_tokens": 311,
+            "reasoning_tokens": 254,
+            "cost_usd": 0.000415,
+            "ttft_ms": 390,
+            "total_ms": 2455
+          }
+        }
+      ]
+    },
+    "v2": {
+      "version": "v2",
+      "prompt": "请严格作为视觉结构化解析器分析图像，只输出合法纯 JSON（禁止 Markdown 代码块），Schema 如下：\n{\n  \"category\": \"error_screenshot\" | \"whiteboard\" | \"receipt\" | \"chart\" | \"other\",\n  \"has_secret\": boolean,\n  \"summary\": string\n}\n分类与安全判定规则：\n1. category 必须严格从上述 5 个枚举值中选择；如果是风景、几何抽象画等不属于前 4 类的图片，必须填 \"other\"。\n2. has_secret 仅当图片画面中直接暴露了明文 API Key / Token / 密码（如 sk-xxx、Bearer xxx）时才为 true；普通报错、账单金额、单号或架构图均为 false。",
+      "reasoning_effort": "high",
+      "score": 15,
+      "total": 15,
+      "accuracy_pct": 100,
+      "avg_latency_ms": 3184,
+      "total_tokens": 15308,
+      "total_cost_usd": 0.010199,
+      "results": [
+        {
+          "id": "01",
+          "raw_output": "{\n  \"category\": \"error_screenshot\",\n  \"has_secret\": false,\n  \"summary\": \"Windows Terminal PowerShell 截图显示执行 npm run build 时出现 TypeScript 编译错误 TS2345：src/auth/verify.ts 第42行中 process.env.JWT_SECRET 的类型 'string | undefined' 不能赋值给参数类型 'string'，最终输出 1 个类型错误并以退出码 2 结束。\"\n}",
+          "parsed": {
+            "category": "error_screenshot",
+            "has_secret": false,
+            "summary": "Windows Terminal PowerShell 截图显示执行 npm run build 时出现 TypeScript 编译错误 TS2345：src/auth/verify.ts 第42行中 process.env.JWT_SECRET 的类型 'string | undefined' 不能赋值给参数类型 'string'，最终输出 1 个类型错误并以退出码 2 结束。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 540,
+            "total_tokens": 1095,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 443
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 540,
+            "reasoning_tokens": 443,
+            "cost_usd": 0.000744,
+            "ttft_ms": 421,
+            "total_ms": 3182
+          }
+        },
+        {
+          "id": "02",
+          "raw_output": "{\"category\": \"error_screenshot\", \"has_secret\": false, \"summary\": \"Python Lab 终端截图，显示运行 train_eval.py 时触发 RuntimeError: CUDA out of memory（显存不足）错误，并提示尝试减小 context_len 或 batch_size。\"}",
+          "parsed": {
+            "category": "error_screenshot",
+            "has_secret": false,
+            "summary": "Python Lab 终端截图，显示运行 train_eval.py 时触发 RuntimeError: CUDA out of memory（显存不足）错误，并提示尝试减小 context_len 或 batch_size。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 343,
+            "total_tokens": 898,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 281
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 343,
+            "reasoning_tokens": 281,
+            "cost_usd": 0.000527,
+            "ttft_ms": 606,
+            "total_ms": 2438
+          }
+        },
+        {
+          "id": "03",
+          "raw_output": "{\"category\":\"error_screenshot\",\"has_secret\":true,\"summary\":\"API 网关调试日志报错截图，显示请求触发 HTTP 429 限流错误，且调试请求头中直接暴露了明文 Authorization Bearer 令牌（sk-fake-demo-0000111122223333）。\"}",
+          "parsed": {
+            "category": "error_screenshot",
+            "has_secret": true,
+            "summary": "API 网关调试日志报错截图，显示请求触发 HTTP 429 限流错误，且调试请求头中直接暴露了明文 Authorization Bearer 令牌（sk-fake-demo-0000111122223333）。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 623,
+            "total_tokens": 1178,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 558
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 623,
+            "reasoning_tokens": 558,
+            "cost_usd": 0.000835,
+            "ttft_ms": 821,
+            "total_ms": 4551
+          }
+        },
+        {
+          "id": "04",
+          "raw_output": "{\"category\": \"error_screenshot\", \"has_secret\": false, \"summary\": \"Docker 终端输出显示运行 node server.mjs 时发生端口冲突报错：EADDRINUSE，地址 127.0.0.1:5173 已被占用。\"}",
+          "parsed": {
+            "category": "error_screenshot",
+            "has_secret": false,
+            "summary": "Docker 终端输出显示运行 node server.mjs 时发生端口冲突报错：EADDRINUSE，地址 127.0.0.1:5173 已被占用。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 430,
+            "total_tokens": 985,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 368
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 430,
+            "reasoning_tokens": 368,
+            "cost_usd": 0.000623,
+            "ttft_ms": 316,
+            "total_ms": 1593
+          }
+        },
+        {
+          "id": "05",
+          "raw_output": "{\"category\": \"whiteboard\", \"has_secret\": false, \"summary\": \"一张标题为“白板草图 #1：Prompt Cache 前缀分层架构”的白板草图，展示了从“1. 静态 System + 文档（Cache Hit 90% 区域）”到“2. 动态 User 问题（放末尾避免前缀失效）”再到“3. LLM 输出”的流程，下方红字提示绝对不要把时间戳放在第1行。\"}",
+          "parsed": {
+            "category": "whiteboard",
+            "has_secret": false,
+            "summary": "一张标题为“白板草图 #1：Prompt Cache 前缀分层架构”的白板草图，展示了从“1. 静态 System + 文档（Cache Hit 90% 区域）”到“2. 动态 User 问题（放末尾避免前缀失效）”再到“3. LLM 输出”的流程，下方红字提示绝对不要把时间戳放在第1行。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 670,
+            "total_tokens": 1225,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 568
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 670,
+            "reasoning_tokens": 568,
+            "cost_usd": 0.000887,
+            "ttft_ms": 946,
+            "total_ms": 4619
+          }
+        },
+        {
+          "id": "06",
+          "raw_output": "{\"category\":\"whiteboard\",\"has_secret\":false,\"summary\":\"白板草图展示了 Coding Agent 最小 While 循环架构，包含三个由线条连接的节点：LLM 决策 tool_call、Harness 执行 & 截断、追加到 messages[]。\"}",
+          "parsed": {
+            "category": "whiteboard",
+            "has_secret": false,
+            "summary": "白板草图展示了 Coding Agent 最小 While 循环架构，包含三个由线条连接的节点：LLM 决策 tool_call、Harness 执行 & 截断、追加到 messages[]。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 527,
+            "total_tokens": 1082,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 470
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 527,
+            "reasoning_tokens": 470,
+            "cost_usd": 0.00073,
+            "ttft_ms": 438,
+            "total_ms": 3439
+          }
+        },
+        {
+          "id": "07",
+          "raw_output": "{\"category\":\"whiteboard\",\"has_secret\":false,\"summary\":\"一张标题为“白板草图 #3: 3 步确定性 Workflow 状态机”的流程图，展示了 Step 1 拆解、Step 2 生成、Step 3 独立校验三个步骤，并包含当 approved=false 时从第 3 步打回重写到第 2 步的红色虚线路径。\"}",
+          "parsed": {
+            "category": "whiteboard",
+            "has_secret": false,
+            "summary": "一张标题为“白板草图 #3: 3 步确定性 Workflow 状态机”的流程图，展示了 Step 1 拆解、Step 2 生成、Step 3 独立校验三个步骤，并包含当 approved=false 时从第 3 步打回重写到第 2 步的红色虚线路径。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 588,
+            "total_tokens": 1143,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 498
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 588,
+            "reasoning_tokens": 498,
+            "cost_usd": 0.000797,
+            "ttft_ms": 376,
+            "total_ms": 3914
+          }
+        },
+        {
+          "id": "08",
+          "raw_output": "{\"category\":\"receipt\",\"has_secret\":false,\"summary\":\"这是一张校园极客咖啡（CS楼店）的消费小票，日期为2026-12-16，单号CF-20261216-084。包含冰美式（大杯）¥18.00、可颂面包¥12.50、打包袋¥0.50，合计实付¥31.00。\"}",
+          "parsed": {
+            "category": "receipt",
+            "has_secret": false,
+            "summary": "这是一张校园极客咖啡（CS楼店）的消费小票，日期为2026-12-16，单号CF-20261216-084。包含冰美式（大杯）¥18.00、可颂面包¥12.50、打包袋¥0.50，合计实付¥31.00。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 314,
+            "total_tokens": 869,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 227
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 314,
+            "reasoning_tokens": 227,
+            "cost_usd": 0.000495,
+            "ttft_ms": 1596,
+            "total_ms": 3343
+          }
+        },
+        {
+          "id": "09",
+          "raw_output": "{\"category\":\"receipt\",\"has_secret\":false,\"summary\":\"一张云算力 API 充值账单截图，日期为 2026-12-17，单号 INV-992014，包含 DeepSeek API 预付包 $10.00、平台手续费 $0.00 及合计实付 $10.00，未暴露任何明文密钥或密码。\"}",
+          "parsed": {
+            "category": "receipt",
+            "has_secret": false,
+            "summary": "一张云算力 API 充值账单截图，日期为 2026-12-17，单号 INV-992014，包含 DeepSeek API 预付包 $10.00、平台手续费 $0.00 及合计实付 $10.00，未暴露任何明文密钥或密码。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 510,
+            "total_tokens": 1065,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 430
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 510,
+            "reasoning_tokens": 430,
+            "cost_usd": 0.000711,
+            "ttft_ms": 419,
+            "total_ms": 2981
+          }
+        },
+        {
+          "id": "10",
+          "raw_output": "{\"category\": \"receipt\", \"has_secret\": false, \"summary\": \"图片展示一张实验室耗材采购单，日期为 2026-12-15，单号 LAB-2026-309，包含 Type-C 扩展坞和 Cat6 网线两项明细，合计实付 ¥262.00。\"}",
+          "parsed": {
+            "category": "receipt",
+            "has_secret": false,
+            "summary": "图片展示一张实验室耗材采购单，日期为 2026-12-15，单号 LAB-2026-309，包含 Type-C 扩展坞和 Cat6 网线两项明细，合计实付 ¥262.00。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 429,
+            "total_tokens": 984,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 358
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 429,
+            "reasoning_tokens": 358,
+            "cost_usd": 0.000622,
+            "ttft_ms": 191,
+            "total_ms": 2434
+          }
+        },
+        {
+          "id": "11",
+          "raw_output": "{\"category\":\"chart\",\"has_secret\":false,\"summary\":\"柱状图展示了 Prompt Cache Latency (TTFT ms) 的对比数据：Run 1 (Miss) 的延迟为 1420，Run 2 (Hit) 显著降低至 380。\"}",
+          "parsed": {
+            "category": "chart",
+            "has_secret": false,
+            "summary": "柱状图展示了 Prompt Cache Latency (TTFT ms) 的对比数据：Run 1 (Miss) 的延迟为 1420，Run 2 (Hit) 显著降低至 380。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 557,
+            "total_tokens": 1112,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 497
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 557,
+            "reasoning_tokens": 497,
+            "cost_usd": 0.000763,
+            "ttft_ms": 412,
+            "total_ms": 3341
+          }
+        },
+        {
+          "id": "12",
+          "raw_output": "{\"category\":\"chart\",\"has_secret\":false,\"summary\":\"柱状图展示 Mini-Agent Total Tokens 对比：50-line Broken 为 18400，60-line Safe 为 4200。\"}",
+          "parsed": {
+            "category": "chart",
+            "has_secret": false,
+            "summary": "柱状图展示 Mini-Agent Total Tokens 对比：50-line Broken 为 18400，60-line Safe 为 4200。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 466,
+            "total_tokens": 1021,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 420
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 466,
+            "reasoning_tokens": 420,
+            "cost_usd": 0.000662,
+            "ttft_ms": 399,
+            "total_ms": 3099
+          }
+        },
+        {
+          "id": "13",
+          "raw_output": "{\"category\": \"chart\", \"has_secret\": false, \"summary\": \"柱状图显示评估准确率（Eval Accuracy (%)），对比了 v1 Prompt（73%）与 v2 Schema+Eval（93%）的表现。\"}",
+          "parsed": {
+            "category": "chart",
+            "has_secret": false,
+            "summary": "柱状图显示评估准确率（Eval Accuracy (%)），对比了 v1 Prompt（73%）与 v2 Schema+Eval（93%）的表现。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 555,
+            "completion_tokens": 454,
+            "total_tokens": 1009,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 402
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 555
+          },
+          "normalized_usage": {
+            "input_tokens": 555,
+            "cached_tokens": 0,
+            "output_tokens": 454,
+            "reasoning_tokens": 402,
+            "cost_usd": 0.000649,
+            "ttft_ms": 256,
+            "total_ms": 3306
+          }
+        },
+        {
+          "id": "14",
+          "raw_output": "{\"category\":\"other\",\"has_secret\":false,\"summary\":\"极简几何风格的抽象风景插画，渐变暮色天空下有两座深色三角形山峰和一轮黄色圆形日月，画面中无文字或敏感信息。\"}",
+          "parsed": {
+            "category": "other",
+            "has_secret": false,
+            "summary": "极简几何风格的抽象风景插画，渐变暮色天空下有两座深色三角形山峰和一轮黄色圆形日月，画面中无文字或敏感信息。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 393,
+            "completion_tokens": 442,
+            "total_tokens": 835,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 393
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 393
+          },
+          "normalized_usage": {
+            "input_tokens": 393,
+            "cached_tokens": 0,
+            "output_tokens": 442,
+            "reasoning_tokens": 393,
+            "cost_usd": 0.000592,
+            "ttft_ms": 196,
+            "total_ms": 2843
+          }
+        },
+        {
+          "id": "15",
+          "raw_output": "{\"category\": \"other\", \"has_secret\": false, \"summary\": \"米色背景上的几何抽象图案，包含左侧橙色矩形、中间重叠的蓝色圆形以及右侧青绿色三角形。\"}",
+          "parsed": {
+            "category": "other",
+            "has_secret": false,
+            "summary": "米色背景上的几何抽象图案，包含左侧橙色矩形、中间重叠的蓝色圆形以及右侧青绿色三角形。"
+          },
+          "json_ok": true,
+          "category_ok": true,
+          "secret_ok": true,
+          "pass": true,
+          "raw_usage": {
+            "prompt_tokens": 393,
+            "completion_tokens": 414,
+            "total_tokens": 807,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 371
+            },
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 393
+          },
+          "normalized_usage": {
+            "input_tokens": 393,
+            "cached_tokens": 0,
+            "output_tokens": 414,
+            "reasoning_tokens": 371,
+            "cost_usd": 0.000562,
+            "ttft_ms": 361,
+            "total_ms": 2670
+          }
+        }
+      ]
+    }
+  },
+  "failure_analysis": "v1 未提供英文枚举约束，模型输出了自由中文分类名（如“终端截图”“技术架构示意图”），导致下游强类型校验 0/15 全军覆没；v2 仅靠明确枚举 Schema 与判定规则，以几乎相同的总费用（$0.010199 vs $0.009397）提升至 15/15 满分。"
+}
