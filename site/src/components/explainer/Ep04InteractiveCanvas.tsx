@@ -120,10 +120,10 @@ const PARSE_BUDGET_NODES = [
 
 function getCaptionEp04(t: number): string {
   if (t < 11.0) {
-    return `${VISION_EVAL_METRICS.v1.total} 张混合截图测试中，模糊提示词 v1 虽然便宜（$${VISION_EVAL_METRICS.v1.costUsd.toFixed(4)}），但因缺少结构化字段约束导致 ${VISION_EVAL_METRICS.v1.score}/${VISION_EVAL_METRICS.v1.total} 通过。`;
+    return `${VISION_EVAL_METRICS.v1.total} 张混合截图测试中，未锁纯 JSON 格式的提示词 v1 虽然看似简单（$${VISION_EVAL_METRICS.v1.costUsd.toFixed(4)}），但因输出 \`\`\`json 代码块导致严格解析仅 ${VISION_EVAL_METRICS.v1.score}/${VISION_EVAL_METRICS.v1.total} 通过。`;
   }
   if (t < 22.0) {
-    return `改为明确 JSON Schema + #03 密钥识别边界规则（v2）后，总价仅 $${VISION_EVAL_METRICS.v2.costUsd.toFixed(4)}，评测通过率升至 ${VISION_EVAL_METRICS.v2.score}/${VISION_EVAL_METRICS.v2.total}。`;
+    return `补全严格纯 JSON 禁包裹 + #03 密钥判定边界规则（v2）后，总价反降至 $${VISION_EVAL_METRICS.v2.costUsd.toFixed(4)}，评测通过率升至 ${VISION_EVAL_METRICS.v2.score}/${VISION_EVAL_METRICS.v2.total}。`;
   }
   if (t < 42.0) {
     return '生成复杂前端图表或科普页面时，让模型专注输出 JSON 数据、由确定性前端代码渲染布局，能稳定保住 Prefix Cache。';
@@ -363,7 +363,7 @@ export function Ep04InteractiveCanvas({
                     <span className="font-mono text-[12px] text-stone-500">
                       {isV2
                         ? `${VISION_EVAL_METRICS.v2.score} PASS / ${VISION_EVAL_METRICS.v2.total - VISION_EVAL_METRICS.v2.score} FAIL`
-                        : `${VISION_EVAL_METRICS.v1.score} PASS / ${VISION_EVAL_METRICS.v1.total - VISION_EVAL_METRICS.v1.score} FAIL (中文枚举不匹配)`}
+                        : `${VISION_EVAL_METRICS.v1.score} PASS / ${VISION_EVAL_METRICS.v1.total - VISION_EVAL_METRICS.v1.score} FAIL (严格 JSON.parse 拒收代码块)`}
                     </span>
                   </div>
 
@@ -397,7 +397,7 @@ export function Ep04InteractiveCanvas({
 
                   <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between text-[12px] text-stone-600">
                     <span>
-                      费用差仅 <code className="font-mono">${VISION_EVAL_METRICS.costDeltaUsd.toFixed(4)}</code>，决定成败的是输出 Schema 与边界说明。
+                      费用接近（差值 <code className="font-mono">${Math.abs(VISION_EVAL_METRICS.costDeltaUsd).toFixed(4)}</code>），决定成败的是严格格式契约与边界规则。
                     </span>
                     <button
                       type="button"

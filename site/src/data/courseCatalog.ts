@@ -39,7 +39,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
     title: 'EP 01：从网页聊天到 Coding Agent 现场',
     shortTitle: '从网页聊天到 Coding Agent 现场',
     tagline:
-      '先看 OpenCode 自动修 Bug 对比网页人工搬运，剥开 Harness 翻译官外壳并立下 71 倍差距总悬念。',
+      '先看 OpenCode 自动修 Bug 对比网页人工搬运，剥开 Harness 翻译官外壳并立下 63 倍差距总悬念。',
     duration: '15 min',
     mode: '网页',
     chapters: [
@@ -50,10 +50,10 @@ export const EPISODES: EpisodeCatalogItem[] = [
         label: '01 人工复制 vs Agent 闭环',
         labId: 'opencode',
         summary:
-          '对比传统网页聊天“手动复制粘贴报错”与真实 Coding Agent（`OpenCode` + `deepseek-flash`）自动跑单测、读 2 个文件、改 3 行代码并一次 PASS 的全过程。',
+          '对比传统网页聊天“手动复制粘贴报错”与真实 Coding Agent（`OpenCode` + `deepseek-flash`）自动跑单测、定位源码、改 3 行代码并一次 PASS 的全过程。',
         bullets: [
           '网页聊天只能给建议，真正修改并执行 `npm test` 的闭环在终端内自动完成。',
-          '实录 `03-harness-opencode.json` 中第 `#21` 步执行 `npm test 2>&1`，`#22` 确认 `ALL PASS`，全程仅花 `$0.0016`。',
+          '实录 `03-harness-opencode.json` 中第 `#5` 步发现失败、`#10` 局部改 3 行、`#12/#13` 确认 `3/3 PASS`，全程 14 步仅花 `$0.0013`（33,918 tokens）。',
         ],
       },
       {
@@ -75,7 +75,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
         label: '03 成本差异与 6 集路线',
         labId: 'cost',
         summary:
-          '同样一套 `while` 循环与同一个模型，有人 13 步 `$0.0019` 收工，有人 52 步烧掉 `$0.0391`；合理使用 Prefix Cache 与上下文裁剪可把多轮输入倍率压低至 7.1×。',
+          '同样一套 `while` 循环与同一题目，模糊拉扯 160 步烧掉 `4,525,053t`（`$0.1590`），而 SPEC + `AGENTS.md` 全周期 38 步仅 `71,781t`（`$0.0076`，差出 63.0×）。',
         bullets: [
           '全课 EP 01–05 全在浏览器基于真实录 JSON 对照完成，EP 06 再开本地终端完成实战。',
         ],
@@ -241,9 +241,9 @@ export const EPISODES: EpisodeCatalogItem[] = [
         label: '02 Harness 开销与局部补丁',
         labId: 'harness',
         summary:
-          '对比开源 Harness 的“工具说明书前缀开销”：`OpenCode` 按需检索 + 局部 `edit` Diff 总耗 `43,321t`（`$0.0016`）；`Pi` 首轮即占 `15,022t`（总耗 `99,370t`）。',
+          '同题同模型公平对比：关闭冗余扩展的纯净 `Pi` 首轮仅 `1,660t`、总耗 `15,900t`（`$0.0018`，省 53% Token）；内置全功能套件的 `OpenCode` 首轮 `5,212t`、总耗 `33,918t`（`$0.0013`）。',
         bullets: [
-          '用不上的 MCP 扩展务必关掉；改代码用局部补丁（Unified Diff）而非整文件重写。',
+          '关闭闲置 MCP/扩展能直接砍掉首轮“前缀税”；改代码用局部补丁（Unified Diff）而非整文件重写。',
         ],
       },
       {
@@ -275,15 +275,15 @@ export const EPISODES: EpisodeCatalogItem[] = [
     quiz: [
       {
         id: 'ep03-q1',
-        question: '为什么本机预装了一堆全局扩展的 Pi，只跑 15 步就比跑了 23 步的 OpenCode 贵出 4 倍？',
+        question: '为什么同一个跨文件修 Bug 任务在同模型下，关闭闲置扩展的纯净 Pi（15,900t）比自带全套工具的 OpenCode（33,918t）总 Token 少了 53%？',
         options: [
-          '因为 Pi 对每行代码都强制调用 4 次视觉模型',
-          '挂载的 MCP 工具 JSON Schema 会固定塞在每轮请求最前面（MCP 前缀税），第 1 轮起始输入就高达 15,022 tokens',
-          '因为 OpenCode 自动跳过了单元测试校验',
+          '因为 Pi 对每行代码都自动跳过了单测运行',
+          '因为未挂载额外 MCP 与冗余插件时，Pi 首轮系统与工具定义前缀仅 1,660t（OpenCode 为 5,212t），每轮重发的历史前缀体积更轻',
+          '因为 OpenCode 强制开启了最高思考档',
         ],
         correctIdx: 1,
         explanation:
-          '每个启用但未使用的 MCP 插件说明书都会伴随整段会话逐轮重发并计费；只保留必需工具才能压低首轮与每轮成本。',
+          '每个启用但未使用的工具/MCP 说明都会作为固定前缀伴随整段会话逐轮重发；只保留必需工具才能压低首轮与全周期上下文体积。',
       },
       {
         id: 'ep03-q2',
@@ -306,7 +306,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
     day: '进阶',
     title: 'EP 04：多模态 Eval、代码画图与 Workflow',
     shortTitle: '多模态 Eval、代码画图与 Workflow',
-    tagline: '15 图强类型 Eval 调优（0/15 → 15/15）、用代码写精确动态图表，以及 3 步确定性流水线状态机。',
+    tagline: '15 图强类型 Eval 调优（2/15 → 15/15）、用代码写精确动态图表，以及 3 步确定性流水线状态机。',
     duration: '45 min',
     mode: '网页',
     chapters: [
@@ -317,7 +317,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
         label: '01 批量看图评测',
         labId: 'vision',
         summary:
-          '建立“固定样本 + 标准真值 + 自动硬判分”三件套，把 15 张多模态图片分类从 v1 的 `0/15`（中文类别拒收）翻盘到 v2 的 `15/15`（仅增 `$0.0008`）。',
+          '建立“固定样本 + 标准真值 + 自动硬判分”三件套，把 15 张多模态图片严格解析从 v1 的 `2/15`（13 张因输出代码块被严格 `JSON.parse` 拒收）提升到 v2 的 `15/15`（费用反降至 `$0.0079`）。',
         bullets: [
           '注意局限：`#03` 报错截图含密钥时，仍需在 Schema 中显式规定 `has_secret` 布尔字段边界。',
         ],
@@ -359,15 +359,15 @@ export const EPISODES: EpisodeCatalogItem[] = [
     quiz: [
       {
         id: 'ep04-q1',
-        question: '在 15 图多模态 Eval 中，为什么 Prompt v1 总费用和 v2 几乎相同，得分却只有 0/15？',
+        question: '在 15 图多模态 Eval 中，为什么 Prompt v1 已经写明了 5 个英文枚举值，严格 `JSON.parse` 打分却只有 2/15？',
         options: [
           '模型完全看不懂图片里的内容',
-          'v1 未锁死允许的英文枚举值，模型随手输出了中文类别，导致下游强类型 JSON 校验全部拒收',
+          'v1 未明确禁止 Markdown 代码块包裹，模型在 13 张图上习惯性输出了 ```json ... ``` 围栏，导致下游严格 `JSON.parse` 拒收',
           '因为测试图 `#03` 里含有假密钥触发了服务器熔断',
         ],
         correctIdx: 1,
         explanation:
-          '很多生产故障不是模型“不懂”，而是输出合同未在提示词中锁死精确枚举值，下游代码反序列化直接失败。',
+          '很多生产故障不是模型“不懂分类”，而是提示词没锁死纯 JSON 禁包裹与边界规则，下游严格反序列化直接失败。',
       },
       {
         id: 'ep04-q2',
@@ -438,9 +438,9 @@ export const EPISODES: EpisodeCatalogItem[] = [
         label: '04 Reasoning 与盲测揭晓',
         labId: 'blind',
         summary:
-          '避开 `max_tokens: 350` 被思考链吃光正式输出的陷阱，并用盲测 Q4 的真实三方账单（A `$0.0054` vs B `$0.0164` vs C `$0.0020`）看懂“隐形推理开销”与模型分级原则。',
+          '避开 `max_tokens: 350` 被思考链吃光正式输出的陷阱，并用盲测 Q4 的真实三方账单（A `$0.0090` 对 / B `$0.0109` 错 / C `$0.0138` 对）看懂“Arena 排版滤镜”“Pro 低思考也翻车”与隐形思考成本。',
         bullets: [
-          'Q4（V8 微任务排序 `1→2→3→5→4`）三方全员答对：Slot B（Pro high）仅输出 109 字却烧了 `7,382` 个隐藏 `reasoning_tokens`（`$0.0164` / 81.7s）；Slot A（Flash low + 详尽排版提示）输出 4,457 字花 `$0.0054`；无风格滤镜的 Slot C（Flash high）仅 `$0.0020` / 14.4s。',
+          'Q4（Node V8 微任务排序 `1→2→4→5→6→3:Y`）实测反转：Slot B（Pro low + 极简提示）仅 149 字却答错（误判 `3:Y` 在 `6` 前）且耗时最慢 `93.1s`（`$0.0109`）；Slot A（Flash low + 排版诱导）答对且最省最快（`29.6s` / `$0.0090`），却膨胀到 4,280 字；Slot C（Flash high）902 字答对但烧了 `12,031` 隐藏思考（`$0.0138`）。',
         ],
       },
     ],
@@ -459,15 +459,15 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'ep05-q2',
-        question: '在盲测 Q4 实录中，为什么最终只输出 109 个汉字的 Slot B（Pro high）反而是 3 个候选里最贵、最慢的？',
+        question: '在盲测 Q4 实录中，关于最终只输出 149 个字符的 Slot B（Pro low）与 902 字符的 Slot C（Flash high），哪项发现符合真实记录？',
         options: [
-          '因为 Pro 模型对简短回答额外收取排版服务费',
-          '因为它在输出 109 字前烧掉了 7,382 个隐藏 `reasoning_tokens`，全部按高价输出计费（$0.0164 / 81.7s）',
-          '因为它的输入 Prompt 比其他模型长 10 倍',
+          'Slot B 不仅字数最短，而且答对了唯一正确的微任务顺序',
+          'Slot B 虽然只输出 149 字看似利落却答错了执行顺序且最慢（93.1s / $0.0109），而 Slot C 答对但 12,031 个隐藏 `reasoning_tokens` 使单题成本升至 $0.0138',
+          '三个槽位的思考 Token 数量完全一致，差异只在于网络波动',
         ],
         correctIdx: 1,
         explanation:
-          '隐形思考草稿全额计入输出配额与输出计费；日常编码选对思考档位（如 Slot C `Flash high` 仅 `$0.0020`）比迷信重型模型更关键。',
+          '盲测不能只看表面排版或模型徽章：Pro 在 low 档面对 `async finally` 微任务陷阱也会误判（漏算二次解包），而 high 档即使答案只有 902 字，隐藏思考账单依然占大头（12,031t）。',
       },
     ],
   },
@@ -478,7 +478,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
     day: '实战',
     title: 'EP 06：终极实战 · 在本地终端做出真项目',
     shortTitle: '终极实战 · 在本地终端做出真项目',
-    tagline: '概率抽签闭环、Vibe 71 倍差距复盘、5 轮止损、Slopsquatting 防护与 AGENTS.md 上手实战。',
+    tagline: '概率抽签闭环、Vibe 63 倍全周期差距复盘、5 轮止损、Slopsquatting 防护与 AGENTS.md 上手实战。',
     duration: '90 min',
     mode: '本地终端',
     chapters: [
@@ -489,7 +489,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
         label: '01 模型分级与成本边界',
         labId: 'radar',
         summary:
-          '总结前 5 集的成本边界：日常编码用 Flash + 规范 + 测试即可稳定收工（`$0.0016–$0.0019`），高配 Pro/Reasoning 仅留给关键架构设计或疑难定位。',
+          '总结前 5 集的成本边界：日常编码用 Flash + 规范 + 测试即可稳定收工（如 OpenCode 修 Bug 仅 `$0.0013`），高配 Pro/Reasoning 仅留给关键架构设计或疑难定位。',
         bullets: [
           '没有规范约束时，直接堆高配模型同样容易跑偏并产生 3 倍以上耗时和开销。',
         ],
@@ -513,7 +513,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
         label: '03 SPEC 切片与 5 轮止损',
         labId: 'vibe',
         summary:
-          '`04-vibe-disaster` 连续模糊追问烧掉 `1,873,780t`（`$0.039`）；`04-spec-success` 用 `SPEC.md` 边界先行 + Git 存档，增量仅 `26,222t`（`$0.0019`）。',
+          '`04-vibe-disaster` 3 轮模糊追问全周期烧掉 `4,525,053t`（`$0.1590`）；`04-spec-success` 用 `SPEC.md` 边界先行 + Git 存档 + `AGENTS.md` 全周期仅 `71,781t`（`$0.0076`，差 63.0×）。',
         bullets: [
           '同一 Bug 绕过 5 轮仍不收敛时立刻 `git checkout` 回滚并新开空白会话。',
         ],
@@ -527,7 +527,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
         summary:
           '在根目录放置 15–30 行 `AGENTS.md`（约定 ESM、CLI 契约与测试命令），配合 30 秒 Diff 三步验收法：先看测试、再核文件范围、最后精读关键逻辑行。',
         bullets: [
-          '04-spec-success 第 `#11–#12` 步实测读入简短 AGENTS.md 后一次通过全部 4 项 `node --test`。',
+          '04-spec-success Turn 2 第 `#25` 步实测读入简短 AGENTS.md 后一次通过全部 `node --test`。',
         ],
       },
       {

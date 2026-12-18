@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-12-17",
+  "recorded_at": "2026-12-18",
   "cors_browser_direct_supported": false,
   "api_gateway": {
     "provider": "DeepSeek Official API",
@@ -48,9 +48,9 @@
     {
       "id": "pi",
       "name": "Pi",
-      "version": "local-installed",
+      "version": "v1.10.0",
       "style": "极简内核 + Skills",
-      "notes": "极简工具定义省上下文，支持 JSONL 会话导出与灵活扩展。"
+      "notes": "关闭多余扩展时首轮系统前缀仅 1,660t（总耗比 OpenCode 省 53%）；但若全局挂载大量未用 MCP/插件则会触发明显“前缀税”。"
     }
   ]
 }

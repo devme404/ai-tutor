@@ -19,6 +19,7 @@ import {
   SummaryAchievementStage,
   VerifiabilityStage,
 } from '../stages/ExtraStages.tsx';
+import { HARNESS_METRICS, VIBE_SPEC_METRICS } from '../../data/derivedMetrics.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import {
   InteractiveCanvasShell,
@@ -102,13 +103,13 @@ const DIFF_LINES = [
 
 function getCaptionEp06(t: number): string {
   if (t < 18.0) {
-    return '日常编码用高性价比 Flash + 明确规范即可完成绝大多数修改；高价 Pro/Reasoning 只留给复杂架构设计与疑难排障。';
+    return `日常编码用高性价比 Flash + 明确规范即可完成绝大多数修改（如 OpenCode 修 Bug 仅 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}）；高价 Pro 只留给复杂架构与疑难排障。`;
   }
   if (t < 38.0) {
     return '即使单次不经测试的改动成功率有 82%，连续 10 轮叠加后整体可靠率只剩 0.82^10 ≈ 13.7%；看懂 10 行 Diff 比看长篇解释更关键。';
   }
   if (t < 56.0) {
-    return 'Vibe 实录里连续三轮模糊催促烧掉 1,873,780 tokens（$0.039）；改用 SPEC 切片 + Git 存档 + 5 轮止损后，--json 增量仅花 $0.0019。';
+    return `同题全周期对比：Vibe 3 轮模糊催促烧掉 ${VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)}）；改用 SPEC 切片 + v0 + AGENTS.md 全周期仅 ${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}）。`;
   }
   if (t < 72.0) {
     return '仓库根目录放一份 15–30 行的 AGENTS.md 约定构建命令、纯 ESM 与 --json 输出格式，Agent 每轮都会严格按规定验收收口。';
@@ -275,7 +276,7 @@ export function Ep06InteractiveCanvas({
                     : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
                 }`}
               >
-                无 SPEC 模糊拉扯 (1,873,780t)
+                {`无 SPEC 模糊拉扯 (${VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()}t)`}
               </button>
               <button
                 type="button"
@@ -290,7 +291,7 @@ export function Ep06InteractiveCanvas({
                     : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
                 }`}
               >
-                SPEC + 5 轮止损 (26,222t)
+                {`SPEC + 5 轮止损 (${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()}t)`}
               </button>
             </div>
           );
@@ -394,11 +395,11 @@ export function Ep06InteractiveCanvas({
                         误区：全部任务硬堆 Pro + High Reasoning
                       </span>
                       <span className="font-mono text-[12px] px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">
-                        单次 ~$0.016+
+                        单次 $0.011~$0.018
                       </span>
                     </div>
                     <p className="text-[13.5px] text-stone-700 leading-relaxed">
-                      正如 EP 05 盲测 Q4 所示：如果输入规格含糊，Pro (high) 花了 81.7 秒与 7,382 个推理 Token 仍然跑偏；在 10 轮循环下还可能与无缓存叠加放大成本。
+                      正如 EP 05 盲测所示：只挂高档位或模型徽章并不自动省钱或正确——Q4 中 Pro (low) 耗时 93.1 秒与 4,864 个推理 Token 依然答错（$0.0109），Q1 中 Pro (high) 耗时 165.3 秒花 $0.0176；在多轮循环下更会放大账单。
                     </p>
                   </div>
                   <div className="text-[12px] font-mono text-amber-900 border-t border-amber-200 pt-2.5">
@@ -419,11 +420,11 @@ export function Ep06InteractiveCanvas({
                         推荐：日常编码用 Flash + AGENTS.md + 测试
                       </span>
                       <span className="font-mono text-[12px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold">
-                        全流程 $0.0016~$0.002
+                        单测 $0.0013~$0.0076
                       </span>
                     </div>
                     <p className="text-[13.5px] text-emerald-900 leading-relaxed">
-                      EP 03 OpenCode 与 EP 04 SPEC 实录都由 Flash 跑完：单次跨文件修复仅 $0.0016，新增功能并过单测仅 $0.0019。清晰的确定性校验比单纯换更贵的模型更可靠。
+                      EP 01 OpenCode 与 EP 06 SPEC 实录都由同代主力档跑完：单次跨文件修复仅 $0.0013，两轮建站加 `--json` 扩展仅 $0.0076（比盲写 $0.1590 省 95%）。清晰的确定性校验比单纯换更贵的模型更可靠。
                     </p>
                   </div>
                   <div className="text-[12px] font-mono text-emerald-800 border-t border-emerald-200 pt-2.5">
@@ -585,14 +586,14 @@ export function Ep06InteractiveCanvas({
                         反面实录：一句话许愿 + 连续拉扯
                       </span>
                       <span className="font-mono text-[12px] font-bold text-rose-800">
-                        1,873,780 tokens · $0.039
+                        {VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()} tokens · ${VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)}
                       </span>
                     </div>
                     <div className="p-3 rounded-xl bg-white border border-rose-200 font-mono text-[12px] text-rose-900">
-                      用户第 3 轮：“还是不行，而且 Tag 数量好像也不对，顺便把命令行模式也加上。”
+                      连续 3 轮模糊许愿，未设“不做什么”边界，Agent 自行写出了 88KB 的 Python 巨型脚本 mdsearch.py。
                     </div>
                     <p className="text-[13.5px] text-rose-900 leading-relaxed">
-                      没有明确边界规格，也不建 Git 检查点；第 3 轮刚开场上下文已膨胀到 82,848 tokens，Agent 边猜边打补丁，整段轨迹烧掉 187 万 Token。
+                      没有明确边界规格，也不建 Git 检查点；{VIBE_SPEC_METRICS.vibe.steps} 步反复返工，全周期累计烧掉 {VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()} tokens（是正面全周期的 {VIBE_SPEC_METRICS.tokenRatio}×）。
                     </p>
                   </div>
                   <div className="text-[12px] font-mono text-rose-800 border-t border-rose-200 pt-2.5">
@@ -614,11 +615,11 @@ export function Ep06InteractiveCanvas({
                         正面实录：SPEC 先行 + v0 存档 + 5 轮止损
                       </span>
                       <span className="font-mono text-[12px] font-bold text-emerald-800">
-                        26,222 tokens · $0.0019
+                        {VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()} tokens · ${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}
                       </span>
                     </div>
                     <div className="p-3 rounded-xl bg-white border border-emerald-200 font-mono text-[12px] text-emerald-900">
-                      目标拆解：v0 先做核心检索 → Git commit 存档 → 增量扩展 --json 并跑 4 项 node --test
+                      全周期（{VIBE_SPEC_METRICS.spec.steps} 步）：Turn 1 按 SPEC 实现 v0 + Git 存档 → Turn 2 读 AGENTS.md 增量加 --json 并跑绿 node --test
                     </div>
                     <p className="text-[13.5px] text-emerald-900 leading-relaxed">
                       一旦连续 5 轮测试仍不过，立刻停手并 <code className="font-mono">git checkout</code> 回退，重写清晰上下文重开，绝不带着错乱历史继续追加需求。
@@ -663,7 +664,7 @@ export function Ep06InteractiveCanvas({
                       {`# Project Rules\n- Runtime: Pure Node.js ESM (.mjs), zero external npm deps.\n- CLI contract: All commands must support --json with valid JSON stdout.\n- Verification: Always run \`node --test test.mjs\` after edits.\n- Git hygiene: Do not modify fixture snapshots or unrelated files.`}
                     </pre>
                     <div className="text-[12.5px] text-stone-400">
-                      在 04-spec-success.json 第 11–12 步，模型先读取该文件，再补全 CLI 级别单元测试并一次通过。
+                      在 04-spec-success.json 第 25 步起，模型先读取该文件，再补全 --json 输出与单元测试并一次通过。
                     </div>
                   </div>
 

@@ -36,13 +36,22 @@ export default defineConfig({
             return 'vendor-markdown';
           }
           if (id.includes('/src/fixtures/')) {
-            if (id.includes('04-vibe-disaster') || id.includes('04-spec-success')) {
-              return 'fixtures-ep06';
+            if (id.includes('04-vibe-disaster')) {
+              return 'fixtures-ep06-vibe';
+            }
+            if (id.includes('04-spec-success')) {
+              return 'fixtures-ep06-spec';
             }
             if (id.includes('03-')) {
               return 'fixtures-ep03';
             }
             return 'fixtures-core';
+          }
+          if (id.includes('/src/components/explainer/')) {
+            return 'course-explainers';
+          }
+          if (id.includes('/src/content/')) {
+            return 'course-content';
           }
         },
       },

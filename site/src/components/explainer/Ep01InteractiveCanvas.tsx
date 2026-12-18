@@ -11,6 +11,7 @@ import {
 import { CostSimulator } from '../CostSimulator.tsx';
 import { TraceViewer } from '../TraceViewer.tsx';
 import { WeekendMapStage } from '../stages/ExtraStages.tsx';
+import { HARNESS_METRICS, VIBE_SPEC_METRICS } from '../../data/derivedMetrics.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import {
   InteractiveCanvasShell,
@@ -68,10 +69,10 @@ const EP01_MODAL_TABS: CanvasModalTab[] = [
 
 const OPENCODE_STEPS = [
   { id: '#5', tool: 'shell', detail: 'npm test → 3 项测试中 2 项失败', status: '发现报错' },
-  { id: '#9', tool: 'read', detail: '读取 src/routes/login.mjs（定位真值判断）', status: '定位文件 1' },
-  { id: '#15', tool: 'read', detail: '读取 src/services/session.mjs（核对返回值）', status: '定位文件 2' },
-  { id: '#19', tool: 'edit', detail: '将 truthy 判断改为 if (!authed.ok)', status: '局部改 3 行' },
-  { id: '#21/#22', tool: 'shell', detail: '重跑 node --test tests/auth.test.mjs → 3/3 通过', status: '自动验收' },
+  { id: '#7', tool: 'shell', detail: '读取 src/ 与 tests/ 全部源码定位 login.mjs', status: '定位源码' },
+  { id: '#10', tool: 'edit', detail: '将 truthy 判断改为 if (!authed.ok)', status: '局部改 3 行' },
+  { id: '#12/#13', tool: 'shell', detail: '重跑 npm test → 3/3 测试全部通过', status: '自动验收' },
+  { id: '#14', tool: 'assistant', detail: '汇总修复点与测试结果', status: '收尾' },
 ];
 
 const LOOP_STEPS = [
@@ -119,13 +120,13 @@ function getCaptionEp01(t: number): string {
     return '网页聊天框本身不会运行命令，开发者必须在终端与浏览器之间手动复制报错和代码。';
   }
   if (t < 18.0) {
-    return 'OpenCode 实测样本：模型只发出结构化指令，外围程序自动执行测试、查文件、改代码并重测通过（$0.0016）。';
+    return `OpenCode 实测样本：模型只发出结构化指令，外围程序自动执行测试、查文件、改代码并重测通过（$${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}）。`;
   }
   if (t < 36.0) {
     return 'Agent = 大语言模型（文本预测）+ Harness（循环控制、工具执行与状态维护）。';
   }
   if (t < 56.0) {
-    return '同样是 while 循环：如果上下文和前缀组织不当，10 轮多轮累积成本可放大至 71.5 倍；合理缓存与裁剪可压回 7.1 倍。';
+    return `同样是 while 循环与同一题目：无边界拉扯与规范先行实录差出 ${VIBE_SPEC_METRICS.tokenRatio} 倍 Token；合理缓存与上下文裁剪可压住多轮放大效应。`;
   }
   return '先看清单轮请求里的上下文结构：进入 EP 02《上下文与 Prompt Cache》。';
 }
@@ -236,7 +237,7 @@ export function Ep01InteractiveCanvas({
                     : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
                 }`}
               >
-                OpenCode 自动闭环 ($0.0016)
+                {`OpenCode 自动闭环 ($${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)})`}
               </button>
             </div>
           );
@@ -288,7 +289,7 @@ export function Ep01InteractiveCanvas({
                     : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
                 }`}
               >
-                无缓存无截断 (71.5×)
+                {`无边界拉扯 (${VIBE_SPEC_METRICS.tokenRatio}× · ${(VIBE_SPEC_METRICS.vibe.totalTokens / 1000).toFixed(0)}k t)`}
               </button>
               <button
                 type="button"
@@ -303,7 +304,7 @@ export function Ep01InteractiveCanvas({
                     : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
                 }`}
               >
-                Prefix Cache + 裁剪 (7.1×)
+                {`SPEC + 缓存裁剪 (1.0× · ${(VIBE_SPEC_METRICS.spec.totalTokens / 1000).toFixed(1)}k t)`}
               </button>
             </div>
           );
@@ -412,7 +413,7 @@ export function Ep01InteractiveCanvas({
                         实验组：OpenCode (deepseek-flash) 实测轨迹
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[12px] font-mono font-semibold">
-                        总计 43,321 tokens · $0.0016
+                        总计 {HARNESS_METRICS.opencode.totalTokens.toLocaleString()} tokens · ${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}
                       </span>
                     </div>
 
@@ -439,7 +440,7 @@ export function Ep01InteractiveCanvas({
                             </div>
                             <span
                               className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
-                                row.id === '#21/#22'
+                                row.id === '#12/#13'
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : 'bg-stone-200/70 text-stone-700'
                               }`}
@@ -454,14 +455,14 @@ export function Ep01InteractiveCanvas({
 
                   <div className="mt-3 pt-3 border-t border-stone-200 flex items-center justify-between text-[12px]">
                     <span className="text-stone-600">
-                      来源：<code className="font-mono">03-harness-opencode.json</code>（23 步自动收敛）
+                      来源：<code className="font-mono">03-harness-opencode.json</code>（{HARNESS_METRICS.opencode.steps} 步自动收敛）
                     </span>
                     <button
                       type="button"
                       onClick={() => helpers.openModal('opencode')}
                       className="text-emerald-700 hover:underline font-semibold cursor-pointer"
                     >
-                      查看完整 23 步轨迹 →
+                      查看完整 {HARNESS_METRICS.opencode.steps} 步轨迹 →
                     </button>
                   </div>
                 </div>
@@ -578,12 +579,13 @@ export function Ep01InteractiveCanvas({
           );
         }
 
-        // ACT 3: 71.5x vs 7.1x cost amplification + 6-episode interactive roadmap
+        // ACT 3: Vibe vs Spec real cost amplification + 6-episode interactive roadmap
         if (t < 56.0) {
           const mode = cacheGuardMode === 'auto' ? (t < 46.0 ? 'raw' : 'cached') : cacheGuardMode;
           const isCached = mode === 'cached';
+          const ratio = VIBE_SPEC_METRICS.tokenRatio;
           const barWidth = isCached
-            ? lerpWidth(overrideProg, 71.5, 7.1, cacheGuardMode === 'cached')
+            ? lerpWidth(overrideProg, ratio, 1, cacheGuardMode === 'cached')
             : 100;
 
           return (
@@ -594,7 +596,7 @@ export function Ep01InteractiveCanvas({
                     WHY THIS MATTERS · 为什么不能只把它当黑盒工具
                   </div>
                   <h2 className="text-[26px] font-bold text-stone-900 mt-0.5">
-                    10 轮循环里的上下文放大效应与全课 6 集学习路线
+                    同一需求差出 {ratio} 倍 Token：为什么需要理解上下文与工程约束
                   </h2>
                 </div>
                 <button
@@ -610,7 +612,7 @@ export function Ep01InteractiveCanvas({
               <div className="rounded-2xl bg-white border border-stone-200 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="text-[15px] font-bold text-stone-900">
-                    同一任务连续跑 10 轮（每轮追加输出）的累计输入倍率对比
+                    同一题目（Markdown 笔记检索 CLI）全周期 Token 对比（EP 06 揭晓实录）
                   </div>
                   <span
                     className={`px-3 py-1 rounded-full font-mono text-[13px] font-bold ${
@@ -619,7 +621,9 @@ export function Ep01InteractiveCanvas({
                         : 'bg-rose-50 text-rose-800 border border-rose-200'
                     }`}
                   >
-                    {isCached ? 'Prefix Cache + 裁剪：7.1×' : '未缓存 + 全量堆积：71.5×'}
+                    {isCached
+                      ? `SPEC + AGENTS.md：${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()}t (-${VIBE_SPEC_METRICS.savedTokensPct}%)`
+                      : `模糊拉扯 Vibe：${VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()}t (${ratio}×)`}
                   </span>
                 </div>
 
@@ -631,12 +635,12 @@ export function Ep01InteractiveCanvas({
                         isCached ? 'bg-emerald-600' : 'bg-rose-600'
                       }`}
                     >
-                      {isCached ? '7.1× 有效计费输入' : '71.5× 全量重算输入'}
+                      {isCached ? `1.0× ($${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)})` : `${ratio}× ($${VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)})`}
                     </div>
                   </div>
                   <div className="flex items-center justify-between text-[12.5px] text-stone-600">
                     <span>
-                      原因：每轮都在重复发送前几轮的历史消息，无缓存时总计费呈平方级增长。
+                      原因：每轮都在重传完整历史消息，缺乏边界与验收时多轮返工会呈平方级滚雪球。
                     </span>
                     <span className="font-mono">EP 02 与 EP 03 将逐一拆解优化方法</span>
                   </div>
@@ -758,7 +762,8 @@ export function Ep01InteractiveCanvas({
 
 function lerpWidth(progress: number, fromVal: number, toVal: number, isActiveTarget: boolean): number {
   if (!isActiveTarget) return 100;
-  const pctFrom = (fromVal / 71.5) * 100;
-  const pctTo = Math.max(18, (toVal / 71.5) * 100);
+  const maxVal = Math.max(1, fromVal);
+  const pctFrom = (fromVal / maxVal) * 100;
+  const pctTo = Math.max(16, (toVal / maxVal) * 100);
   return pctFrom + (pctTo - pctFrom) * clamp(progress, 0, 1);
 }

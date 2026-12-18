@@ -135,7 +135,7 @@ function getCaptionEp05(t: number): string {
   }
   if (t < 82.0) {
     const { A, B, C } = BLIND_Q4_METRICS.bySlot;
-    return `盲测 Q4（V8 微任务排序 1→2→3→5→4）三方均答对：Slot A 排版诱导输出 ${A.charCount.toLocaleString()} 字花 $${A.costUsd.toFixed(4)}；Slot B Pro(high) 仅 ${B.charCount} 字却烧了 ${B.reasoningTokens.toLocaleString()} 隐藏思考（$${B.costUsd.toFixed(4)} / ${B.totalSecStr}s）；Slot C Flash(high) 仅 $${C.costUsd.toFixed(4)} 最稳。`;
+    return `盲测 Q4（V8 微任务排序 1→2→4→5→6→3:Y）真实反转：Slot B Pro(low) 虽最简短（${B.charCount} 字）却答错（误判 3:Y 在 6 前）且耗时 ${B.totalSecStr}s（$${B.costUsd.toFixed(4)}）；Slot A Flash(low) 答对但排版诱导膨胀到 ${A.charCount.toLocaleString()} 字（$${A.costUsd.toFixed(4)} / ${A.totalSecStr}s）；Slot C Flash(high) 仅 ${C.charCount} 字答对，却烧了 ${C.reasoningTokens.toLocaleString()} 隐藏思考（$${C.costUsd.toFixed(4)}）。`;
   }
   return '若设置 max_tokens=350 且开启高思考，内部 reasoning_tokens 可能先吃光全部额度，导致可见正文为空。';
 }
@@ -690,12 +690,12 @@ export function Ep05InteractiveCanvas({
             <div className="flex items-end justify-between border-b border-stone-200 pb-3">
               <div>
                 <div className="text-[12px] font-mono uppercase tracking-wider text-stone-500">
-                  EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 V8 微任务顺序实测 1→2→3→5→4) &amp; REASONING 预算
+                  EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 V8 微任务顺序实测 1→2→4→5→6→3:Y) &amp; REASONING 预算
                 </div>
                 <h2 className="text-[26px] font-bold text-stone-900 mt-0.5">
                   {mode === 'trunc'
                     ? '警惕 max_tokens 陷阱：思考 Token 会先耗尽输出配额'
-                    : '全员答对仍差 8.2 倍成本：警惕风格诱导膨胀与隐形思考税'}
+                    : '短答案未必对、隐藏思考未必省：揭开盲测滤镜与推理税'}
                 </h2>
               </div>
               <button
@@ -716,16 +716,16 @@ export function Ep05InteractiveCanvas({
                     chars: `${BLIND_Q4_METRICS.bySlot.A.charCount.toLocaleString()} 字符`,
                     reasoning: `${BLIND_Q4_METRICS.bySlot.A.reasoningTokens.toLocaleString()} reasoning · ${BLIND_Q4_METRICS.bySlot.A.totalSecStr}s`,
                     cost: `$${BLIND_Q4_METRICS.bySlot.A.costUsd.toFixed(6)}`,
-                    verdict: '结论正确（1→2→3→5→4），但详尽排版要求制造了大量低价值长篇输出',
-                    winner: false,
+                    verdict: '结论正确（1→2→4→5→6→3:Y）且耗时最短/成本最低，但详尽排版要求诱导出了 4,280 字冗余输出',
+                    winner: true,
                   },
                   {
                     slot: '候选 B',
-                    model: 'Pro (high) + 极简 3–5 行提示',
+                    model: 'Pro (low) + 极简 3–5 行提示',
                     chars: `${BLIND_Q4_METRICS.bySlot.B.charCount.toLocaleString()} 字符`,
                     reasoning: `${BLIND_Q4_METRICS.bySlot.B.reasoningTokens.toLocaleString()} reasoning · ${BLIND_Q4_METRICS.bySlot.B.totalSecStr}s`,
                     cost: `$${BLIND_Q4_METRICS.bySlot.B.costUsd.toFixed(6)}`,
-                    verdict: '结论同样正确且表面最简短，但背后隐形思考税高达 7,382t（最贵最慢）',
+                    verdict: '仅 149 字看似利落却答错（误判 3:Y 在 6 之前），同时耗时最慢（93.1s）且隐形思考花了 $0.0109',
                     winner: false,
                   },
                   {
@@ -734,8 +734,8 @@ export function Ep05InteractiveCanvas({
                     chars: `${BLIND_Q4_METRICS.bySlot.C.charCount.toLocaleString()} 字符`,
                     reasoning: `${BLIND_Q4_METRICS.bySlot.C.reasoningTokens.toLocaleString()} reasoning · ${BLIND_Q4_METRICS.bySlot.C.totalSecStr}s`,
                     cost: `$${BLIND_Q4_METRICS.bySlot.C.costUsd.toFixed(6)}`,
-                    verdict: '结论准确、推理精炼、耗时短且费用最低，是日常编码与逻辑题首选主力档',
-                    winner: true,
+                    verdict: '结论正确且仅 902 字无废话，但 high 档烧掉了 12,031 个隐藏思考 Token，单题成本反超至 $0.0138',
+                    winner: false,
                   },
                 ].map((cand) => (
                   <div

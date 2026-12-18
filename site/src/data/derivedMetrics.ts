@@ -1,5 +1,9 @@
 import blindTestData from '../fixtures/01-blind-test.json';
 import tokenizerData from '../fixtures/01-tokenizer-moe.json';
+import opencodeTraceData from '../fixtures/03-harness-opencode.json';
+import piTraceData from '../fixtures/03-harness-pi.json';
+import specSuccessData from '../fixtures/04-spec-success.json';
+import vibeDisasterData from '../fixtures/04-vibe-disaster.json';
 import visionEvalData from '../fixtures/05-vision-eval.json';
 import workflowTraceData from '../fixtures/05-workflow-trace.json';
 
@@ -33,6 +37,7 @@ export interface BlindQ4SlotMetric {
   costUsd: number;
   totalMs: number;
   totalSecStr: string;
+  isCorrect: boolean;
 }
 
 const q4Slots: BlindQ4SlotMetric[] = q4Question.responses.map((r) => ({
@@ -45,6 +50,7 @@ const q4Slots: BlindQ4SlotMetric[] = q4Question.responses.map((r) => ({
   costUsd: r.normalized_usage.cost_usd,
   totalMs: r.normalized_usage.total_ms,
   totalSecStr: (r.normalized_usage.total_ms / 1000).toFixed(1),
+  isCorrect: Boolean((r as { is_correct?: boolean }).is_correct ?? true),
 }));
 
 export const BLIND_Q4_METRICS = {
@@ -61,6 +67,7 @@ export const BLIND_Q4_METRICS = {
 
 export const VISION_EVAL_METRICS = {
   groundTruth: visionEvalData.ground_truth,
+  failureAnalysis: visionEvalData.failure_analysis,
   v1: {
     score: visionEvalData.rounds.v1.score,
     total: visionEvalData.rounds.v1.total,
@@ -88,4 +95,56 @@ export const WORKFLOW_METRICS = {
       title: s.title,
       costUsd: s.usage_delta!.cost_usd,
     })),
+};
+
+const ocFirstIn = opencodeTraceData.steps.find((s) => s.usage_delta)?.usage_delta?.input_tokens ?? 0;
+const piFirstIn = piTraceData.steps.find((s) => s.usage_delta)?.usage_delta?.input_tokens ?? 0;
+const ocLast = opencodeTraceData.steps[opencodeTraceData.steps.length - 1];
+const piLast = piTraceData.steps[piTraceData.steps.length - 1];
+const ocTotalTokens = ocLast?.cumulative_tokens ?? 0;
+const piTotalTokens = piLast?.cumulative_tokens ?? 0;
+
+export const HARNESS_METRICS = {
+  opencode: {
+    steps: opencodeTraceData.steps.length,
+    firstInputTokens: ocFirstIn,
+    totalTokens: ocTotalTokens,
+    totalCostUsd: ocLast?.cumulative_cost_usd ?? 0,
+    outcome: opencodeTraceData.outcome,
+  },
+  pi: {
+    steps: piTraceData.steps.length,
+    firstInputTokens: piFirstIn,
+    totalTokens: piTotalTokens,
+    totalCostUsd: piLast?.cumulative_cost_usd ?? 0,
+    outcome: piTraceData.outcome,
+  },
+  piSavedTokensPct:
+    ocTotalTokens > 0 ? Math.round(((ocTotalTokens - piTotalTokens) / ocTotalTokens) * 100) : 0,
+  firstInputRatio:
+    piFirstIn > 0 ? Number((ocFirstIn / piFirstIn).toFixed(1)) : 1,
+};
+
+const vibeLast = vibeDisasterData.steps[vibeDisasterData.steps.length - 1];
+const specLast = specSuccessData.steps[specSuccessData.steps.length - 1];
+const vibeTokens = vibeLast?.cumulative_tokens ?? 0;
+const specTokens = specLast?.cumulative_tokens ?? 0;
+const vibeCost = vibeLast?.cumulative_cost_usd ?? 0;
+const specCost = specLast?.cumulative_cost_usd ?? 0;
+
+export const VIBE_SPEC_METRICS = {
+  vibe: {
+    steps: vibeDisasterData.steps.length,
+    totalTokens: vibeTokens,
+    totalCostUsd: vibeCost,
+  },
+  spec: {
+    steps: specSuccessData.steps.length,
+    totalTokens: specTokens,
+    totalCostUsd: specCost,
+  },
+  tokenRatio: specTokens > 0 ? Number((vibeTokens / specTokens).toFixed(1)) : 1,
+  costRatio: specCost > 0 ? Number((vibeCost / specCost).toFixed(1)) : 1,
+  savedTokensPct:
+    vibeTokens > 0 ? Number((((vibeTokens - specTokens) / vibeTokens) * 100).toFixed(1)) : 0,
 };

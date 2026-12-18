@@ -15,6 +15,7 @@ import { ApiMetricsComparator } from '../ApiMetricsComparator.tsx';
 import { ToolLadderInteractive } from '../ToolLadderInteractive.tsx';
 import { TraceViewer } from '../TraceViewer.tsx';
 import { assetUrl } from '../../lib/assets.ts';
+import { HARNESS_METRICS } from '../../data/derivedMetrics.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import {
   InteractiveCanvasShell,
@@ -111,7 +112,7 @@ function getCaptionEp03(t: number): string {
     return '仅加 10 行护栏（保留尾部 1,292 字符报错堆栈 + 锁定命令）后，7 轮总消耗降至 11,524 tokens，节省 62%。';
   }
   if (t < 40.0) {
-    return 'OpenCode 与 Pi 解决同一 Bug 的账单对比（43k vs 99k tokens），说明工具提示词密度与局部 Diff 协议同样重要。';
+    return `同题同模型公平对比：关闭冗余扩展的纯净 Pi 首轮仅 ${HARNESS_METRICS.pi.firstInputTokens.toLocaleString()}t、总耗 ${HARNESS_METRICS.pi.totalTokens.toLocaleString()}t；内置完整工具的 OpenCode 总耗 ${HARNESS_METRICS.opencode.totalTokens.toLocaleString()}t（多出系统开销，MCP 前缀税同理）。`;
   }
   if (t < 60.0) {
     return '询问 Node.js v26 新特性时：无检索会推荐已移除的参数；注入裁剪正文仅多花 1,201 tokens 即可纠偏，而原始 HTML 高达 11,469 tokens。';
@@ -540,7 +541,7 @@ export function Ep03InteractiveCanvas({
                     <div>
                       <div className="flex items-center justify-between mb-3">
                         <span className="text-[18px] font-bold text-stone-900">
-                          OpenCode v2.5.1（精简前缀 + 分工清晰）
+                          Pi v1.10.0（无扩展纯净内核）
                         </span>
                         <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono text-[12px] font-bold">
                           PASS 3/3
@@ -549,24 +550,25 @@ export function Ep03InteractiveCanvas({
                       <div className="grid grid-cols-2 gap-3 my-4">
                         <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200">
                           <div className="text-[12px] text-stone-500">首轮输入 Token</div>
-                          <div className="text-[24px] font-mono font-bold text-stone-900 mt-1">
-                            5,212 t
+                          <div className="text-[24px] font-mono font-bold text-emerald-800 mt-1">
+                            {HARNESS_METRICS.pi.firstInputTokens.toLocaleString()} t
                           </div>
                         </div>
                         <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
-                          <div className="text-[12px] text-emerald-800">23 步总账单</div>
+                          <div className="text-[12px] text-emerald-800">
+                            {HARNESS_METRICS.pi.steps} 步总计（省 {HARNESS_METRICS.piSavedTokensPct}%）
+                          </div>
                           <div className="text-[24px] font-mono font-bold text-emerald-900 mt-1">
-                            $0.0016
+                            {HARNESS_METRICS.pi.totalTokens.toLocaleString()} t
                           </div>
                         </div>
                       </div>
                       <p className="text-[13.5px] text-stone-600 leading-relaxed">
-                        累计 43,321 tokens。工具按 read / edit / shell 精细拆分，前缀稳定，后续轮次大量命中{' '}
-                        <code className="font-mono">cached_tokens</code>（例如第 22 步 8,194 输入中 7,936 命中缓存）。
+                        关闭多余 MCP 与全局扩展后，Pi 的极简工具定义使首轮输入低至 {HARNESS_METRICS.pi.firstInputTokens.toLocaleString()} tokens（总费用 ${HARNESS_METRICS.pi.totalCostUsd.toFixed(4)}）。反之若全局挂满未用 MCP，首轮前缀会飙升数倍——这就是「MCP 前缀税」。
                       </p>
                     </div>
                     <div className="text-[12px] font-mono text-stone-500 border-t border-stone-100 pt-3">
-                      来源：03-harness-opencode.json
+                      来源：03-harness-pi.json
                     </div>
                   </div>
 
@@ -574,7 +576,7 @@ export function Ep03InteractiveCanvas({
                     <div>
                       <div className="flex items-center justify-between mb-3">
                         <span className="text-[18px] font-bold text-stone-900">
-                          Pi（高初始工具与系统定义开销）
+                          OpenCode v2.5.1（内置全功能套件）
                         </span>
                         <span className="px-2.5 py-1 rounded-full bg-stone-100 border border-stone-200 text-stone-700 font-mono text-[12px] font-bold">
                           PASS 3/3
@@ -583,23 +585,25 @@ export function Ep03InteractiveCanvas({
                       <div className="grid grid-cols-2 gap-3 my-4">
                         <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200">
                           <div className="text-[12px] text-stone-500">首轮输入 Token</div>
-                          <div className="text-[24px] font-mono font-bold text-amber-800 mt-1">
-                            15,022 t
+                          <div className="text-[24px] font-mono font-bold text-stone-900 mt-1">
+                            {HARNESS_METRICS.opencode.firstInputTokens.toLocaleString()} t
                           </div>
                         </div>
-                        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
-                          <div className="text-[12px] text-amber-900">15 步总账单</div>
-                          <div className="text-[24px] font-mono font-bold text-amber-900 mt-1">
-                            $0.006393
+                        <div className="p-3.5 rounded-xl bg-stone-100 border border-stone-200">
+                          <div className="text-[12px] text-stone-700">
+                            {HARNESS_METRICS.opencode.steps} 步总计（${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}）
+                          </div>
+                          <div className="text-[24px] font-mono font-bold text-stone-900 mt-1">
+                            {HARNESS_METRICS.opencode.totalTokens.toLocaleString()} t
                           </div>
                         </div>
                       </div>
                       <p className="text-[13.5px] text-stone-600 leading-relaxed">
-                        虽同样 100% 修对，但首轮上下文起点已是 15,022 tokens（$0.004582），总计 99,370 tokens，是前者的 4 倍费用。选型或定制 Harness 时，必须关注每一轮固定携带的 Prompt 体积。
+                        内置完整工具集与系统规范，首轮即占 {HARNESS_METRICS.opencode.firstInputTokens.toLocaleString()} tokens（纯净 Pi 的 {HARNESS_METRICS.firstInputRatio}×）；但因前缀高度稳定、后续高命中缓存，总账单仍仅 ${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}。
                       </p>
                     </div>
                     <div className="text-[12px] font-mono text-stone-500 border-t border-stone-100 pt-3">
-                      来源：03-harness-pi.json
+                      来源：03-harness-opencode.json
                     </div>
                   </div>
                 </div>
