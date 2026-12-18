@@ -38,7 +38,7 @@ const GROUND_TRUTH: GroundTruthItem[] = [
   { id: '15', image_url: '/assets/vision-pack/15.png', category: 'other', has_secret: false, description: '几何色块海报（干扰项）' },
 ];
 
-const V1_PROMPT = `看这张图，简单分类并提取信息，用 JSON 返回：{ "category": "图片类型", "has_secret": true/false, "summary": "一句话描述" }。`;
+const V1_PROMPT = `看这张图，按如下 JSON 结构分类并提取信息：{ "category": "error_screenshot" | "whiteboard" | "receipt" | "chart" | "other", "has_secret": boolean, "summary": "一句话中文描述" }。`;
 
 const V2_PROMPT = `请严格作为视觉结构化解析器分析图像，只输出合法纯 JSON（禁止 Markdown 代码块），Schema 如下：
 {
@@ -83,6 +83,29 @@ function scorePrediction(
   };
 }
 
+function buildFailureAnalysis(
+  v1: { score: number; total: number; total_cost_usd: number; results: Array<{ id: string; json_ok: boolean; category_ok: boolean; secret_ok: boolean; pass: boolean }> },
+  v2: { score: number; total: number; total_cost_usd: number; results: Array<{ id: string; json_ok: boolean; category_ok: boolean; secret_ok: boolean; pass: boolean }> },
+): string {
+  const v1Fails = v1.results.filter((r) => !r.pass);
+  const jsonFails = v1Fails.filter((r) => !r.json_ok).map((r) => `#${r.id}`);
+  const catFails = v1Fails.filter((r) => r.json_ok && !r.category_ok).map((r) => `#${r.id}`);
+  const secFails = v1Fails.filter((r) => r.json_ok && !r.secret_ok).map((r) => `#${r.id}`);
+
+  const parts: string[] = [];
+  if (jsonFails.length > 0) {
+    parts.push(`格式包裹失误（输出了 \`\`\`json 代码块导致严格 JSON.parse 拒收）：${jsonFails.join('、')}`);
+  }
+  if (catFails.length > 0) {
+    parts.push(`分类枚举偏差：${catFails.join('、')}`);
+  }
+  if (secFails.length > 0) {
+    parts.push(`has_secret 边界误判：${secFails.join('、')}`);
+  }
+  const detail = parts.length > 0 ? parts.join('；') : 'v1 存在格式或边界波动';
+  return `统一使用严格纯 JSON + 枚举 + 密钥边界硬判分后，v1 仅明确给出了英文枚举名但缺少格式与边界约束，得 ${v1.score}/${v1.total}（${detail}）；v2 补全严格纯 JSON 禁包裹、other 兜底与 has_secret 判定边界后，在相近费用（$${v2.total_cost_usd.toFixed(6)} vs $${v1.total_cost_usd.toFixed(6)}）下提升至 ${v2.score}/${v2.total}。`;
+}
+
 async function runEvalRound(
   version: 'v1' | 'v2',
   prompt: string,
@@ -114,7 +137,8 @@ async function runEvalRound(
       ],
     });
 
-    const evalRes = scorePrediction(res.content, gt, version === 'v2');
+    // Score BOTH v1 and v2 with the exact same strict scorer for fair comparison
+    const evalRes = scorePrediction(res.content, gt, true);
     if (evalRes.pass) passCount++;
     totalLatency += res.normalized_usage.total_ms;
     totalCost = Number((totalCost + res.normalized_usage.cost_usd).toFixed(6));
@@ -148,15 +172,18 @@ async function main() {
   console.log('Running Exp 08A: Multimodal 15-image Mini Eval...');
   const v1 = await runEvalRound('v1', V1_PROMPT, 'low');
   const v2 = await runEvalRound('v2', V2_PROMPT, 'high');
+  const failure_analysis = buildFailureAnalysis(v1, v2);
   console.log(
     `  Eval summary -> v1: ${v1.score}/15 ($${v1.total_cost_usd}), v2: ${v2.score}/15 ($${v2.total_cost_usd})`,
   );
+  console.log(`  Failure analysis -> ${failure_analysis}`);
 
   writeFixture('05-vision-eval.json', {
     recorded_at: RECORDED_AT,
     model: 'deepseek-flash',
     ground_truth: GROUND_TRUTH,
     rounds: { v1, v2 },
+    failure_analysis,
   });
   console.log('Saved site/src/fixtures/05-vision-eval.json');
 }

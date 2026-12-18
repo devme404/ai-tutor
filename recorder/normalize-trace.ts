@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   RECORDED_AT,
   normalizeUsage,
@@ -190,10 +192,7 @@ export function normalizeOpenCodeJsonl(
   };
 }
 
-export function normalizePiJsonl(
-  jsonlText: string,
-  opts: NormalizeOptions,
-): TraceDocument {
+function extractPiAgentEndMessages(jsonlText: string): Array<Record<string, unknown>> {
   const lines = jsonlText
     .split('\n')
     .map((l) => l.trim())
@@ -210,6 +209,96 @@ export function normalizePiJsonl(
       continue;
     }
   }
+  return finalMessages;
+}
+
+function messageSignature(msg: Record<string, unknown>): string {
+  return JSON.stringify({
+    role: msg.role,
+    content: msg.content,
+    toolName: msg.toolName,
+    toolCallId: msg.toolCallId,
+  });
+}
+
+export function normalizePiMultiTurnJsonl(
+  turnJsonlOutputs: string[],
+  opts: NormalizeOptions,
+): TraceDocument {
+  const mergedMessages: Array<Record<string, unknown>> = [];
+  for (const out of turnJsonlOutputs) {
+    const turnMsgs = extractPiAgentEndMessages(out);
+    if (turnMsgs.length === 0) continue;
+    if (
+      mergedMessages.length > 0 &&
+      turnMsgs.length > mergedMessages.length &&
+      messageSignature(turnMsgs[0]) === messageSignature(mergedMessages[0])
+    ) {
+      mergedMessages.push(...turnMsgs.slice(mergedMessages.length));
+    } else {
+      mergedMessages.push(...turnMsgs);
+    }
+  }
+
+  return normalizePiMessages(mergedMessages, opts);
+}
+
+export function normalizePiJsonl(
+  jsonlText: string,
+  opts: NormalizeOptions,
+): TraceDocument {
+  const finalMessages = extractPiAgentEndMessages(jsonlText);
+  return normalizePiMessages(finalMessages, opts);
+}
+
+export function normalizePiSessionDir(
+  sessionDir: string,
+  opts: NormalizeOptions,
+): TraceDocument {
+  const files = fs
+    .readdirSync(sessionDir)
+    .filter((f) => f.endsWith('.jsonl'))
+    .sort();
+  if (files.length === 0) {
+    return normalizePiMessages([], opts);
+  }
+  const latestPath = path.join(sessionDir, files[files.length - 1]);
+  const lines = fs
+    .readFileSync(latestPath, 'utf8')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith('{'));
+
+  const messages: Array<Record<string, unknown>> = [];
+  for (const line of lines) {
+    try {
+      const ev = JSON.parse(line) as Record<string, unknown>;
+      if (ev.type === 'message' && ev.message && typeof ev.message === 'object') {
+        messages.push(ev.message as Record<string, unknown>);
+      }
+    } catch {
+      continue;
+    }
+  }
+  return normalizePiMessages(messages, opts);
+}
+
+function truncateToolArgsForFixture(args: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(args)) {
+    if (typeof v === 'string' && v.length > 2500) {
+      out[k] = `${v.slice(0, 2500)}\n... [已省略 ${v.length - 2500} 字符，完整写入总长 ${v.length} 字符]`;
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function normalizePiMessages(
+  finalMessages: Array<Record<string, unknown>>,
+  opts: NormalizeOptions,
+): TraceDocument {
 
   const steps: TraceStep[] = [];
   let cumTokens = 0;
@@ -284,7 +373,9 @@ export function normalizePiJsonl(
         if (b.type === 'text' && typeof b.text === 'string' && b.text.trim()) {
           texts.push(b.text);
         } else if (b.type === 'thinking' && typeof b.thinking === 'string' && b.thinking.trim()) {
-          texts.push(`[思考摘要]\n${b.thinking}`);
+          const t = b.thinking.trim();
+          const clipped = t.length > 3000 ? `${t.slice(0, 3000)}\n... [已省略 ${t.length - 3000} 字符推理草稿]` : t;
+          texts.push(`[思考摘要]\n${clipped}`);
         } else if (b.type === 'toolCall') {
           toolCalls.push(b);
         }
@@ -304,14 +395,15 @@ export function normalizePiJsonl(
 
       toolCalls.forEach((tc, idx) => {
         const name = String(tc.name ?? 'tool');
-        const args = (tc.arguments ?? {}) as Record<string, unknown>;
+        const rawArgs = (tc.arguments ?? {}) as Record<string, unknown>;
+        const args = truncateToolArgsForFixture(sanitizeUnknown(rawArgs));
         steps.push({
           step_index: ++stepIdx,
           role: 'tool_call',
           title: `调用工具 ${name}`,
           content: sanitizeText(JSON.stringify(args, null, 2)),
           tool_name: name,
-          tool_args: sanitizeUnknown(args),
+          tool_args: args,
           ...(texts.length === 0 && idx === 0 ? { usage_delta: usage } : {}),
           cumulative_tokens: cumTokens,
           cumulative_cost_usd: cumCost,

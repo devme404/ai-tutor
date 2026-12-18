@@ -1,7 +1,7 @@
 import { execSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { writeFixture } from '../lib/deepseek.ts';
+import { loadApiKey, writeFixture } from '../lib/deepseek.ts';
 import { normalizeOpenCodeJsonl, normalizePiJsonl } from '../normalize-trace.ts';
 
 const ARENA_BASE = path.resolve(import.meta.dirname, '..', 'work', '03-harness-arena');
@@ -129,7 +129,7 @@ test('unknown user returns 401 USER_NOT_FOUND', () => {
     'utf8',
   );
 
-  execSync('git init -q && git add -A && git commit -qm "init arena bug"', {
+  execSync('git init -q && git add -A && git -c commit.gpgsign=false commit -qm "init arena bug"', {
     cwd: dir,
   });
 }
@@ -148,6 +148,9 @@ async function main() {
   const prompt =
     'Run `npm test` to inspect the failing tests in this project, find and fix the cross-file bug with minimal changes, and re-run `npm test` until all tests pass. Keep your final summary concise.';
 
+  const apiKey = loadApiKey();
+  const spawnEnv = { ...process.env, DEEPSEEK_API_KEY: apiKey };
+
   // 1. OpenCode
   const ocDir = path.join(ARENA_BASE, 'arena-opencode');
   createArenaProject(ocDir);
@@ -157,6 +160,7 @@ async function main() {
     ['run', '--model', 'deepseek/deepseek-flash', '--format', 'json', '--auto', '--archived', prompt],
     {
       cwd: ocDir,
+      env: spawnEnv,
       encoding: 'utf8',
       maxBuffer: 20 * 1024 * 1024,
       timeout: 180000,
@@ -195,12 +199,16 @@ async function main() {
       'json',
       '--print',
       '--no-context-files',
+      '--no-skills',
+      '--no-extensions',
+      '--no-mcp',
       '--session-dir',
       piSessionDir,
       prompt,
     ],
     {
       cwd: piDir,
+      env: spawnEnv,
       encoding: 'utf8',
       maxBuffer: 20 * 1024 * 1024,
       timeout: 180000,
@@ -210,11 +218,11 @@ async function main() {
   console.log(`  Pi exit=${piRun.status}, testsPass=${piPass}`);
   const piDoc = normalizePiJsonl(piRun.stdout || '', {
     id: '03-harness-pi',
-    title: 'Pi (deepseek/deepseek-flash) 跨文件修 Bug 轨迹',
-    subtitle: '极简内核 Harness：工具定义紧凑、默认低系统提示开销，对比首轮输入与总账单',
+    title: 'Pi (deepseek/deepseek-flash · 无扩展纯净模式) 跨文件修 Bug 轨迹',
+    subtitle: '极简内核 Harness（关闭额外 MCP/扩展后）：工具定义紧凑、首轮输入精简，对比真实检索与总账单',
     kind: 'harness',
     model: 'deepseek-flash',
-    harness: 'pi',
+    harness: 'pi-v1.10.0',
     userPrompt: prompt,
     outcome: piPass ? 'success' : 'failed',
     outcomeSummary: piPass
