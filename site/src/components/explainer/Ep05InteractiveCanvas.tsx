@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import {
+  AlertTriangle,
   Cpu,
   Database,
   Eye,
   EyeOff,
   Gauge,
   HardDrive,
+  Lock,
   PlayCircle,
   Scissors,
   Zap,
@@ -16,14 +18,15 @@ import { TokenizerMoeCalc } from '../TokenizerMoeCalc.tsx';
 import { EffortQuantStage } from '../stages/ExtraStages.tsx';
 import { BLIND_Q4_METRICS, ZH_TOKENIZER_COUNTS } from '../../data/derivedMetrics.ts';
 import { markLabExplored } from '../../lib/progress.ts';
+import { ActBridgeCard, ActTransitionLayer, ExperimentPhaseBar } from './ExplainerPrimitives.tsx';
 import {
   InteractiveCanvasShell,
   type CanvasAct,
   type CanvasModalTab,
 } from './InteractiveCanvasShell.tsx';
-import { easeOutCubic, seg } from './motion.ts';
+import { easeOutCubic, lerp, seg } from './motion.ts';
 
-export const EP05_DURATION = 92.0;
+export const EP05_DURATION = 114.0;
 
 const EP05_ACTS: CanvasAct[] = [
   {
@@ -31,35 +34,35 @@ const EP05_ACTS: CanvasAct[] = [
     label: '01 词表与 Token 倍率',
     badge: '实验 01',
     start: 0,
-    end: 22.0,
-    jumpTime: 7.0,
+    end: 26.0,
+    jumpTime: 0.5,
     modalTabId: 'tok',
   },
   {
     id: 'kv-oom',
     label: '02 显存与 KV Cache 爆表',
     badge: '实验 02',
-    start: 22.0,
-    end: 44.0,
-    jumpTime: 30.0,
+    start: 26.0,
+    end: 52.0,
+    jumpTime: 26.5,
     modalTabId: 'moe',
   },
   {
     id: 'tps-moe',
     label: '03 带宽瓶颈与 MoE 激活',
     badge: '实验 03',
-    start: 44.0,
-    end: 64.0,
-    jumpTime: 51.0,
+    start: 52.0,
+    end: 74.0,
+    jumpTime: 52.5,
     modalTabId: 'moe',
   },
   {
     id: 'effort-blind',
     label: '04 Reasoning 与盲测揭晓',
     badge: '实验 04',
-    start: 64.0,
-    end: 92.0,
-    jumpTime: 76.0,
+    start: 74.0,
+    end: 114.0,
+    jumpTime: 74.5,
     modalTabId: 'blind',
   },
 ];
@@ -72,72 +75,232 @@ const EP05_MODAL_TABS: CanvasModalTab[] = [
   { id: 'evo', label: '模型能力演进时间线' },
 ];
 
-const TOKENIZER_DATA = {
+type TokenizerKey = 'deepseek' | 'o200k' | 'cl100k';
+type KvLevelKey = '4k' | '32k' | '128k';
+type ArchKey = 'fp16' | 'q4' | 'moe';
+
+const TOKENIZER_DATA: Record<
+  TokenizerKey,
+  {
+    name: string;
+    shortName: string;
+    tokens: number;
+    ratio: string;
+    note: string;
+    chunks: string[];
+    barColor: string;
+  }
+> = {
   deepseek: {
     name: 'DeepSeek V4.1 词表',
+    shortName: 'DeepSeek 词表',
     tokens: ZH_TOKENIZER_COUNTS.deepseek,
     ratio: '基准 1.00×',
     note: `中文高频工程词与双字词合并充分（${ZH_TOKENIZER_COUNTS.charCount} 个汉字仅拆为 ${ZH_TOKENIZER_COUNTS.deepseek} tokens）。`,
-    chunks: ['我们需要', '在', '前端', '静态', '网页', '里', '实现', '一个', '离线', '回放', '轨迹', '查看器', `…(${ZH_TOKENIZER_COUNTS.deepseek}t)`],
+    chunks: [
+      '我们需要',
+      '在',
+      '前端',
+      '静态',
+      '网页',
+      '里',
+      '实现',
+      '一个',
+      '离线',
+      '回放',
+      '轨迹',
+      '查看器',
+      `…(${ZH_TOKENIZER_COUNTS.deepseek}t)`,
+    ],
+    barColor: 'bg-emerald-600',
   },
   o200k: {
     name: 'GPT-4o (o200k_base)',
+    shortName: 'o200k_base',
     tokens: ZH_TOKENIZER_COUNTS.o200k,
     ratio: `+${ZH_TOKENIZER_COUNTS.o200kVsDeepseekPct}% vs DeepSeek`,
     note: `20 万大词表明显改善多语言压缩率，${ZH_TOKENIZER_COUNTS.charCount} 个汉字切分为 ${ZH_TOKENIZER_COUNTS.o200k} tokens。`,
-    chunks: ['我们', '需要', '在', '前端', '静态', '网', '页', '里', '实现', '一个', '离线', '回放', `…(${ZH_TOKENIZER_COUNTS.o200k}t)`],
+    chunks: [
+      '我们',
+      '需要',
+      '在',
+      '前端',
+      '静态',
+      '网',
+      '页',
+      '里',
+      '实现',
+      '一个',
+      '离线',
+      '回放',
+      `…(${ZH_TOKENIZER_COUNTS.o200k}t)`,
+    ],
+    barColor: 'bg-sky-600',
   },
   cl100k: {
     name: '旧词表 cl100k_base',
+    shortName: 'cl100k_base',
     tokens: ZH_TOKENIZER_COUNTS.cl100k,
     ratio: `+${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}% vs DeepSeek · +${ZH_TOKENIZER_COUNTS.cl100kVsO200kPct}% vs o200k`,
-    note: '大量生僻汉字退化成多字节 UTF-8 碎片，同一段中文请求成本直接多出近一倍。',
-    chunks: ['我', '们', '需', '要', '在', '前', '端', '静', '态', '网', '页', '里', '实', '现', `…(${ZH_TOKENIZER_COUNTS.cl100k}t)`],
+    note: '大量汉字退化成多字节 UTF-8 碎片，同一段中文请求成本直接多出近一倍。',
+    chunks: [
+      '我',
+      '们',
+      '需',
+      '要',
+      '在',
+      '前',
+      '端',
+      '静',
+      '态',
+      '网',
+      '页',
+      '里',
+      '实',
+      '现',
+      `…(${ZH_TOKENIZER_COUNTS.cl100k}t)`,
+    ],
+    barColor: 'bg-rose-600',
   },
 };
 
-const KV_CONTEXT_LEVELS = {
-  '4k': { ctx: '4k (4,096t)', kvGb: 1.0, totalGb: 19.0, status: '安全运行 (余量 5.0 GB)', ok: true },
-  '32k': { ctx: '32k (32,768t)', kvGb: 8.0, totalGb: 26.0, status: '触发 OOM (超出 2.0 GB)', ok: false },
-  '128k': { ctx: '128k (131,072t)', kvGb: 32.0, totalGb: 50.0, status: '严重 OOM (超出 26.0 GB)', ok: false },
+const KV_CONTEXT_LEVELS: Record<
+  KvLevelKey,
+  {
+    ctx: string;
+    kvGb: number;
+    totalGb: number;
+    status: string;
+    ok: boolean;
+  }
+> = {
+  '4k': {
+    ctx: '4K (4,096t)',
+    kvGb: 1.0,
+    totalGb: 19.0,
+    status: '安全运行 (余量 5.0 GB)',
+    ok: true,
+  },
+  '32k': {
+    ctx: '32K (32,768t)',
+    kvGb: 8.0,
+    totalGb: 26.0,
+    status: '触发 OOM (超出 2.0 GB)',
+    ok: false,
+  },
+  '128k': {
+    ctx: '128K (131,072t)',
+    kvGb: 32.0,
+    totalGb: 50.0,
+    status: '严重 OOM (超出 26.0 GB)',
+    ok: false,
+  },
 };
 
-const ARCH_PRESETS = {
+const ARCH_PRESETS: Record<
+  ArchKey,
+  {
+    title: string;
+    weightGb: string;
+    activeGbNum: number;
+    activeGb: string;
+    speedTag: string;
+    note: string;
+  }
+> = {
   fp16: {
     title: '32B Dense (FP16 全精度)',
     weightGb: '~64.0 GB',
+    activeGbNum: 64.0,
     activeGb: '~64.0 GB / token',
+    speedTag: '1.0× 基准带宽压力',
     note: '仅权重已远超 24GB 消费级显卡；即使上 80GB 专业卡，每吐 1 个 Token 也要搬运 64GB 权重。',
   },
   q4: {
     title: '32B Dense (Q4_K_M 量化)',
     weightGb: '18.0 GB',
+    activeGbNum: 18.0,
     activeGb: '18.0 GB / token',
+    speedTag: '~3.5× 带宽减负提速',
     note: '权重压进单张 24GB 卡；带宽减负后生成速度近似提升 3.5×，但长上下文依然受 KV 限制。',
   },
   moe: {
     title: '671B MoE / 37B Active (Q4)',
     weightGb: '~377.4 GB',
+    activeGbNum: 20.8,
     activeGb: '~20.8 GB / token',
-    note: '总参数决定部署门槛，但每 Token 仅路由激活 37B 参数与极省 KV 的 MLA，所以推理成本远低于同等总参数 Dense 模型。',
+    speedTag: '仅激活 5.5% 参数',
+    note: '总参数决定部署门槛，但每 Token 仅路由激活 37B 参数与极省 KV 的 MLA，推理吞吐远超同等总参数 Dense 模型。',
   },
 };
 
 function getCaptionEp05(t: number): string {
-  if (t < 22.0) {
-    return `同样的 ${ZH_TOKENIZER_COUNTS.charCount} 字中文需求，DeepSeek 词表切为 ${ZH_TOKENIZER_COUNTS.deepseek} tokens，o200k 为 ${ZH_TOKENIZER_COUNTS.o200k} tokens，而旧词表 cl100k_base 膨胀到 ${ZH_TOKENIZER_COUNTS.cl100k} tokens（+${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%）。`;
+  // Act 1: 0 - 26.0s
+  if (t < 3.5) {
+    return '同样一段 69 字中文需求，在不同模型的 BPE 词表里会被切成多少个整数 Token？';
   }
-  if (t < 44.0) {
-    return '32B Q4 模型权重固定占 18GB；上下文拉到 32k 时 KV Cache 涨到 8GB（合计 26GB），直接撑爆 24GB 显卡。EP 02 的缓存正是复用这些 KV 张量。';
+  if (t < 9.0) {
+    return '先固定同一段 69 字中文规格作为对照基准，右侧三条词表轨道等待逐一运行切分。';
   }
-  if (t < 64.0) {
-    return '生成阶段每秒吐字速度近似「显存带宽 ÷ 单 Token 激活权重」：量化缩小体积，MoE 只激活 37B/671B 参数。';
+  if (t < 13.0) {
+    return `实测 DeepSeek 词表：中文高频词合并充分，${ZH_TOKENIZER_COUNTS.charCount} 字仅拆成 ${ZH_TOKENIZER_COUNTS.deepseek} tokens。`;
   }
-  if (t < 82.0) {
+  if (t < 16.5) {
+    return `切换 GPT-4o (o200k_base)：多语言大词表拆分为 ${ZH_TOKENIZER_COUNTS.o200k} tokens（比 DeepSeek 多 +${ZH_TOKENIZER_COUNTS.o200kVsDeepseekPct}%）。`;
+  }
+  if (t < 20.5) {
+    return `换上旧词表 cl100k_base：汉字退化成 UTF-8 字节碎片，直接膨胀到 ${ZH_TOKENIZER_COUNTS.cl100k} tokens（+${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%）。`;
+  }
+  if (t < 26.0) {
+    return '词表决定了 Token 数量——当它们堆成 32K、128K 送进显卡，显存里装的到底是什么？';
+  }
+
+  // Act 2: 26.0 - 52.0s
+  if (t < 29.5) {
+    return '32B Q4 模型权重固定占 18.0 GB，24 GB 显卡装完模型后只剩 6.0 GB 动态空间。';
+  }
+  if (t < 36.5) {
+    return '4K 上下文平稳运行：18.0 GB 权重 + 1.0 GB KV Cache = 19.0 GB，距离 24 GB 红线仍有 5.0 GB 余量。';
+  }
+  if (t < 40.5) {
+    return '上下文拉到 32K：KV Cache 线性涨到 8.0 GB，总占 26.0 GB 直接冲破 24 GB 警戒线触发 OOM！';
+  }
+  if (t < 44.5) {
+    return '上下文拉到 128K：KV Cache 暴涨至 32.0 GB，总需求高达 50.0 GB（超出 24 GB 单卡 26.0 GB）。';
+  }
+  if (t < 52.0) {
+    return 'EP 02 前缀缓存打 1 折的物理真身，正是复用云端保留下来的这层 KV 中间矩阵。';
+  }
+
+  // Act 3: 52.0 - 74.0s
+  if (t < 55.5) {
+    return '显存容量决定装不装得下；生成阶段每吐 1 个字的快慢，卡在「显存带宽 ÷ 单 Token 激活权重」。';
+  }
+  if (t < 61.5) {
+    return '32B FP16 全精度：权重约 64.0 GB，每生成 1 个字都要搬运整套 64 GB 参数，显存带宽直接打满。';
+  }
+  if (t < 67.5) {
+    return '32B Q4 量化：单字读取权重压到 18.0 GB，装进 24 GB 单卡的同时吐字速度近似提升 3.5×。';
+  }
+  if (t < 74.0) {
+    return '671B MoE（37B 激活）：总权重 ~377.4 GB，但每字只激活 37B（~20.8 GB），依然能飞快吐字。';
+  }
+
+  // Act 4: 74.0 - 114.0s
+  if (t < 77.5) {
+    return '输入词表与生成带宽都看清了，但输出端还藏着一笔隐形账单——思考 Token（reasoning_tokens）。';
+  }
+  if (t < 87.5) {
+    return '盲测 Q4 匿名进行中：候选 A 长篇 4,280 字，候选 B 极简 149 字，候选 C 中等 902 字——先猜谁答对且最省？';
+  }
+  if (t < 100.5) {
     const { A, B, C } = BLIND_Q4_METRICS.bySlot;
-    return `盲测 Q4（V8 微任务排序 1→2→4→5→6→3:Y）真实反转：Slot B Pro(low) 虽最简短（${B.charCount} 字）却答错（误判 3:Y 在 6 前）且耗时 ${B.totalSecStr}s（$${B.costUsd.toFixed(4)}）；Slot A Flash(low) 答对但排版诱导膨胀到 ${A.charCount.toLocaleString()} 字（$${A.costUsd.toFixed(4)} / ${A.totalSecStr}s）；Slot C Flash(high) 仅 ${C.charCount} 字答对，却烧了 ${C.reasoningTokens.toLocaleString()} 隐藏思考（$${C.costUsd.toFixed(4)}）。`;
+    return `盲测揭晓（1→2→4→5→6→3:Y）：Slot B Pro(low) 仅 ${B.charCount} 字却答错且最慢 ${B.totalSecStr}s（$${B.costUsd.toFixed(4)}）；Slot A Flash(low) 答对且最省（$${A.costUsd.toFixed(4)} / ${A.totalSecStr}s）但被提示诱导到 ${A.charCount.toLocaleString()} 字；Slot C Flash(high) 仅 ${C.charCount} 字答对却烧掉 ${C.reasoningTokens.toLocaleString()} 隐藏思考（$${C.costUsd.toFixed(4)}）。`;
   }
-  return '若设置 max_tokens=350 且开启高思考，内部 reasoning_tokens 可能先吃光全部额度，导致可见正文为空。';
+  if (t < 107.5) {
+    return '既然隐藏思考占这么多 Token，如果把 max_tokens 设死为 350 并开启高思考，额度会怎么被吃掉？';
+  }
+  return 'reasoning_tokens 先吃满 348 / 350 额度触发 finish_reason: "length"，可见正文 content: "" 完全为空——下一集回终端兑现 EP 01 的 63 倍悬念。';
 }
 
 export interface Ep05InteractiveCanvasProps {
@@ -157,9 +320,9 @@ export function Ep05InteractiveCanvas({
   onNextChapter,
   onOpenHandbook,
 }: Ep05InteractiveCanvasProps) {
-  const [tokChoice, setTokChoice] = useState<'auto' | 'deepseek' | 'o200k' | 'cl100k'>('auto');
-  const [kvLevel, setKvLevel] = useState<'auto' | '4k' | '32k' | '128k'>('auto');
-  const [archChoice, setArchChoice] = useState<'auto' | 'fp16' | 'q4' | 'moe'>('auto');
+  const [tokChoice, setTokChoice] = useState<'auto' | TokenizerKey>('auto');
+  const [kvLevel, setKvLevel] = useState<'auto' | KvLevelKey>('auto');
+  const [archChoice, setArchChoice] = useState<'auto' | ArchKey>('auto');
   const [blindMode, setBlindMode] = useState<'auto' | 'blind' | 'revealed' | 'trunc'>('auto');
   const [overrideTrigger, setOverrideTrigger] = useState(0);
 
@@ -213,23 +376,25 @@ export function Ep05InteractiveCanvas({
         return <LlmEvolutionTimeline initialEra={2} />;
       }}
       renderControls={(t, _ov, helpers) => {
-        if (t < 22.0) {
-          const choice =
-            tokChoice === 'auto'
-              ? t < 7.0
-                ? 'deepseek'
-                : t < 14.0
-                  ? 'o200k'
-                  : 'cl100k'
-              : tokChoice;
+        if (t < 26.0) {
+          const activeChoice: TokenizerKey | null =
+            tokChoice !== 'auto'
+              ? tokChoice
+              : t < 9.0
+                ? null
+                : t < 13.0
+                  ? 'deepseek'
+                  : t < 16.5
+                    ? 'o200k'
+                    : 'cl100k';
           return (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
               <span className="text-[12px] text-stone-500 px-2">切换分词词表：</span>
               {(
                 [
-                  ['deepseek', `DeepSeek (${ZH_TOKENIZER_COUNTS.deepseek}t)`],
-                  ['o200k', `GPT-4o o200k (${ZH_TOKENIZER_COUNTS.o200k}t)`],
-                  ['cl100k', `cl100k_base (${ZH_TOKENIZER_COUNTS.cl100k}t · +${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%)`],
+                  ['deepseek', 'DeepSeek 词表'],
+                  ['o200k', 'o200k_base'],
+                  ['cl100k', 'cl100k_base'],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -241,7 +406,7 @@ export function Ep05InteractiveCanvas({
                     helpers.pause();
                   }}
                   className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                    choice === id
+                    activeChoice === id
                       ? id === 'cl100k'
                         ? 'bg-rose-700 text-white'
                         : 'bg-stone-900 text-white'
@@ -255,17 +420,17 @@ export function Ep05InteractiveCanvas({
           );
         }
 
-        if (t < 44.0) {
-          const level =
-            kvLevel === 'auto' ? (t < 29.0 ? '4k' : t < 36.5 ? '32k' : '128k') : kvLevel;
+        if (t < 52.0) {
+          const level: KvLevelKey =
+            kvLevel !== 'auto' ? kvLevel : t < 36.5 ? '4k' : t < 40.5 ? '32k' : '128k';
           return (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
-              <span className="text-[12px] text-stone-500 px-2">调整 24GB 单卡上下文长度：</span>
+              <span className="text-[12px] text-stone-500 px-2">调整 24GB 单卡上下文：</span>
               {(
                 [
-                  ['4k', '4k (+1G KV · 正常)'],
-                  ['32k', '32k (+8G KV · OOM)'],
-                  ['128k', '128k (+32G KV · 爆显存)'],
+                  ['4k', '4K 上下文'],
+                  ['32k', '32K 上下文'],
+                  ['128k', '128K 上下文'],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -291,16 +456,16 @@ export function Ep05InteractiveCanvas({
           );
         }
 
-        if (t < 64.0) {
-          const arch =
-            archChoice === 'auto' ? (t < 50.5 ? 'fp16' : t < 57.0 ? 'q4' : 'moe') : archChoice;
+        if (t < 74.0) {
+          const arch: ArchKey =
+            archChoice !== 'auto' ? archChoice : t < 61.5 ? 'fp16' : t < 67.5 ? 'q4' : 'moe';
           return (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
               <span className="text-[12px] text-stone-500 px-2">切换权重与架构：</span>
               {(
                 [
-                  ['fp16', '32B FP16 (64G)'],
-                  ['q4', '32B Q4 (18G)'],
+                  ['fp16', '32B FP16 (64GB)'],
+                  ['q4', '32B Q4 (18GB)'],
                   ['moe', '671B MoE (37B 激活)'],
                 ] as const
               ).map(([id, label]) => (
@@ -327,9 +492,9 @@ export function Ep05InteractiveCanvas({
 
         const mode =
           blindMode === 'auto'
-            ? t < 73.0
+            ? t < 87.5
               ? 'blind'
-              : t < 83.0
+              : t < 100.5
                 ? 'revealed'
                 : 'trunc'
             : blindMode;
@@ -349,7 +514,7 @@ export function Ep05InteractiveCanvas({
                   : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
               }`}
             >
-              盲测状态 (先看输出)
+              1. 匿名盲测
             </button>
             <button
               type="button"
@@ -364,7 +529,7 @@ export function Ep05InteractiveCanvas({
                   : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
               }`}
             >
-              揭晓模型与 Reasoning 账单
+              2. 揭晓型号与账单
             </button>
             <button
               type="button"
@@ -379,460 +544,927 @@ export function Ep05InteractiveCanvas({
                   : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
               }`}
             >
-              max_tokens=350 截断风险
+              3. max_tokens=350 截断
             </button>
           </div>
         );
       }}
       renderStage={(t, overrideProg, helpers) => {
-        // ACT 1: BPE Tokenizer
-        if (t < 22.0) {
-          const choice =
-            tokChoice === 'auto'
-              ? t < 7.0
+        // ------------------------------------------------------------------
+        // ACT 1 (0 - 26.0s): BPE Tokenizer Comparison
+        // ------------------------------------------------------------------
+        const tokActiveKey: TokenizerKey | null =
+          tokChoice !== 'auto'
+            ? tokChoice
+            : t < 9.0
+              ? null
+              : t < 13.0
                 ? 'deepseek'
-                : t < 14.0
+                : t < 16.5
                   ? 'o200k'
-                  : 'cl100k'
-              : tokChoice;
-          const active = TOKENIZER_DATA[choice];
-          const enter = easeOutCubic(seg(t, 0, 1.0));
+                  : 'cl100k';
+        const tokPhaseId =
+          tokChoice !== 'auto'
+            ? 'run'
+            : t < 3.5
+              ? 'bridge'
+              : t < 9.0
+                ? 'setup'
+                : t < 20.5
+                  ? 'run'
+                  : 'verdict';
 
-          return (
-            <div style={{ opacity: enter }} className="h-full flex flex-col justify-between gap-4">
-              <div className="flex items-end justify-between border-b border-stone-200 pb-3">
-                <div>
-                  <div className="text-[12px] font-mono uppercase tracking-wider text-stone-500">
-                    EXPERIMENT 05-A · 01-TOKENIZER-MOE.JSON (同一段 69 汉字中文规格)
-                  </div>
-                  <h2 className="text-[26px] font-bold text-stone-900 mt-0.5">
-                    模型按 Token 计费，不按汉字字数计费：词表效率直接决定基础倍率
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => helpers.openModal('tok')}
-                  className="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[12px] font-semibold cursor-pointer"
-                >
-                  打开 BPE 实时切分器 →
-                </button>
-              </div>
+        const tokShowVerdict = tokChoice === 'auto' && t >= 20.5;
+        const dsRevealed =
+          tokChoice !== 'auto' ? true : t >= 9.0;
+        const o200kRevealed =
+          tokChoice !== 'auto'
+            ? tokChoice === 'o200k' || tokChoice === 'cl100k'
+            : t >= 13.0;
+        const cl100kRevealed =
+          tokChoice !== 'auto' ? tokChoice === 'cl100k' : t >= 16.5;
 
-              <div className="rounded-2xl bg-white border border-stone-200 p-4">
-                <div className="text-[12px] font-mono text-stone-500 mb-1.5">
-                  输入样本（69 个字符 · zh-spec）：
-                </div>
-                <div className="text-[14.5px] font-medium text-stone-900 leading-relaxed">
-                  我们需要在前端静态网页里实现一个离线回放轨迹查看器，支持逐轮展开工具调用参数与累计费用，并在第四轮检测到代码越修越乱时弹出上下文止损提示。
-                </div>
-              </div>
+        const dsProgress =
+          tokChoice !== 'auto'
+            ? tokChoice === 'deepseek'
+              ? Math.max(0.25, overrideProg)
+              : 1
+            : easeOutCubic(seg(t, 9.0, 10.6));
+        const o200kProgress =
+          tokChoice !== 'auto'
+            ? tokChoice === 'o200k'
+              ? Math.max(0.25, overrideProg)
+              : tokChoice === 'cl100k'
+                ? 1
+                : 0
+            : easeOutCubic(seg(t, 13.0, 14.6));
+        const cl100kProgress =
+          tokChoice !== 'auto'
+            ? tokChoice === 'cl100k'
+              ? Math.max(0.25, overrideProg)
+              : 0
+            : easeOutCubic(seg(t, 16.5, 18.2));
 
-              <div className="grid grid-cols-12 gap-5 flex-1 min-h-0">
-                <div className="col-span-7 rounded-2xl bg-stone-900 text-stone-100 p-5 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between border-b border-stone-700 pb-2.5 mb-3">
-                      <span className="flex items-center gap-2 font-mono text-[13px] text-amber-300">
-                        <Scissors className="w-4 h-4" />
-                        {active.name} 切分片段示例
-                      </span>
-                      <span className="font-mono text-[13px] font-bold text-white">
-                        {active.tokens} tokens ({active.ratio})
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {active.chunks.map((chunk, i) => (
-                        <span
-                          key={i}
-                          className="px-2.5 py-1 rounded-md bg-stone-800 border border-stone-700 font-mono text-[13px] text-stone-100"
-                        >
-                          {chunk}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="text-[13px] text-stone-300 pt-3 border-t border-stone-800">
-                    {active.note}
-                  </div>
-                </div>
+        // ------------------------------------------------------------------
+        // ACT 2 (26.0 - 52.0s): 24GB VRAM & KV Cache OOM
+        // ------------------------------------------------------------------
+        const activeKvKey: KvLevelKey =
+          kvLevel !== 'auto' ? kvLevel : t < 36.5 ? '4k' : t < 40.5 ? '32k' : '128k';
+        const kvInfo = KV_CONTEXT_LEVELS[activeKvKey];
+        const kvPhaseId =
+          kvLevel !== 'auto'
+            ? activeKvKey
+            : t < 29.5
+              ? 'bridge'
+              : t < 36.5
+                ? '4k'
+                : t < 44.5
+                  ? activeKvKey
+                  : 'callback';
 
-                <div className="col-span-5 rounded-2xl bg-white border border-stone-200 p-5 flex flex-col justify-center gap-3.5">
-                  {(
-                    [
-                      ['deepseek', 'DeepSeek V4.1', ZH_TOKENIZER_COUNTS.deepseek, 'bg-emerald-600'],
-                      ['o200k', 'GPT-4o o200k_base', ZH_TOKENIZER_COUNTS.o200k, 'bg-sky-600'],
-                      ['cl100k', 'cl100k_base', ZH_TOKENIZER_COUNTS.cl100k, 'bg-rose-600'],
-                    ] as const
-                  ).map(([id, label, count, color]) => (
-                    <div key={id} className="space-y-1">
-                      <div className="flex justify-between text-[13px] font-mono">
-                        <span className={choice === id ? 'font-bold text-stone-900' : 'text-stone-500'}>
-                          {label}
-                        </span>
-                        <span className="font-bold text-stone-900">{count} tokens</span>
-                      </div>
-                      <div className="h-4 rounded-full bg-stone-100 overflow-hidden">
-                        <div
-                          style={{
-                            width: `${(count / ZH_TOKENIZER_COUNTS.cl100k) * 100 * Math.max(0.4, overrideProg)}%`,
-                          }}
-                          className={`h-full rounded-full transition-all duration-500 ${color}`}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          );
-        }
+        const animatedKvGb =
+          kvLevel !== 'auto'
+            ? lerp(0.5, kvInfo.kvGb, overrideProg)
+            : t < 36.5
+              ? lerp(0.2, 1.0, easeOutCubic(seg(t, 29.5, 31.2)))
+              : t < 40.5
+                ? lerp(1.0, 8.0, easeOutCubic(seg(t, 36.5, 38.2)))
+                : lerp(8.0, 32.0, easeOutCubic(seg(t, 40.5, 42.2)));
 
-        // ACT 2: KV Cache OOM + callback to EP 02
-        if (t < 44.0) {
-          const level =
-            kvLevel === 'auto' ? (t < 29.0 ? '4k' : t < 36.5 ? '32k' : '128k') : kvLevel;
-          const info = KV_CONTEXT_LEVELS[level];
-          const usedPct = Math.min(100, (info.totalGb / 24) * 100);
+        const kvWeightWidthPct = (18 / 50) * 100; // 36%
+        const kvCacheWidthPct = Math.min(64, (animatedKvGb / 50) * 100); // max 32/50 = 64%
+        const kvThresholdPct = (24 / 50) * 100; // 48%
+        const kvOverflowGb = Math.max(0, kvInfo.totalGb - 24);
+        const ep02CallbackFocus = kvLevel === 'auto' && t >= 44.5;
 
-          return (
-            <div className="h-full flex flex-col justify-between gap-4">
-              <div className="flex items-end justify-between border-b border-stone-200 pb-3">
-                <div>
-                  <div className="text-[12px] font-mono uppercase tracking-wider text-stone-500">
-                    EXPERIMENT 05-B · 32B Q4_K_M 在 24GB 显卡上的 KV CACHE 压力测试
-                  </div>
-                  <h2 className="text-[26px] font-bold text-stone-900 mt-0.5">
-                    模型加载完只占 18GB，为什么对话长了还是突然 OOM？
-                  </h2>
-                </div>
-                <span
-                  className={`px-3 py-1 rounded-full font-mono text-[13px] font-bold ${
-                    info.ok
-                      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-                      : 'bg-rose-50 border border-rose-200 text-rose-800'
-                  }`}
-                >
-                  {info.totalGb.toFixed(1)} GB / 24.0 GB · {info.status}
-                </span>
-              </div>
+        // ------------------------------------------------------------------
+        // ACT 3 (52.0 - 74.0s): Bandwidth Bottleneck, Q4 & MoE
+        // ------------------------------------------------------------------
+        const activeArchKey: ArchKey =
+          archChoice !== 'auto' ? archChoice : t < 61.5 ? 'fp16' : t < 67.5 ? 'q4' : 'moe';
+        const archCard = ARCH_PRESETS[activeArchKey];
+        const archPhaseId =
+          archChoice !== 'auto'
+            ? activeArchKey
+            : t < 55.5
+              ? 'bridge'
+              : activeArchKey;
 
-              <div className="rounded-2xl bg-white border border-stone-200 p-5 space-y-4">
-                <div className="flex items-center justify-between text-[14px] font-bold text-stone-900">
-                  <span className="flex items-center gap-2">
-                    <HardDrive className="w-4 h-4 text-stone-600" />
-                    当前上下文长度：{info.ctx}
-                  </span>
-                  <span className="font-mono text-[13px] text-stone-600">
-                    权重 18.0 GB + KV Cache {info.kvGb.toFixed(1)} GB
-                  </span>
-                </div>
-
-                {/* 24GB VRAM bar */}
-                <div className="relative h-12 rounded-xl bg-stone-100 border border-stone-300 overflow-hidden flex">
-                  <div
-                    style={{ width: '75%' }}
-                    className="h-full bg-stone-800 text-white font-mono text-[12px] font-semibold flex items-center justify-center border-r border-stone-600"
-                  >
-                    模型权重 18.0 GB (75%)
-                  </div>
-                  <div
-                    style={{
-                      width: `${Math.min(25, (info.kvGb / 24) * 100) * Math.max(0.4, overrideProg)}%`,
-                    }}
-                    className={`h-full font-mono text-[12px] font-bold text-white flex items-center justify-center transition-all duration-500 ${
-                      info.ok ? 'bg-emerald-600' : 'bg-rose-600'
-                    }`}
-                  >
-                    +{info.kvGb}G KV
-                  </div>
-                  {!info.ok && (
-                    <div className="ml-auto px-3 flex items-center font-mono text-[12px] font-bold text-rose-700 bg-rose-100">
-                      超出 {Math.round((usedPct > 100 ? info.totalGb - 24 : info.totalGb - 24) * 10) / 10} GB 物理显存！
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-5 flex-1 min-h-0">
-                <div className="rounded-2xl bg-white border border-stone-200 p-5 flex flex-col justify-between">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-[15px] font-bold text-stone-900">
-                      <Database className="w-4 h-4 text-sky-700" />
-                      KV Cache 为什么会随上下文线性暴涨？
-                    </div>
-                    <p className="text-[13.5px] text-stone-600 leading-relaxed">
-                      为了在生成第 N+1 个字时不重算前面 N 个字的注意力矩阵，推理引擎必须把每个 Token 的 Key / Value 向量缓存在显存里。上下文从 4k 拉到 128k（32 倍），KV 显存也同步涨 32 倍。
-                    </p>
-                  </div>
-                  <div className="text-[12px] font-mono text-stone-500 pt-2 border-t border-stone-100">
-                    系数参考：32B Dense 约 262 KB / token（FP16）
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-5 flex flex-col justify-between">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-[15px] font-bold text-emerald-950">
-                      <Zap className="w-4 h-4 text-emerald-700" />
-                      回扣 EP 02：为什么 Prefix Cache 能省钱提速？
-                    </div>
-                    <p className="text-[13.5px] text-emerald-900 leading-relaxed">
-                      EP 02 看到的“前缀缓存命中”，在 GPU 底层就是**直接复用之前请求算好的前缀 KV Cache 张量块**。只要你第 1 行没插入变化的时间戳，云端引擎就不必重做 Prefill 计算。
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => helpers.openModal('moe')}
-                    className="text-left text-[12.5px] font-semibold text-emerald-800 hover:underline cursor-pointer"
-                  >
-                    在显存计算器里拖动任意模型预设 →
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        }
-
-        // ACT 3: Bandwidth bound + MoE
-        if (t < 64.0) {
-          const arch =
-            archChoice === 'auto' ? (t < 50.5 ? 'fp16' : t < 57.0 ? 'q4' : 'moe') : archChoice;
-          const card = ARCH_PRESETS[arch];
-
-          return (
-            <div className="h-full flex flex-col justify-between gap-4">
-              <div className="flex items-end justify-between border-b border-stone-200 pb-3">
-                <div>
-                  <div className="text-[12px] font-mono uppercase tracking-wider text-stone-500">
-                    EXPERIMENT 05-C · DECODE 阶段的速度与架构真相
-                  </div>
-                  <h2 className="text-[26px] font-bold text-stone-900 mt-0.5">
-                    生成速度受限于显存带宽，而非纯算力：量化与 MoE 如何降本提速
-                  </h2>
-                </div>
-                <div className="px-3 py-1 rounded-lg bg-stone-900 text-amber-300 font-mono text-[13px] font-bold">
-                  TPS ≈ 显存带宽 ÷ 单 Token 读取权重体积
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-4 flex-1 min-h-0">
-                {(
-                  [
-                    ['fp16', ARCH_PRESETS.fp16],
-                    ['q4', ARCH_PRESETS.q4],
-                    ['moe', ARCH_PRESETS.moe],
-                  ] as const
-                ).map(([id, item]) => {
-                  const selected = arch === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => {
-                        setArchChoice(id);
-                        setOverrideTrigger((n) => n + 1);
-                        helpers.pause();
-                      }}
-                      className={`text-left rounded-2xl border p-5 flex flex-col justify-between transition-all cursor-pointer ${
-                        selected
-                          ? 'bg-white border-stone-900 shadow-md ring-2 ring-stone-900/10'
-                          : 'bg-white/70 border-stone-200 hover:bg-white'
-                      }`}
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <Cpu className="w-5 h-5 text-stone-700" />
-                          {selected && (
-                            <span className="px-2 py-0.5 rounded bg-stone-900 text-white text-[11px] font-mono">
-                              当前焦点
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[17px] font-bold text-stone-900">{item.title}</div>
-                        <div className="grid grid-cols-1 gap-2 font-mono text-[12px]">
-                          <div className="p-2.5 rounded-lg bg-stone-50 border border-stone-200">
-                            <span className="text-stone-500">总驻留权重：</span>
-                            <strong className="text-stone-900">{item.weightGb}</strong>
-                          </div>
-                          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200">
-                            <span className="text-amber-800">单字激活搬运：</span>
-                            <strong className="text-amber-950">{item.activeGb}</strong>
-                          </div>
-                        </div>
-                        <p className="text-[13px] text-stone-600 leading-relaxed">{item.note}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="rounded-xl bg-stone-100 border border-stone-200 px-4 py-3 flex items-center justify-between text-[13px] text-stone-700">
-                <span>
-                  <Gauge className="w-4 h-4 inline mr-1.5 text-stone-600" />
-                  当前解析：<strong className="text-stone-900">{card.title}</strong> — {card.note}
-                </span>
-              </div>
-            </div>
-          );
-        }
-
-        // ACT 4: Blind Test Q4 + max_tokens truncation trap
-        const mode =
+        // ------------------------------------------------------------------
+        // ACT 4 (74.0 - 114.0s): Blind Test Q4 + max_tokens=350 Truncation
+        // ------------------------------------------------------------------
+        const activeBlindMode =
           blindMode === 'auto'
-            ? t < 73.0
+            ? t < 87.5
               ? 'blind'
-              : t < 83.0
+              : t < 100.5
                 ? 'revealed'
                 : 'trunc'
             : blindMode;
-        const revealed = mode !== 'blind';
+        const blindRevealed = activeBlindMode !== 'blind';
+        const blindPhaseId =
+          blindMode !== 'auto'
+            ? activeBlindMode
+            : t < 77.5
+              ? 'bridge'
+              : activeBlindMode;
+
+        const truncBarProgress =
+          blindMode === 'trunc'
+            ? overrideProg
+            : easeOutCubic(seg(t, 103.0, 107.5));
+        const truncTokensUsed = Math.round(348 * truncBarProgress);
+        const truncBarWidthPct = (truncTokensUsed / 350) * 100;
+        const truncOutcomeVisible =
+          blindMode === 'trunc' ? overrideProg >= 0.75 : t >= 107.5;
+
+        const { A, B, C } = BLIND_Q4_METRICS.bySlot;
+        const blindCandidates = [
+          {
+            slot: '候选 A',
+            seqPreview: '1 → 2 → 4 → 5 → 6 → 3:Y',
+            model: 'Flash (low) + 详尽格式提示',
+            chars: `${A.charCount.toLocaleString()} 字符`,
+            reasoning: `${A.reasoningTokens.toLocaleString()} reasoning · ${A.totalSecStr}s`,
+            cost: `$${A.costUsd.toFixed(4)}`,
+            verdict: `结论正确（1→2→4→5→6→3:Y）且最快最省（$${A.costUsd.toFixed(4)} / ${A.totalSecStr}s），但详尽提示词诱导输出膨胀到 ${A.charCount.toLocaleString()} 字`,
+            winner: true,
+            isCorrect: A.isCorrect,
+          },
+          {
+            slot: '候选 B',
+            seqPreview: '1 → 2 → 4 → 5 → 3:Y → 6',
+            model: 'Pro (low) + 极简 3–5 行提示',
+            chars: `${B.charCount.toLocaleString()} 字符`,
+            reasoning: `${B.reasoningTokens.toLocaleString()} reasoning · ${B.totalSecStr}s`,
+            cost: `$${B.costUsd.toFixed(4)}`,
+            verdict: `仅 ${B.charCount} 字看似利落却答错（误判 3:Y 在 6 之前），同时耗时最慢（${B.totalSecStr}s）且隐形思考花了 $${B.costUsd.toFixed(4)}`,
+            winner: false,
+            isCorrect: B.isCorrect,
+          },
+          {
+            slot: '候选 C',
+            seqPreview: '1 → 2 → 4 → 5 → 6 → 3:Y',
+            model: 'Flash (high) · 无风格滤镜',
+            chars: `${C.charCount.toLocaleString()} 字符`,
+            reasoning: `${C.reasoningTokens.toLocaleString()} reasoning · ${C.totalSecStr}s`,
+            cost: `$${C.costUsd.toFixed(4)}`,
+            verdict: `结论正确且仅 ${C.charCount} 字无废话，但 high 档烧掉了 ${C.reasoningTokens.toLocaleString()} 个隐藏思考 Token，单题成本反超至 $${C.costUsd.toFixed(4)}`,
+            winner: false,
+            isCorrect: C.isCorrect,
+          },
+        ];
 
         return (
-          <div className="h-full flex flex-col justify-between gap-4">
-            <div className="flex items-end justify-between border-b border-stone-200 pb-3">
-              <div>
-                <div className="text-[12px] font-mono uppercase tracking-wider text-stone-500">
-                  EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 V8 微任务顺序实测 1→2→4→5→6→3:Y) &amp; REASONING 预算
-                </div>
-                <h2 className="text-[26px] font-bold text-stone-900 mt-0.5">
-                  {mode === 'trunc'
-                    ? '警惕 max_tokens 陷阱：思考 Token 会先耗尽输出配额'
-                    : '短答案未必对、隐藏思考未必省：揭开盲测滤镜与推理税'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => helpers.openModal('blind')}
-                className="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[12px] font-semibold cursor-pointer"
-              >
-                去盲测擂台亲自投票 →
-              </button>
-            </div>
+          <div className="relative h-full w-full">
+            {/* ACT 1: BPE Tokenizer Comparison */}
+            <ActTransitionLayer t={t} start={0} end={26.0}>
+              {tokChoice === 'auto' && (
+                <ActBridgeCard
+                  t={t}
+                  start={0}
+                  bridgeEnd={3.5}
+                  eyebrow="ACT 01 · 底层词表实测"
+                  fromHook="承接前 4 集 · 上层玩法都懂了，现在掀开黑盒：同样一段中文，词表账单为何能差一倍？"
+                  question="把同一段 69 字中文需求送进不同模型，会被切成多少个整数 Token？"
+                  setupChips={[
+                    '固定文本：69 字中文需求（01-tokenizer-moe.json）',
+                    '对比词表：DeepSeek vs o200k_base vs cl100k_base',
+                  ]}
+                  accent="amber"
+                />
+              )}
 
-            {mode !== 'trunc' ? (
-              <div className="grid grid-cols-3 gap-4 flex-1 min-h-0">
-                {[
-                  {
-                    slot: '候选 A',
-                    model: 'Flash (low) + 详尽排版提示',
-                    chars: `${BLIND_Q4_METRICS.bySlot.A.charCount.toLocaleString()} 字符`,
-                    reasoning: `${BLIND_Q4_METRICS.bySlot.A.reasoningTokens.toLocaleString()} reasoning · ${BLIND_Q4_METRICS.bySlot.A.totalSecStr}s`,
-                    cost: `$${BLIND_Q4_METRICS.bySlot.A.costUsd.toFixed(6)}`,
-                    verdict: '结论正确（1→2→4→5→6→3:Y）且耗时最短/成本最低，但详尽排版要求诱导出了 4,280 字冗余输出',
-                    winner: true,
-                  },
-                  {
-                    slot: '候选 B',
-                    model: 'Pro (low) + 极简 3–5 行提示',
-                    chars: `${BLIND_Q4_METRICS.bySlot.B.charCount.toLocaleString()} 字符`,
-                    reasoning: `${BLIND_Q4_METRICS.bySlot.B.reasoningTokens.toLocaleString()} reasoning · ${BLIND_Q4_METRICS.bySlot.B.totalSecStr}s`,
-                    cost: `$${BLIND_Q4_METRICS.bySlot.B.costUsd.toFixed(6)}`,
-                    verdict: '仅 149 字看似利落却答错（误判 3:Y 在 6 之前），同时耗时最慢（93.1s）且隐形思考花了 $0.0109',
-                    winner: false,
-                  },
-                  {
-                    slot: '候选 C',
-                    model: 'Flash (high) · 无风格滤镜',
-                    chars: `${BLIND_Q4_METRICS.bySlot.C.charCount.toLocaleString()} 字符`,
-                    reasoning: `${BLIND_Q4_METRICS.bySlot.C.reasoningTokens.toLocaleString()} reasoning · ${BLIND_Q4_METRICS.bySlot.C.totalSecStr}s`,
-                    cost: `$${BLIND_Q4_METRICS.bySlot.C.costUsd.toFixed(6)}`,
-                    verdict: '结论正确且仅 902 字无废话，但 high 档烧掉了 12,031 个隐藏思考 Token，单题成本反超至 $0.0138',
-                    winner: false,
-                  },
-                ].map((cand) => (
+              <div className="h-full flex flex-col justify-between gap-3">
+                <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
+                  <div>
+                    <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
+                      EXPERIMENT 05-A · 01-TOKENIZER-MOE.JSON (同一段 {ZH_TOKENIZER_COUNTS.charCount} 汉字中文规格)
+                    </div>
+                    <h2 className="text-[23px] font-bold text-stone-900 mt-0.5">
+                      模型按 Token 计费，不按汉字字数计费：词表效率直接决定基础倍率
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <ExperimentPhaseBar
+                      phases={[
+                        { id: 'bridge', label: '01 悬念', seekTo: 0.5 },
+                        { id: 'setup', label: '02 固定样本', seekTo: 4.5 },
+                        { id: 'run', label: '03 逐一实测', seekTo: 9.5 },
+                        { id: 'verdict', label: '04 总结桥接', seekTo: 21.0 },
+                      ]}
+                      activePhaseId={tokPhaseId}
+                      onSeekPhase={(sec) => {
+                        setTokChoice('auto');
+                        helpers.seek(sec);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => helpers.openModal('tok')}
+                      className="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[12px] font-semibold cursor-pointer shrink-0"
+                    >
+                      BPE 实验室 →
+                    </button>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-white border border-stone-200 px-4 py-2.5">
+                  <div className="text-[11.5px] font-mono text-stone-500 mb-1">
+                    固定输入样本（{ZH_TOKENIZER_COUNTS.charCount} 个字符 · zh-spec）：
+                  </div>
+                  <div className="text-[14px] font-medium text-stone-900 leading-snug">
+                    {ZH_TOKENIZER_COUNTS.text}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
+                  <div className="col-span-7 rounded-2xl bg-stone-900 text-stone-100 p-4 flex flex-col justify-between">
+                    {tokActiveKey ? (
+                      <>
+                        <div>
+                          <div className="flex items-center justify-between border-b border-stone-700 pb-2 mb-3">
+                            <span className="flex items-center gap-2 font-mono text-[13px] text-amber-300">
+                              <Scissors className="w-4 h-4" />
+                              {TOKENIZER_DATA[tokActiveKey].name} 切分片段示例
+                            </span>
+                            <span className="font-mono text-[13px] font-bold text-white">
+                              {TOKENIZER_DATA[tokActiveKey].tokens} tokens ({TOKENIZER_DATA[tokActiveKey].ratio})
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {TOKENIZER_DATA[tokActiveKey].chunks.map((chunk, i) => (
+                              <span
+                                key={i}
+                                className="px-2.5 py-1 rounded-md bg-stone-800 border border-stone-700 font-mono text-[12.5px] text-stone-100"
+                              >
+                                {chunk}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="text-[12.5px] text-stone-300 pt-2.5 border-t border-stone-800">
+                          {TOKENIZER_DATA[tokActiveKey].note}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="h-full flex flex-col items-center justify-center text-center px-6 space-y-2">
+                        <Scissors className="w-6 h-6 text-amber-300/80" />
+                        <div className="font-mono text-[13.5px] font-semibold text-stone-200">
+                          已锁定 {ZH_TOKENIZER_COUNTS.charCount} 字中文规格样本，待运行词表切分…
+                        </div>
+                        <p className="text-[12.5px] text-stone-400">
+                          先不预设任何数字，接下来依次送入 DeepSeek、o200k_base 与 cl100k_base 统计真实 Token 账单。
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="col-span-5 rounded-2xl bg-white border border-stone-200 p-4 flex flex-col justify-center gap-3.5">
+                    {(
+                      [
+                        {
+                          id: 'deepseek' as const,
+                          label: 'DeepSeek V4.1',
+                          count: ZH_TOKENIZER_COUNTS.deepseek,
+                          color: 'bg-emerald-600',
+                          revealed: dsRevealed,
+                          progress: dsProgress,
+                          badge: '基准 1.00×',
+                        },
+                        {
+                          id: 'o200k' as const,
+                          label: 'GPT-4o o200k_base',
+                          count: ZH_TOKENIZER_COUNTS.o200k,
+                          color: 'bg-sky-600',
+                          revealed: o200kRevealed,
+                          progress: o200kProgress,
+                          badge: `+${ZH_TOKENIZER_COUNTS.o200kVsDeepseekPct}%`,
+                        },
+                        {
+                          id: 'cl100k' as const,
+                          label: 'cl100k_base',
+                          count: ZH_TOKENIZER_COUNTS.cl100k,
+                          color: 'bg-rose-600',
+                          revealed: cl100kRevealed,
+                          progress: cl100kProgress,
+                          badge: `+${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%`,
+                        },
+                      ]
+                    ).map((row) => {
+                      const shownCount = row.revealed
+                        ? Math.round(row.count * row.progress)
+                        : 0;
+                      const widthPct = row.revealed
+                        ? (row.count / ZH_TOKENIZER_COUNTS.cl100k) * 100 * row.progress
+                        : 0;
+                      return (
+                        <div key={row.id} className="space-y-1">
+                          <div className="flex justify-between items-center text-[12.5px] font-mono">
+                            <span
+                              className={
+                                tokActiveKey === row.id
+                                  ? 'font-bold text-stone-900'
+                                  : 'text-stone-500'
+                              }
+                            >
+                              {row.label}
+                            </span>
+                            {row.revealed ? (
+                              <span className="font-bold text-stone-900">
+                                {shownCount} tokens{' '}
+                                <span
+                                  className={
+                                    row.id === 'cl100k'
+                                      ? 'text-rose-700'
+                                      : row.id === 'o200k'
+                                        ? 'text-sky-700'
+                                        : 'text-emerald-700'
+                                  }
+                                >
+                                  ({row.badge})
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="text-stone-400">待切分…</span>
+                            )}
+                          </div>
+                          <div className="h-4 rounded-full bg-stone-100 border border-stone-200/70 overflow-hidden">
+                            <div
+                              style={{ width: `${widthPct}%` }}
+                              className={`h-full rounded-full ${row.color}`}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div
+                  className={`rounded-xl border px-4 py-2 text-[12.5px] flex items-center justify-between transition-colors ${
+                    tokShowVerdict
+                      ? 'bg-amber-50 border-amber-200 text-amber-950 font-medium'
+                      : 'bg-stone-100 border-stone-200 text-stone-600'
+                  }`}
+                >
+                  {tokShowVerdict ? (
+                    <>
+                      <span>
+                        实测汇总：同段 {ZH_TOKENIZER_COUNTS.charCount} 字中文，cl100k_base ({ZH_TOKENIZER_COUNTS.cl100k}t) 比 DeepSeek ({ZH_TOKENIZER_COUNTS.deepseek}t) 多出{' '}
+                        <strong>+{ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%</strong>，直接放大每轮输入账单。
+                      </span>
+                      <span className="font-mono text-[12px] text-amber-800 shrink-0 ml-3">
+                        → 词表决定了 Token 数量——当它们堆成 32K、128K 送进显卡，显存里装的到底是什么？
+                      </span>
+                    </>
+                  ) : (
+                    <span>
+                      提示：同一段文本在旧代词表下会被拆成更多 UTF-8 碎片 Token，直接抬高后续所有轮次的输入基数。
+                    </span>
+                  )}
+                </div>
+              </div>
+            </ActTransitionLayer>
+
+            {/* ACT 2: 24GB VRAM & KV Cache OOM */}
+            <ActTransitionLayer t={t} start={26.0} end={52.0}>
+              {kvLevel === 'auto' && (
+                <ActBridgeCard
+                  t={t}
+                  start={26.0}
+                  bridgeEnd={29.5}
+                  eyebrow="ACT 02 · 显存与 KV CACHE"
+                  fromHook="承接词表与 Token 数量 · 24GB 单卡装下 18GB 模型权重后只剩 6GB 灶台"
+                  question="当上下文从 4K 拉长到 32K、128K，动态增长的 KV Cache 会把单卡撑成什么样？"
+                  setupChips={[
+                    '固定模型：32B Q4（权重固定 18.0 GB）',
+                    '显卡上限：24 GB 单卡显存',
+                  ]}
+                  accent="blue"
+                />
+              )}
+
+              <div className="h-full flex flex-col justify-between gap-3">
+                <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
+                  <div>
+                    <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
+                      EXPERIMENT 05-B · 32B Q4_K_M 在 24GB 显卡上的 KV CACHE 压力测试
+                    </div>
+                    <h2 className="text-[23px] font-bold text-stone-900 mt-0.5">
+                      模型加载完只占 18GB，为什么对话长了还是突然 OOM？
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <ExperimentPhaseBar
+                      phases={[
+                        { id: 'bridge', label: '01 悬念', seekTo: 26.5 },
+                        { id: '4k', label: '02 4K 安全', seekTo: 30.0 },
+                        { id: '32k', label: '03 32K 越线', seekTo: 37.5 },
+                        { id: '128k', label: '04 128K 爆表', seekTo: 41.5 },
+                        { id: 'callback', label: '05 回扣 EP02', seekTo: 45.0 },
+                      ]}
+                      activePhaseId={kvPhaseId}
+                      onSeekPhase={(sec) => {
+                        setKvLevel('auto');
+                        helpers.seek(sec);
+                      }}
+                    />
+                    <span
+                      className={`px-3 py-1 rounded-full font-mono text-[12px] font-bold shrink-0 ${
+                        kvInfo.ok
+                          ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                          : 'bg-rose-50 border border-rose-200 text-rose-800'
+                      }`}
+                    >
+                      {kvInfo.totalGb.toFixed(1)} GB / 24.0 GB · {kvInfo.status}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Proportional 50GB scale track with 24GB marker at 48% */}
+                <div className="rounded-2xl bg-white border border-stone-200 px-5 py-4 space-y-2">
+                  <div className="flex items-center justify-between text-[13.5px] font-bold text-stone-900">
+                    <span className="flex items-center gap-2">
+                      <HardDrive className="w-4 h-4 text-stone-600" />
+                      当前上下文长度：{kvInfo.ctx}
+                    </span>
+                    <span className="font-mono text-[12.5px] text-stone-600">
+                      权重 18.0 GB + KV Cache {kvInfo.kvGb.toFixed(1)} GB ={' '}
+                      <strong className={kvInfo.ok ? 'text-emerald-700' : 'text-rose-700'}>
+                        {kvInfo.totalGb.toFixed(1)} GB
+                      </strong>{' '}
+                      （横轴满量程 50 GB）
+                    </span>
+                  </div>
+
+                  <div className="relative pt-6">
+                    {/* 24GB threshold indicator at 48% */}
+                    <div
+                      style={{ left: `${kvThresholdPct}%` }}
+                      className="absolute top-0 bottom-0 z-10 flex flex-col items-center -translate-x-1/2 pointer-events-none"
+                    >
+                      <span className="px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[10.5px] font-bold whitespace-nowrap shadow-2xs">
+                        24 GB 单卡上限 (48%)
+                      </span>
+                      <div className="w-[2px] flex-1 bg-rose-600/90" />
+                    </div>
+
+                    <div className="relative h-12 rounded-xl bg-stone-100 border border-stone-300 overflow-hidden flex">
+                      <div
+                        style={{ width: `${kvWeightWidthPct}%` }}
+                        className="h-full bg-stone-800 text-white font-mono text-[11.5px] font-semibold flex items-center justify-center border-r border-stone-600 shrink-0"
+                      >
+                        权重 18.0 GB (36%)
+                      </div>
+                      <div
+                        style={{ width: `${kvCacheWidthPct}%` }}
+                        className={`h-full font-mono text-[11.5px] font-bold text-white flex items-center justify-center shrink-0 ${
+                          kvInfo.ok ? 'bg-emerald-600' : 'bg-rose-600'
+                        }`}
+                      >
+                        {kvCacheWidthPct >= 5
+                          ? `+${animatedKvGb.toFixed(1)}G KV`
+                          : ''}
+                      </div>
+                      {!kvInfo.ok && (
+                        <div className="ml-auto px-3 flex items-center gap-1 font-mono text-[11.5px] font-bold text-rose-700 bg-rose-50/90 shrink-0">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          超出 {kvOverflowGb.toFixed(1)} GB
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 flex-1 min-h-0">
+                  <div className="rounded-2xl bg-white border border-stone-200 p-4 flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-[14.5px] font-bold text-stone-900">
+                        <Database className="w-4 h-4 text-sky-700" />
+                        KV Cache 为什么随上下文线性暴涨？
+                      </div>
+                      <p className="text-[13px] text-stone-600 leading-relaxed">
+                        为了在生成第 N+1 个字时不重算前面 N 个字的注意力矩阵，推理引擎必须把每个 Token 的 Key / Value 向量缓存在显存里。上下文从 4K 拉到 128K（32 倍），KV 显存也同步涨 32 倍。
+                      </p>
+                    </div>
+                    <div className="text-[11.5px] font-mono text-stone-500 pt-2 border-t border-stone-100">
+                      系数参考：32B Dense 约 262 KB / token（FP16 KV）
+                    </div>
+                  </div>
+
                   <div
-                    key={cand.slot}
-                    className={`rounded-2xl border p-5 flex flex-col justify-between transition-all ${
-                      revealed && cand.winner
-                        ? 'bg-emerald-50/70 border-emerald-500 shadow-md'
-                        : 'bg-white border-stone-200'
+                    className={`rounded-2xl border p-4 flex flex-col justify-between transition-all ${
+                      ep02CallbackFocus
+                        ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20 shadow-sm'
+                        : 'bg-emerald-50/70 border-emerald-200'
                     }`}
                   >
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="px-2.5 py-0.5 rounded bg-stone-900 text-white font-mono text-[12px] font-bold">
-                          {cand.slot}
+                        <span className="flex items-center gap-2 text-[14.5px] font-bold text-emerald-950">
+                          <Zap className="w-4 h-4 text-emerald-700" />
+                          回扣 EP 02：Prefix Cache 的物理真身
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[12px] font-mono text-stone-500">
-                          {revealed ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                          {revealed ? '已揭晓' : '盲测隐藏模型'}
-                        </span>
-                      </div>
-
-                      <div className="text-[16px] font-bold text-stone-900">
-                        {revealed ? cand.model : '模型型号已隐藏（仅看成片指标）'}
-                      </div>
-
-                      <div className="space-y-1.5 font-mono text-[12.5px]">
-                        <div className="p-2 rounded bg-stone-100 text-stone-800">
-                          输出长度：{cand.chars}
-                        </div>
-                        {revealed && (
-                          <>
-                            <div className="p-2 rounded bg-stone-100 text-stone-700">
-                              推理消耗：{cand.reasoning}
-                            </div>
-                            <div className="p-2 rounded bg-amber-50 text-amber-900 font-bold">
-                              单次成本：{cand.cost}
-                            </div>
-                          </>
+                        {ep02CallbackFocus && (
+                          <span className="px-2 py-0.5 rounded bg-emerald-700 text-white font-mono text-[10.5px] font-bold">
+                            EP 02 伏笔兑现
+                          </span>
                         )}
                       </div>
+                      <p className="text-[13px] text-emerald-900 leading-relaxed">
+                        EP 02 前缀缓存打 1 折的物理真身，正是复用云端保留下来的这层 KV 中间矩阵。只要请求第 1 行前缀保持静态不变，推理引擎就无需重复执行 Prefill 计算。
+                      </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => helpers.openModal('moe')}
+                      className="text-left text-[12px] font-semibold text-emerald-800 hover:underline cursor-pointer"
+                    >
+                      在显存计算器里拖动任意模型预设 →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </ActTransitionLayer>
 
-                    <div className="pt-3 border-t border-stone-200 text-[13px] text-stone-700 leading-relaxed">
-                      {cand.verdict}
+            {/* ACT 3: Bandwidth Bottleneck, Q4 & MoE */}
+            <ActTransitionLayer t={t} start={52.0} end={74.0}>
+              {archChoice === 'auto' && (
+                <ActBridgeCard
+                  t={t}
+                  start={52.0}
+                  bridgeEnd={55.5}
+                  eyebrow="ACT 03 · 带宽瓶颈与 MOE"
+                  fromHook="显存容量决定装不装得下；而每吐 1 个字的快慢，卡在另一条瓶颈"
+                  question="为什么同样 32B 模型 Q4 比 FP16 快得多，而 671B 参数的 MoE 反而也能飞快吐字？"
+                  setupChips={['公式：TPS ≈ 显存带宽 ÷ 单 Token 激活权重']}
+                  accent="emerald"
+                />
+              )}
+
+              <div className="h-full flex flex-col justify-between gap-3">
+                <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
+                  <div>
+                    <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
+                      EXPERIMENT 05-C · DECODE 阶段的速度与架构真相
+                    </div>
+                    <h2 className="text-[23px] font-bold text-stone-900 mt-0.5">
+                      生成速度受限于显存带宽，而非纯算力：量化与 MoE 如何降本提速
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <ExperimentPhaseBar
+                      phases={[
+                        { id: 'bridge', label: '01 悬念', seekTo: 52.5 },
+                        { id: 'fp16', label: '02 FP16 64GB', seekTo: 56.5 },
+                        { id: 'q4', label: '03 Q4 18GB', seekTo: 62.5 },
+                        { id: 'moe', label: '04 671B MoE', seekTo: 68.5 },
+                      ]}
+                      activePhaseId={archPhaseId}
+                      onSeekPhase={(sec) => {
+                        setArchChoice('auto');
+                        helpers.seek(sec);
+                      }}
+                    />
+                    <div className="px-3 py-1 rounded-lg bg-stone-900 text-amber-300 font-mono text-[12px] font-bold shrink-0">
+                      TPS ≈ 显存带宽 ÷ 单 Token 激活权重
                     </div>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-12 gap-5 flex-1 min-h-0">
-                <div className="col-span-7 rounded-2xl bg-stone-900 text-stone-100 p-6 flex flex-col justify-between">
-                  <div className="space-y-4">
-                    <div className="font-mono text-[13px] text-amber-300">
-                      output_tokens = reasoning_tokens + visible_text_tokens
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-[13px] font-mono">
-                        <span>假设设置 max_tokens = 350（开启 High Reasoning）</span>
-                        <span className="text-rose-400">finish_reason: length</span>
-                      </div>
-                      <div className="h-9 rounded-xl bg-stone-800 overflow-hidden flex border border-stone-700">
-                        <div className="w-[96%] bg-amber-600 text-white font-mono text-[12px] font-bold flex items-center justify-center">
-                          内部推理占满 348 / 350 tokens
+                </div>
+
+                <div className="grid grid-cols-3 gap-4 flex-1 min-h-0">
+                  {(
+                    [
+                      ['fp16', ARCH_PRESETS.fp16, 55.5, 57.0],
+                      ['q4', ARCH_PRESETS.q4, 61.5, 63.0],
+                      ['moe', ARCH_PRESETS.moe, 67.5, 69.0],
+                    ] as const
+                  ).map(([id, item, animStart, animEnd]) => {
+                    const selected = activeArchKey === id;
+                    const loadProgress =
+                      archChoice !== 'auto'
+                        ? selected
+                          ? Math.max(0.2, overrideProg)
+                          : 1
+                        : t >= animStart
+                          ? easeOutCubic(seg(t, animStart, animEnd))
+                          : 0.25;
+                    const activeBarPct = (item.activeGbNum / 64) * 100 * loadProgress;
+
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          setArchChoice(id);
+                          setOverrideTrigger((n) => n + 1);
+                          helpers.pause();
+                        }}
+                        className={`text-left rounded-2xl border p-4 flex flex-col justify-between transition-all cursor-pointer ${
+                          selected
+                            ? 'bg-white border-stone-900 shadow-md ring-2 ring-stone-900/10'
+                            : 'bg-white/75 border-stone-200 hover:bg-white'
+                        }`}
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <Cpu className="w-5 h-5 text-stone-700" />
+                            <span
+                              className={`px-2 py-0.5 rounded text-[11px] font-mono ${
+                                selected
+                                  ? 'bg-stone-900 text-white font-bold'
+                                  : 'bg-stone-100 text-stone-600'
+                              }`}
+                            >
+                              {selected ? '当前焦点' : item.speedTag}
+                            </span>
+                          </div>
+                          <div className="text-[16.5px] font-bold text-stone-900">{item.title}</div>
+
+                          <div className="space-y-1.5 font-mono text-[12px]">
+                            <div className="px-2.5 py-2 rounded-lg bg-stone-50 border border-stone-200 flex justify-between">
+                              <span className="text-stone-500">总驻留权重</span>
+                              <strong className="text-stone-900">{item.weightGb}</strong>
+                            </div>
+                            <div className="p-2.5 rounded-lg bg-amber-50/80 border border-amber-200 space-y-1.5">
+                              <div className="flex justify-between">
+                                <span className="text-amber-800">单字激活搬运</span>
+                                <strong className="text-amber-950">{item.activeGb}</strong>
+                              </div>
+                              <div className="h-2.5 rounded-full bg-amber-100 overflow-hidden">
+                                <div
+                                  style={{ width: `${activeBarPct}%` }}
+                                  className={`h-full rounded-full ${
+                                    id === 'fp16'
+                                      ? 'bg-rose-600'
+                                      : id === 'q4'
+                                        ? 'bg-emerald-600'
+                                        : 'bg-sky-600'
+                                  }`}
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          <p className="text-[12.5px] text-stone-600 leading-relaxed">{item.note}</p>
                         </div>
-                        <div className="w-[4%] bg-stone-600" />
-                      </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="rounded-xl bg-stone-100 border border-stone-200 px-4 py-2.5 flex items-center justify-between text-[12.5px] text-stone-700">
+                  <span>
+                    <Gauge className="w-4 h-4 inline mr-1.5 text-stone-600" />
+                    当前解析：<strong className="text-stone-900">{archCard.title}</strong> — {archCard.note}
+                  </span>
+                </div>
+              </div>
+            </ActTransitionLayer>
+
+            {/* ACT 4: True Unspoiled Blind Test Q4 + max_tokens=350 Truncation */}
+            <ActTransitionLayer t={t} start={74.0} end={114.0} isLast>
+              {blindMode === 'auto' && (
+                <ActBridgeCard
+                  t={t}
+                  start={74.0}
+                  bridgeEnd={77.5}
+                  eyebrow="ACT 04 · 思考配额与真实盲测"
+                  fromHook="输入词表与生成带宽都看清了，但输出端还藏着一笔隐形账单——思考 Token"
+                  question="先别看模型名称和费用，只看 3 份匿名作答：你能挑出谁对谁省吗？"
+                  setupChips={[
+                    '考题：Node V8 async finally 微任务顺序',
+                    '盲测锁：隐藏模型型号、思考 Token 与费用',
+                  ]}
+                  accent="rose"
+                />
+              )}
+
+              <div className="h-full flex flex-col justify-between gap-2.5">
+                <div className="flex items-end justify-between border-b border-stone-200 pb-2">
+                  <div>
+                    <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
+                      {blindRevealed
+                        ? 'EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 V8 微任务实测 1→2→4→5→6→3:Y) & REASONING 预算'
+                        : 'EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 NODE V8 微任务盲测 · 型号与答案已锁定)'}
                     </div>
-                    <p className="text-[14px] text-stone-300 leading-relaxed">
-                      深度思考模型在吐出第一个可见文字前，会先在内部生成数百至数千个{' '}
-                      <code className="font-mono">reasoning_tokens</code>。若外层代码把{' '}
-                      <code className="font-mono">max_tokens</code> 设得过小，模型还在“想问题”就会被硬截断，前端收到的回复完全为空。
-                    </p>
+                    <h2 className="text-[22px] font-bold text-stone-900 mt-0.5">
+                      {activeBlindMode === 'trunc'
+                        ? '警惕 max_tokens 陷阱：思考 Token 会先耗尽输出配额'
+                        : blindRevealed
+                          ? '短答案未必对、隐藏思考未必省：揭开盲测滤镜与推理税'
+                          : '先看 3 份匿名作答：长篇详述 vs 极简输出，谁对谁省？'}
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <ExperimentPhaseBar
+                      phases={[
+                        { id: 'bridge', label: '01 悬念', seekTo: 74.5 },
+                        { id: 'blind', label: '02 匿名盲测', seekTo: 78.5 },
+                        { id: 'revealed', label: '03 揭晓账单', seekTo: 88.5 },
+                        { id: 'trunc', label: '04 350 截断', seekTo: 101.0 },
+                      ]}
+                      activePhaseId={blindPhaseId}
+                      onSeekPhase={(sec) => {
+                        setBlindMode('auto');
+                        helpers.seek(sec);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => helpers.openModal('blind')}
+                      className="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[12px] font-semibold cursor-pointer shrink-0"
+                    >
+                      去盲测擂台 →
+                    </button>
                   </div>
                 </div>
 
-                <div className="col-span-5 rounded-2xl bg-stone-900 text-stone-50 p-6 flex flex-col justify-between border border-stone-700">
-                  <div className="space-y-2">
-                    <div className="text-[12px] font-mono text-emerald-400">EP 05 → EP 06</div>
-                    <div className="text-[20px] font-bold">下一集：真实项目可控开发</div>
-                    <p className="text-[13.5px] text-stone-300 leading-relaxed">
-                      我们已掌握 Agent 循环、前缀缓存、护栏、确定性编排与模型账单。最后一集把所有知识落到实战：如何用 SPEC 切片与 Diff 验收，把需求稳妥写进仓库。
-                    </p>
+                {activeBlindMode !== 'trunc' ? (
+                  <>
+                    {/* Compact Q4 Node.js async/finally code snippet */}
+                    <div className="rounded-xl bg-stone-900 text-stone-100 px-4 py-2 flex items-center justify-between gap-4 border border-stone-800">
+                      <div className="font-mono text-[11.5px] leading-snug text-stone-200 overflow-x-auto">
+                        <span className="text-amber-300 mr-2">Q4 考题 (Node V8):</span>
+                        <code>
+                          {`async function f(){ try { log('1'); return await Promise.resolve('X'); } finally { log('2'); return Promise.resolve('Y'); } }`}
+                        </code>
+                        <span className="text-stone-400 mx-2">+</span>
+                        <code>
+                          {`f().then(v=>log('3:'+v)); Promise.resolve().then('4').then('5').then('6');`}
+                        </code>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2.5 py-1 rounded-md font-mono text-[11.5px] font-bold ${
+                          blindRevealed
+                            ? 'bg-emerald-900/70 text-emerald-300 border border-emerald-700'
+                            : 'bg-stone-800 text-stone-300 border border-stone-700'
+                        }`}
+                      >
+                        {blindRevealed ? '实测真值: 1 → 2 → 4 → 5 → 6 → 3:Y' : '实测真值: 盲测锁定中'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4 flex-1 min-h-0">
+                      {blindCandidates.map((cand) => (
+                        <div
+                          key={cand.slot}
+                          className={`rounded-2xl border p-4 flex flex-col justify-between transition-all ${
+                            blindRevealed && cand.winner
+                              ? 'bg-emerald-50/70 border-emerald-500 shadow-md'
+                              : blindRevealed && !cand.isCorrect
+                                ? 'bg-rose-50/50 border-rose-300'
+                                : 'bg-white border-stone-200'
+                          }`}
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="px-2.5 py-0.5 rounded bg-stone-900 text-white font-mono text-[12px] font-bold">
+                                {cand.slot}
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[11.5px] font-mono text-stone-500">
+                                {blindRevealed ? (
+                                  <Eye className="w-3.5 h-3.5 text-stone-700" />
+                                ) : (
+                                  <EyeOff className="w-3.5 h-3.5 text-stone-400" />
+                                )}
+                                {blindRevealed ? (cand.isCorrect ? '已揭晓 · 答对' : '已揭晓 · 答错') : '盲测隐藏模型'}
+                              </span>
+                            </div>
+
+                            <div className="text-[15px] font-bold text-stone-900">
+                              {blindRevealed ? cand.model : '模型型号已隐藏（仅看作答特征）'}
+                            </div>
+
+                            <div className="space-y-1.5 font-mono text-[12px]">
+                              <div className="px-2.5 py-1.5 rounded bg-stone-100 text-stone-800 flex justify-between">
+                                <span>可见长度</span>
+                                <strong>{cand.chars}</strong>
+                              </div>
+                              <div className="px-2.5 py-1.5 rounded bg-stone-100 text-stone-800 flex justify-between">
+                                <span>作答序列</span>
+                                <strong className="text-stone-900">{cand.seqPreview}</strong>
+                              </div>
+                              {blindRevealed && (
+                                <>
+                                  <div className="px-2.5 py-1.5 rounded bg-stone-100 text-stone-700 flex justify-between">
+                                    <span>隐藏思考</span>
+                                    <strong>{cand.reasoning}</strong>
+                                  </div>
+                                  <div className="px-2.5 py-1.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-bold flex justify-between">
+                                    <span>单次费用</span>
+                                    <span>{cand.cost}</span>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="pt-2.5 border-t border-stone-200 text-[12.5px] leading-relaxed">
+                            {blindRevealed ? (
+                              <span className="text-stone-700">{cand.verdict}</span>
+                            ) : (
+                              <span className="flex items-start gap-1.5 text-stone-500">
+                                <Lock className="w-3.5 h-3.5 mt-0.5 shrink-0 text-stone-400" />
+                                模型型号、正确性判定、隐藏 reasoning_tokens 与费用已锁定，等待揭晓…
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="grid grid-cols-12 gap-5 flex-1 min-h-0">
+                    <div className="col-span-7 rounded-2xl bg-stone-900 text-stone-100 p-5 flex flex-col justify-between">
+                      <div className="space-y-3.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-[13px] text-amber-300">
+                            output_tokens = reasoning_tokens + visible_text_tokens
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-stone-800 border border-stone-700 font-mono text-[11.5px] text-stone-300">
+                            max_tokens = 350 · High Reasoning
+                          </span>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex justify-between text-[12.5px] font-mono">
+                            <span>既然隐藏思考占这么多 Token，如果把 max_tokens 设死为 350 会怎样？</span>
+                            <span className={truncOutcomeVisible ? 'text-rose-400 font-bold' : 'text-stone-400'}>
+                              {truncOutcomeVisible ? 'finish_reason: "length"' : `${truncTokensUsed} / 350`}
+                            </span>
+                          </div>
+                          <div className="h-9 rounded-xl bg-stone-800 overflow-hidden flex border border-stone-700">
+                            <div
+                              style={{ width: `${truncBarWidthPct}%` }}
+                              className="bg-amber-600 text-white font-mono text-[12px] font-bold flex items-center justify-center whitespace-nowrap overflow-hidden"
+                            >
+                              {truncTokensUsed >= 40 ? `内部推理已占 ${truncTokensUsed} / 350 tokens` : ''}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div
+                          className={`rounded-xl border p-3 font-mono text-[12px] transition-opacity duration-300 ${
+                            truncOutcomeVisible
+                              ? 'bg-rose-950/50 border-rose-700/80 text-rose-200 opacity-100'
+                              : 'bg-stone-800/60 border-stone-700 text-stone-400 opacity-85'
+                          }`}
+                        >
+                          {truncOutcomeVisible ? (
+                            <div className="flex items-center justify-between">
+                              <span>{`{ "finish_reason": "length", "reasoning_tokens": 348, "content": "" }`}</span>
+                              <span className="px-2 py-0.5 rounded bg-rose-700 text-white text-[11px] font-bold">
+                                正文完全为空
+                              </span>
+                            </div>
+                          ) : (
+                            <span>内部 reasoning_tokens 正在高速消耗输出预算，尚未开始吐出可见正文…</span>
+                          )}
+                        </div>
+
+                        <p className="text-[13px] text-stone-300 leading-relaxed">
+                          深度思考模型在吐出第一个可见文字前，会先在内部生成数百至数千个{' '}
+                          <code className="font-mono text-amber-200">reasoning_tokens</code>。若外层代码把{' '}
+                          <code className="font-mono text-amber-200">max_tokens</code> 设得过小，模型还在“想问题”就会被硬截断，前端收到的回复完全为空。
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`col-span-5 rounded-2xl bg-stone-900 text-stone-50 p-5 flex flex-col justify-between border transition-all duration-300 ${
+                        truncOutcomeVisible
+                          ? 'border-emerald-500/70 opacity-100 shadow-md'
+                          : 'border-stone-700 opacity-60'
+                      }`}
+                    >
+                      <div className="space-y-2.5">
+                        <div className="text-[12px] font-mono text-emerald-400">EP 05 → EP 06</div>
+                        <div className="text-[20px] font-bold">下一集：真实项目可控开发</div>
+                        <p className="text-[13.5px] text-stone-200 leading-relaxed font-medium">
+                          底层原理全打通了，下一集回终端兑现 EP 01 的 63 倍悬念并做出真项目。
+                        </p>
+                        <p className="text-[12.5px] text-stone-400 leading-relaxed">
+                          把词表倍率、KV 前缀缓存、带宽约束与 Reasoning 预算全部装进实战：用半页 SPEC + AGENTS.md + Diff 验收，把需求稳妥写进仓库。
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onMarkChapterRead('01-llm-basics');
+                          onNextChapter();
+                        }}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-100 text-stone-900 text-[13.5px] font-bold cursor-pointer"
+                      >
+                        <PlayCircle className="w-4 h-4" />
+                        进入 EP 06（收官） →
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onMarkChapterRead('01-llm-basics');
-                      onNextChapter();
-                    }}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-100 text-stone-900 text-[13.5px] font-bold cursor-pointer"
-                  >
-                    <PlayCircle className="w-4 h-4" />
-                    进入 EP 06（收官） →
-                  </button>
-                </div>
+                )}
               </div>
-            )}
+            </ActTransitionLayer>
           </div>
         );
       }}

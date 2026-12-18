@@ -48,7 +48,17 @@ export default defineConfig({
             return 'fixtures-core';
           }
           if (id.includes('/src/components/explainer/')) {
-            return 'course-explainers';
+            if (
+              id.includes('InteractiveCanvasShell') ||
+              id.includes('ExplainerPrimitives') ||
+              id.includes('motion')
+            ) {
+              return 'course-explainers-shell';
+            }
+            if (id.includes('Ep01') || id.includes('Ep02') || id.includes('Ep03')) {
+              return 'course-explainers-part1';
+            }
+            return 'course-explainers-part2';
           }
           if (id.includes('/src/content/')) {
             return 'course-content';

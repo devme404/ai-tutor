@@ -16,13 +16,13 @@ import {
 } from './InteractiveCanvasShell.tsx';
 import { clamp } from './motion.ts';
 
-export const EP02_CANVAS_DURATION = 78.0;
+export const EP02_CANVAS_DURATION = 96.0;
 
 const EP02_ACTS: CanvasAct[] = [
-  { id: 'resend', start: 0, end: 25.0, label: '01 多轮重发', badge: '实验 01', modalTabId: 'cost' },
-  { id: 'noise', start: 25.0, end: 50.0, label: '02 噪声与推理', badge: '实验 02', modalTabId: 'noise' },
-  { id: 'cache', start: 50.0, end: 72.0, label: '03 前缀缓存', badge: '实验 03', modalTabId: 'cache' },
-  { id: 'summary', start: 72.0, end: 78.0, label: '04 小结', badge: '小结', modalTabId: 'quiz' },
+  { id: 'resend', start: 0, end: 26.0, label: '01 多轮重发', badge: '实验 01', modalTabId: 'cost' },
+  { id: 'noise', start: 26.0, end: 54.0, label: '02 噪声与推理', badge: '实验 02', modalTabId: 'noise' },
+  { id: 'cache', start: 54.0, end: 86.0, label: '03 前缀缓存', badge: '实验 03', modalTabId: 'cache' },
+  { id: 'summary', start: 86.0, end: 96.0, label: '04 小结', badge: '小结', modalTabId: 'quiz' },
 ];
 
 const EP02_MODAL_TABS: CanvasModalTab[] = [
@@ -32,10 +32,26 @@ const EP02_MODAL_TABS: CanvasModalTab[] = [
 ];
 
 function getInitialTime(initialLabTabId?: string, initialTimeSec = 0): number {
-  if (initialLabTabId === 'noise') return 28.5;
-  if (initialLabTabId === 'cache') return 53.2;
+  if (initialLabTabId === 'noise') return 30.0;
+  if (initialLabTabId === 'cache') return 58.0;
   if (initialLabTabId === 'cost') return 3.5;
   return clamp(initialTimeSec, 0, EP02_CANVAS_DURATION);
+}
+
+function resolveEp02TimelineState(
+  t: number,
+  manualTurn: number | null,
+  manualNoise: 'clean' | 'noisy' | null,
+  manualScheme: 'B' | 'A' | null,
+  manual20Mode: 'stable' | 'once' | 'dynamic' | null,
+) {
+  const autoTurn = t < 7.5 ? 1 : t < 11.0 ? 2 : t < 15.0 ? 3 : t < 19.5 ? 5 : 10;
+  const activeTurn = manualTurn ?? autoTurn;
+  const activeNoiseGroup = manualNoise ?? (t >= 39.5 ? 'noisy' : 'clean');
+  const activeScheme = manualScheme ?? (t >= 65.5 ? 'A' : 'B');
+  const active20Mode =
+    manual20Mode ?? (t < 78.5 ? 'stable' : t < 81.5 ? 'once' : 'dynamic');
+  return { activeTurn, activeNoiseGroup, activeScheme, active20Mode };
 }
 
 export interface Ep02InteractiveCanvasProps {
@@ -82,63 +98,103 @@ export function Ep02InteractiveCanvas({
   const resolvedInitialTime = getInitialTime(initialLabTabId, initialTimeSec);
 
   const getCaptionEp02 = (t: number): CanvasCaption => {
-    const autoTurn =
-      t < 6.2 ? 1 : t < 9.4 ? 2 : t < 13.0 ? 3 : t < 18.0 ? 5 : 10;
-    const activeTurn = manualTurn ?? autoTurn;
-    const activeNoiseGroup = manualNoise ?? (t >= 36.5 ? 'noisy' : 'clean');
-    const activeScheme = manualScheme ?? (t >= 58.2 ? 'A' : 'B');
+    const { activeTurn, activeNoiseGroup, activeScheme } = resolveEp02TimelineState(
+      t,
+      manualTurn,
+      manualNoise,
+      manualScheme,
+      manual20Mode,
+    );
 
-    if (t < 3.0) {
+    if (t < 3.5 && manualTurn === null) {
       return {
-        main: '同样用大语言模型 API，为什么对话轮次越多，每次请求就越贵？',
+        main: '承接 EP 01 的 while 循环：同样调用大语言模型 API，为什么对话轮次越多，每次请求就越贵？',
         tag: '实验 1 · 无状态请求',
       };
     }
-    if (t < 25.0) {
+    if (t < 26.0) {
       const cum = activeTurn * 5000 + ((activeTurn * (activeTurn - 1)) / 2) * 1500;
       return {
         main: `HTTP 接口不保存历史状态；第 ${activeTurn} 轮发出时，前 ${Math.max(0, activeTurn - 1)} 轮内容必须重新发送（累计输入 ${(cum / 1000).toFixed(1)}k tokens）。`,
         tag: `Turn ${activeTurn} / 10`,
       };
     }
-    if (t < 28.0) {
+    if (t < 29.5 && manualNoise === null) {
       return {
-        main: '除了重发账单，把大量无关构建日志一起塞进输入里，会如何改变模型的思考过程？',
+        main: '承接上一幕：重发只是字数变多，如果在输入里混入 90 条无关日志与错误历史，会如何改变推理过程？',
         tag: '实验 2 · 控制变量对照',
       };
     }
-    if (t < 50.0) {
-      return activeNoiseGroup === 'clean'
-        ? {
-            main: 'Clean 组只发 2 个核心文件和 3 行报错（443 tokens），模型仅用 179 个思考 Token、3.27 秒直接定位根因。',
-            tag: 'Clean 组 · 179t 思考',
-          }
-        : {
-            main: '混入 90 条无关日志后，模型不得不在回答里逐条排除干扰，思考 Token 从 179 升至 1,280（7.1 倍）。',
-            tag: 'Noisy 组 · 1,280t 思考 (7.1×)',
+    if (t < 54.0) {
+      if (activeNoiseGroup === 'clean') {
+        if (manualNoise === null && t < 34.5) {
+          return {
+            main: 'Clean 组只发 2 个核心文件与 3 行报错（443 tokens），先观察纯净输入下的推理表现…',
+            tag: 'Clean 组 · 实验设置',
           };
-    }
-    if (t < 52.8) {
+        }
+        return {
+          main: 'Clean 组只发 2 个核心文件和 3 行报错（443 tokens），模型仅用 179 个思考 Token、3.27 秒直接定位根因。',
+          tag: 'Clean 组 · 179t 思考',
+        };
+      }
+      if (manualNoise === null && t < 46.5) {
+        return {
+          main: '混入 90 条无关日志与错误历史后，注意模型输出前发生了什么变化…',
+          tag: 'Noisy 组 · 排查推演中',
+        };
+      }
       return {
-        main: '既然前面的系统指令与长文档每轮都在重发，怎样让服务端直接复用前面的计算结果？',
+        main: '混入 90 条无关日志后，模型不得不在回答里逐条排除干扰，思考 Token 从 179 升至 1,280（7.1 倍）。',
+        tag: 'Noisy 组 · 1,280t 思考 (7.1×)',
+      };
+    }
+    if (t < 57.5 && manualScheme === null && manual20Mode === null) {
+      return {
+        main: '清掉日志后，系统指令与长文档依然每轮都在重发——服务端能不能记住算过的前缀？',
         tag: '实验 3 · 前缀匹配规则',
       };
     }
-    if (t < 64.5) {
-      return activeScheme === 'B'
-        ? {
-            main: '方案 B 将静态文档放在最前面：Run 2 从第 1 行起严格一致，8,960 tokens 命中缓存打 1 折（$0.000367）。',
-            tag: '97.9% 命中 · $0.000367',
-          }
-        : {
-            main: '方案 A 只把第 1 行改成动态时间戳，前缀比对在第 1 行断开，后面一字未改的 9,168 tokens 全部按原价重算（7.05 倍）。',
-            tag: '0.0% 命中 · $0.002588',
+    if (t < 74.0 && manual20Mode === null) {
+      if (activeScheme === 'B') {
+        if (manualScheme === null && t < 63.0) {
+          return {
+            main: '方案 B 将静态指令与长文档放在最前面、新问题放在末尾：正在按 64-token 块从头扫描 Run 1 vs Run 2…',
+            tag: '方案 B · 前缀扫描中',
           };
-    }
-    if (t < 72.0) {
+        }
+        return {
+          main: '方案 B 将静态文档放在最前面：Run 2 从第 1 行起严格一致，8,960 tokens 命中缓存打 1 折（$0.000367）。',
+          tag: '97.9% 命中 · $0.000367',
+        };
+      }
+      if (manualScheme === null && t < 70.0) {
+        return {
+          main: '方案 A 只把第 1 行改成动态时间戳：观察服务端从第 1 个 Token 开始按块核对会发生什么…',
+          tag: '方案 A · 第 1 行对照中',
+        };
+      }
       return {
-        main: '第 5 轮只改一次前缀，第 6 轮还会重新命中；但如果从第 5 轮起每轮头部都在变，后续 16 轮会持续无法命中缓存。',
-        tag: '20 轮对照推演',
+        main: '方案 A 只把第 1 行改成动态时间戳，前缀比对在第 1 行断开，后面一字未改的 9,168 tokens 全部按原价重算（7.05 倍）。',
+        tag: '0.0% 命中 · $0.002588',
+      };
+    }
+    if (t < 86.0) {
+      if (manual20Mode === null && t < 77.0) {
+        return {
+          main: '把对照拉长到 20 轮：对比第 5 轮仅改 1 次前缀，与第 5 轮起每轮头部都在变会如何拉大差距。',
+          tag: '20 轮推演 · 对照设置',
+        };
+      }
+      if (manual20Mode === null && t < 81.5) {
+        return {
+          main: '第 5 轮起三条曲线开始分叉：单次改动第 6 轮仍能重建缓存，每轮头部都变则会让后续持续失效。',
+          tag: '20 轮推演 · 曲线绘制中',
+        };
+      }
+      return {
+        main: '第 5 轮只改一次前缀，第 6 轮还会重新命中；但如果从第 5 轮起每轮头部都在变，后续 16 轮连续失效，累计多花 2.8 倍。',
+        tag: '20 轮对照推演 · 2.8×',
       };
     }
     return null;
@@ -179,13 +235,8 @@ export function Ep02InteractiveCanvas({
         return <ApiMetricsComparator mode="cache" />;
       }}
       renderStage={(t, overrideProg, helpers) => {
-        const autoTurn =
-          t < 6.2 ? 1 : t < 9.4 ? 2 : t < 13.0 ? 3 : t < 18.0 ? 5 : 10;
-        const activeTurn = manualTurn ?? autoTurn;
-        const activeNoiseGroup = manualNoise ?? (t >= 36.5 ? 'noisy' : 'clean');
-        const activeScheme = manualScheme ?? (t >= 58.2 ? 'A' : 'B');
-        const active20Mode =
-          manual20Mode ?? (t < 67.2 ? 'stable' : t < 69.5 ? 'once' : 'dynamic');
+        const { activeTurn, activeNoiseGroup, activeScheme, active20Mode } =
+          resolveEp02TimelineState(t, manualTurn, manualNoise, manualScheme, manual20Mode);
 
         return (
           <>

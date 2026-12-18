@@ -41,7 +41,7 @@ const SIM20_SERIES: Sim20Point[] = (() => {
 const MAX_SIM20_COST = SIM20_SERIES[SIM20_SERIES.length - 1].dynamic * 1.1;
 
 /* -------------------------------------------------------------------------- */
-/*  ACT 1: Stateless HTTP Resend Canvas (0 - 25.0s)                           */
+/*  ACT 1: Stateless HTTP Resend Canvas (0 - 26.0s)                           */
 /* -------------------------------------------------------------------------- */
 export function Act1StatelessCanvas({
   t,
@@ -88,19 +88,28 @@ export function Act1StatelessCanvas({
     return rows;
   }, [priceIn, priceOut]);
 
-  const actOpacity = fadeWindow(t, 0, 0.25, 24.6, 25.1);
+  const actOpacity = fadeWindow(t, -0.5, -0.1, 25.55, 26.05);
   if (actOpacity <= 0.005) return null;
 
-  const openerVis = manualTurn === null ? fadeWindow(t, 0, 0.25, 2.85, 3.3) : 0;
-  const stageVis = manualTurn !== null ? 1 : fadeWindow(t, 2.95, 3.35, 24.6, 25.1);
-  const qP = spring(t, 0.25, { duration: 0.55 });
+  const openerVis = manualTurn === null ? fadeWindow(t, -0.5, -0.1, 3.0, 3.5) : 0;
+  const stageVis = manualTurn !== null ? 1 : fadeWindow(t, 3.1, 3.6, 25.55, 26.05);
+  const qP = t <= 0 ? 1 : spring(t, 0, { duration: 0.55 });
 
-  const stepBoundaries = [3.0, 6.2, 9.4, 13.0, 18.0];
-  const lastStepT = stepBoundaries.filter((b) => t >= b).slice(-1)[0] ?? 3.0;
+  const stepBoundaries = [3.5, 7.5, 11.0, 15.0, 19.5];
+  const lastStepT = stepBoundaries.filter((b) => t >= b).slice(-1)[0] ?? 3.5;
   const pulseP =
     manualTurn !== null
       ? easeOutCubic(overrideProg)
       : easeOutCubic(seg(t, lastStepT, lastStepT + 1.0));
+
+  const formulaVis =
+    manualTurn !== null
+      ? activeTurn >= 3
+        ? 1
+        : 0
+      : activeTurn >= 3
+        ? easeOutCubic(seg(t, 11.0, 11.7))
+        : 0;
 
   const curRow = turnsData[activeTurn - 1];
   const repeatedBlocks = Math.max(0, activeTurn - 2);
@@ -114,14 +123,14 @@ export function Act1StatelessCanvas({
           className="absolute inset-0 flex flex-col items-center justify-center px-20 text-center"
         >
           <div className="rounded-full border border-stone-200 bg-white px-4 py-1 font-mono text-xs font-bold text-slate-600 shadow-2xs">
-            实验 1 · 无状态多轮请求
+            承接 EP 01 · while 循环每轮重发 messages[]
           </div>
           <h2 className="mt-5 text-[44px] leading-tight font-black tracking-tight text-slate-900">
             为什么同一段对话聊得越久，
             <span className="text-blue-700">每一轮的单次开销越重</span>？
           </h2>
-          <p className="mt-4 max-w-2xl text-lg font-medium text-slate-600">
-            直接看发往大模型 API 的实际请求体结构，而不是凭感觉猜。
+          <p className="mt-4 max-w-2xl font-mono text-base font-semibold text-slate-600">
+            实验变量设定：B = 5,000t / Δ = 1,500t / 10 轮对照
           </p>
         </div>
       )}
@@ -137,9 +146,17 @@ export function Act1StatelessCanvas({
                 设初始输入 B = 5,000t · 每轮新增 Δ = 1,500t · 每轮输出 900t（含思考草稿）
               </p>
             </div>
-            <code className="rounded-xl bg-slate-900 px-3.5 py-1.5 font-mono text-xs font-bold text-amber-300">
-              累计输入 = ∑(i=1..N) [B + (i−1)Δ]
-            </code>
+            {formulaVis > 0.005 && (
+              <code
+                style={{
+                  opacity: formulaVis,
+                  transform: `translateY(${lerp(8, 0, formulaVis)}px)`,
+                }}
+                className="rounded-xl bg-slate-900 px-3.5 py-1.5 font-mono text-xs font-bold text-amber-300"
+              >
+                Total_Input = ∑(i=1..N)[B + (i−1)Δ] = N·B + N(N−1)Δ/2
+              </code>
+            )}
           </div>
 
           <div
@@ -371,7 +388,7 @@ export function Act1StatelessCanvas({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  ACT 2: Clean vs Noisy Real Output Canvas (25.0 - 50.0s)                   */
+/*  ACT 2: Clean vs Noisy Real Output Canvas (26.0 - 54.0s)                   */
 /* -------------------------------------------------------------------------- */
 export function Act2NoiseCanvas({
   t,
@@ -388,22 +405,33 @@ export function Act2NoiseCanvas({
   onSelectGroup: (g: 'clean' | 'noisy') => void;
   onOpenRaw: () => void;
 }) {
-  const actOpacity = fadeWindow(t, 24.75, 25.2, 49.6, 50.1);
+  const actOpacity = fadeWindow(t, 25.6, 26.1, 53.55, 54.05);
   if (actOpacity <= 0.005) return null;
 
-  const openerVis = manualNoise === null ? fadeWindow(t, 24.75, 25.2, 27.8, 28.25) : 0;
-  const stageVis = manualNoise !== null ? 1 : fadeWindow(t, 27.9, 28.3, 49.6, 50.1);
+  const openerVis = manualNoise === null ? fadeWindow(t, 25.6, 26.1, 29.0, 29.5) : 0;
+  const stageVis = manualNoise !== null ? 1 : fadeWindow(t, 29.1, 29.6, 53.55, 54.05);
 
   const clean = noiseFixture.clean_group.normalized_usage;
   const noisy = noiseFixture.noisy_group.normalized_usage;
 
   const isNoisy = group === 'noisy';
+  const cleanRevealed = manualNoise === 'clean' || t >= 34.5;
+  const noisyRevealed = manualNoise === 'noisy' || t >= 46.5;
+  const resultRevealed = isNoisy ? noisyRevealed : cleanRevealed;
+
   const transP =
     manualNoise !== null
       ? easeOutCubic(overrideProg)
       : isNoisy
-        ? easeOutCubic(seg(t, 36.5, 38.2))
-        : easeOutCubic(seg(t, 28.2, 29.8));
+        ? easeOutCubic(seg(t, 39.5, 41.0))
+        : easeOutCubic(seg(t, 29.5, 31.0));
+
+  const reasonAnimP =
+    manualNoise !== null
+      ? easeOutCubic(overrideProg)
+      : isNoisy
+        ? easeOutCubic(seg(t, 46.5, 48.0))
+        : easeOutCubic(seg(t, 34.5, 35.8));
 
   const targetReason = isNoisy ? noisy.reasoning_tokens : clean.reasoning_tokens;
   const targetInput = isNoisy ? noisy.input_tokens : clean.input_tokens;
@@ -412,17 +440,21 @@ export function Act2NoiseCanvas({
 
   const curReason = Math.round(
     isNoisy
-      ? lerp(clean.reasoning_tokens, targetReason, transP)
-      : lerp(0, targetReason, transP),
+      ? lerp(clean.reasoning_tokens, targetReason, reasonAnimP)
+      : lerp(0, targetReason, reasonAnimP),
   );
-  const barPct = (curReason / noisy.reasoning_tokens) * 100;
+  const barPct = resultRevealed
+    ? (curReason / noisy.reasoning_tokens) * 100
+    : isNoisy
+      ? lerp((clean.reasoning_tokens / noisy.reasoning_tokens) * 100, 48, seg(t, 41.0, 46.5))
+      : lerp(4, 12, seg(t, 29.5, 34.5));
 
   const rebuttalLines = [
-    { text: '不是 Math.round 精度问题，Math.round(10000 * 0.2) = 2000', start: 39.2 },
-    { text: "不是 category === 'course' 写错，输入就是 course", start: 40.4 },
-    { text: '不是 qty 字符串类型问题', start: 41.6 },
-    { text: '不是 CURRENCY_COUPON_MODE=STRICT 环境变量问题', start: 42.8 },
-    { text: 'npm deprecated warning 不影响该测试断言', start: 44.0 },
+    { text: '不是 Math.round 精度问题，Math.round(10000 * 0.2) = 2000', start: 41.0 },
+    { text: "不是 category === 'course' 写错，输入就是 course", start: 42.1 },
+    { text: '不是 qty 字符串类型问题', start: 43.2 },
+    { text: '不是 CURRENCY_COUPON_MODE=STRICT 环境变量问题', start: 44.3 },
+    { text: 'npm deprecated warning 不影响该测试断言', start: 45.4 },
   ];
 
   return (
@@ -435,10 +467,18 @@ export function Act2NoiseCanvas({
           <div className="rounded-full border border-stone-200 bg-white px-4 py-1 font-mono text-xs font-bold text-slate-600 shadow-2xs">
             实验 2 · 控制变量实录 (02-context-noise.json)
           </div>
-          <h2 className="mt-5 text-[44px] leading-tight font-black tracking-tight text-slate-900">
-            同一道 Bug、同一个模型，仅把 90 条无关日志放进输入——
-            <span className="text-rose-700">推理过程会发生什么变化</span>？
+          <h2 className="mt-5 max-w-4xl text-[40px] leading-tight font-black tracking-tight text-slate-900">
+            承接上一幕 · 重发只是字数变多，
+            <span className="text-rose-700">如果里头还混入 90 条无关日志呢</span>？
           </h2>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 font-mono text-xs font-bold">
+            <span className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-slate-700 shadow-2xs">
+              固定任务：checkout.ts 折扣码 Bug
+            </span>
+            <span className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-slate-700 shadow-2xs">
+              固定模型：deepseek-flash
+            </span>
+          </div>
         </div>
       )}
 
@@ -448,7 +488,9 @@ export function Act2NoiseCanvas({
             <div>
               <h3 className="text-[28px] leading-tight font-black text-slate-900">
                 {isNoisy
-                  ? 'Noisy 组：模型被迫在思考和回答中逐条排除无关日志'
+                  ? noisyRevealed
+                    ? 'Noisy 组：模型被迫在思考和回答中逐条排除无关日志'
+                    : 'Noisy 组：混入 90 条无关日志与 3 轮错误历史'
                   : 'Clean 组：只提供 2 个核心文件与 3 行报错'}
               </h3>
               <p className="mt-0.5 text-xs font-semibold text-slate-500">
@@ -457,10 +499,22 @@ export function Act2NoiseCanvas({
             </div>
             <span
               className={`rounded-full px-3.5 py-1 font-mono text-xs font-extrabold ${
-                isNoisy ? 'bg-rose-600 text-white' : 'bg-emerald-100 text-emerald-800'
+                isNoisy
+                  ? noisyRevealed
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-amber-100 text-amber-900'
+                  : cleanRevealed
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-stone-100 text-slate-700'
               }`}
             >
-              {isNoisy ? '思考 Token ×7.1' : '基线对照组'}
+              {isNoisy
+                ? noisyRevealed
+                  ? '思考 Token ×7.1'
+                  : '模型推理排查中…'
+                : cleanRevealed
+                  ? '179t 思考 · 3.27s · 3 行 Diff'
+                  : '基线组 · 推理中…'}
             </span>
           </div>
 
@@ -476,13 +530,13 @@ export function Act2NoiseCanvas({
                     isNoisy ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
                   }`}
                 >
-                  {targetInput.toLocaleString()} tokens
+                  {targetInput.toLocaleString()}t
                 </span>
               </div>
 
               <div className="mt-3 space-y-2 font-mono text-xs">
                 <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 px-3 py-2 font-bold text-emerald-950">
-                  ✓ discount.ts · checkout.ts · 3 行报错（真正有效信号）
+                  ✓ 2 核心文件 + 3 行报错 = {clean.input_tokens}t（有效信号）
                 </div>
 
                 {isNoisy ? (
@@ -494,10 +548,10 @@ export function Act2NoiseCanvas({
                       + 90 条 npm warn deprecated @legacy/pkg-1..90
                     </div>
                     <div className="rounded-xl border border-amber-300 bg-amber-50/80 px-3 py-2 text-[11px] font-semibold text-amber-950">
-                      + 历史错误猜测：Math.round? / qty 类型? / ENV=STRICT?
+                      + 3 轮错误历史：Math.round? / qty 类型? / ENV=STRICT?
                     </div>
-                    <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[11px] text-slate-600">
-                      + 2 个无关冗余模块（总长 27,760 字符，输入放大 19.0×）
+                    <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[11px] font-semibold text-slate-600">
+                      + 2 个无关冗余模块（443t → {noisy.input_tokens.toLocaleString()}t，放大 19.0×）
                     </div>
                   </div>
                 ) : (
@@ -510,7 +564,9 @@ export function Act2NoiseCanvas({
 
             <div className="rounded-xl bg-stone-50 px-3.5 py-2.5 text-xs font-medium text-slate-600">
               {isNoisy
-                ? '附注：实录中 Noisy 组恰好命中服务端 97.5% 缓存，故费用仅涨 4.3×（无缓存时达 7～8×）。'
+                ? noisyRevealed
+                  ? '附注：实录中 Noisy 组恰好命中服务端 97.5% 缓存，故费用仅涨 4.3×（无缓存时达 7～8×）。'
+                  : '控制变量：核心 2 个文件与报错完全不变，仅额外混入 90 条无关日志与 3 轮错误历史。'
                 : '两组修复的是同一处 coupon 大小写不匹配 Bug，最终修改方案完全一致。'}
             </div>
           </div>
@@ -522,24 +578,38 @@ export function Act2NoiseCanvas({
             <div>
               <div className="flex items-center justify-between text-xs font-extrabold">
                 <span className="text-slate-800">内部思考 Token (reasoning_tokens) 与实录耗时</span>
-                <div className="flex items-center gap-3 font-mono">
-                  <span className="text-slate-600">{(targetMs / 1000).toFixed(2)}s</span>
-                  <span className="text-slate-600">${targetCost.toFixed(5)}</span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-sm font-black ${
-                      isNoisy ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
-                    }`}
-                  >
-                    {curReason.toLocaleString()}t
-                  </span>
-                </div>
+                {resultRevealed ? (
+                  <div className="flex items-center gap-3 font-mono">
+                    <span className="text-slate-600">{(targetMs / 1000).toFixed(2)}s</span>
+                    <span className="text-slate-600">${targetCost.toFixed(5)}</span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-sm font-black ${
+                        isNoisy ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
+                      }`}
+                    >
+                      {curReason.toLocaleString()}t
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 font-mono">
+                    <span className="rounded-full bg-stone-100 px-3 py-0.5 text-xs font-bold text-slate-600">
+                      {isNoisy ? '模型正在逐条排除噪声干扰…' : '模型推理中…'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="mt-2 h-3.5 w-full overflow-hidden rounded-full bg-stone-200">
                 <div
                   style={{ width: `${Math.max(4, barPct)}%` }}
                   className={`h-full rounded-full transition-colors ${
-                    isNoisy ? 'bg-rose-600' : 'bg-emerald-600'
+                    resultRevealed
+                      ? isNoisy
+                        ? 'bg-rose-600'
+                        : 'bg-emerald-600'
+                      : isNoisy
+                        ? 'bg-amber-500'
+                        : 'bg-emerald-300'
                   }`}
                 />
               </div>
@@ -547,30 +617,57 @@ export function Act2NoiseCanvas({
 
             <div className="rounded-2xl border border-stone-200 bg-stone-50/80 p-4">
               <div className="mb-2 flex items-center justify-between text-xs font-bold">
-                <span className={isNoisy ? 'text-rose-800' : 'text-emerald-800'}>
+                <span
+                  className={
+                    isNoisy
+                      ? noisyRevealed
+                        ? 'text-rose-800'
+                        : 'text-amber-900'
+                      : 'text-emerald-800'
+                  }
+                >
                   {isNoisy
-                    ? '模型真实输出原文节选（被迫逐条反驳你贴进去的干扰项）：'
-                    : '模型真实输出原文节选（直接给出 3 行 Diff，无多余猜测）：'}
+                    ? noisyRevealed
+                      ? '模型真实输出原文节选（被迫逐条反驳你贴进去的干扰项）：'
+                      : '模型正在逐条排除噪声干扰…'
+                    : cleanRevealed
+                      ? '模型真实输出原文节选（179t 思考 · 3.27s · 直接给出 3 行 Diff）：'
+                      : '模型输出等待中：'}
                 </span>
               </div>
 
               {!isNoisy ? (
-                <pre className="rounded-xl border border-emerald-200 bg-white p-3.5 font-mono text-xs leading-relaxed text-slate-800">
-                  {'// 仅用 179 步思考，直接输出最小修改补丁：\n'}
-                  {'- if (!couponCode) return subtotal;\n'}
-                  {"- if (couponCode === 'STUDENT20') {\n"}
-                  <span className="font-bold text-emerald-700">
-                    {"+ const code = couponCode?.trim().toUpperCase();\n+ if (!code) return subtotal;\n+ if (code === 'STUDENT20') {"}
-                  </span>
-                </pre>
+                cleanRevealed ? (
+                  <pre className="rounded-xl border border-emerald-200 bg-white p-3.5 font-mono text-xs leading-relaxed text-slate-800">
+                    {'// 仅用 179 步思考，直接输出最小修改补丁：\n'}
+                    {'- if (!couponCode) return subtotal;\n'}
+                    {"- if (couponCode === 'STUDENT20') {\n"}
+                    <span className="font-bold text-emerald-700">
+                      {"+ const code = couponCode?.trim().toUpperCase();\n+ if (!code) return subtotal;\n+ if (code === 'STUDENT20') {"}
+                    </span>
+                  </pre>
+                ) : (
+                  <div className="flex h-[138px] flex-col items-center justify-center rounded-xl border border-stone-200 bg-white px-4 text-center">
+                    <div className="font-mono text-sm font-extrabold text-emerald-700">
+                      模型推理中…
+                    </div>
+                    <p className="mt-1.5 text-xs font-medium text-slate-500">
+                      正在分析 discount.ts、checkout.ts 与 3 行报错（共 443 tokens）
+                    </p>
+                  </div>
+                )
               ) : (
                 <div className="space-y-1.5 font-mono text-[11.5px]">
                   {rebuttalLines.map((line) => {
-                    const shown = manualNoise === 'noisy' ? overrideProg : seg(t, line.start, line.start + 0.6);
+                    const shown =
+                      manualNoise === 'noisy' ? overrideProg : seg(t, line.start, line.start + 0.6);
                     return (
                       <div
                         key={line.text}
-                        style={{ opacity: lerp(0.25, 1, shown) }}
+                        style={{
+                          opacity: shown,
+                          transform: `translateY(${lerp(6, 0, shown)}px)`,
+                        }}
                         className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 font-bold text-rose-900"
                       >
                         • 历史排查里的方向无关：{line.text}
@@ -598,7 +695,7 @@ export function Act2NoiseCanvas({
                     : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
                 }`}
               >
-                Clean 组 ({clean.input_tokens.toLocaleString()}t)
+                Clean 干净对照
               </button>
               <button
                 type="button"
@@ -609,7 +706,7 @@ export function Act2NoiseCanvas({
                     : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
                 }`}
               >
-                Noisy 组 ({noisy.input_tokens.toLocaleString()}t)
+                Noisy 混入 90 条日志
               </button>
               <span className="h-3.5 w-px bg-stone-200" />
               <button
@@ -629,7 +726,7 @@ export function Act2NoiseCanvas({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  ACT 3: Prefix Cache Scan (52.8-64.5s) + 20-Turn Curves (64.5-72.0s)       */
+/*  ACT 3: Prefix Cache Scan (57.5-74.0s) + 20-Turn Curves (74.0-86.0s)       */
 /* -------------------------------------------------------------------------- */
 export function Act3PrefixCacheCanvas({
   t,
@@ -650,24 +747,23 @@ export function Act3PrefixCacheCanvas({
   onSelectScheme: (s: 'B' | 'A') => void;
   onSelectSimMode: (m: 'stable' | 'once' | 'dynamic') => void;
 }) {
-  const actOpacity = fadeWindow(t, 49.75, 50.2, 71.6, 72.1);
+  const actOpacity = fadeWindow(t, 53.6, 54.1, 85.55, 86.05);
   if (actOpacity <= 0.005) return null;
 
-  const openerVis =
-    manualScheme === null && manual20Mode === null ? fadeWindow(t, 49.75, 50.2, 52.5, 52.95) : 0;
-  const showCurves = manual20Mode !== null || (manualScheme === null && t >= 64.5);
+  const inScanAuto = manual20Mode === null && manualScheme === null;
+  const openerVis = inScanAuto ? fadeWindow(t, 53.6, 54.1, 57.1, 57.65) : 0;
   const scanVis =
     manual20Mode !== null
       ? 0
       : manualScheme !== null
         ? 1
-        : fadeWindow(t, 52.6, 53.05, 64.3, 64.75);
+        : fadeWindow(t, 57.5, 58.1, 73.4, 74.0);
   const curvesVis =
-    manual20Mode !== null
-      ? 1
-      : manualScheme !== null
-        ? 0
-        : fadeWindow(t, 64.45, 64.9, 71.6, 72.1);
+    manualScheme !== null
+      ? 0
+      : manual20Mode !== null
+        ? 1
+        : fadeWindow(t, 73.6, 74.2, 85.4, 86.0);
 
   const aRun2 = cacheFixture.groups.group_a_broken_prefix.runs[1].normalized_usage;
   const bRun2 = cacheFixture.groups.group_b_stable_prefix.runs[1].normalized_usage;
@@ -678,11 +774,15 @@ export function Act3PrefixCacheCanvas({
     manualScheme !== null
       ? easeInOutCubic(overrideProg)
       : isB
-        ? easeInOutCubic(seg(t, 53.6, 56.6))
-        : easeInOutCubic(seg(t, 58.6, 61.0));
+        ? easeInOutCubic(seg(t, 59.5, 63.0))
+        : easeInOutCubic(seg(t, 67.5, 70.0));
+
+  const scanVerdictRevealed =
+    manualScheme !== null ? overrideProg >= 0.85 : isB ? t >= 63.0 : t >= 70.0;
 
   const curveDraw =
-    manual20Mode !== null ? easeInOutCubic(overrideProg) : easeInOutCubic(seg(t, 65.0, 69.0));
+    manual20Mode !== null ? easeInOutCubic(overrideProg) : easeInOutCubic(seg(t, 77.0, 82.0));
+  const curvesVerdictRevealed = manual20Mode !== null || t >= 81.5;
 
   return (
     <div style={{ opacity: actOpacity }} className="pointer-events-none absolute inset-0">
@@ -694,21 +794,28 @@ export function Act3PrefixCacheCanvas({
           <div className="rounded-full border border-stone-200 bg-white px-4 py-1 font-mono text-xs font-bold text-slate-600 shadow-2xs">
             实验 3 · 控制变量实录 (02-cache-hit.json)
           </div>
-          <h2 className="mt-5 text-[44px] leading-tight font-black tracking-tight text-slate-900">
-            同一份 9,150-token 文档连问两次，只改
-            <span className="text-emerald-700">“第 1 行放什么”</span>
+          <h2 className="mt-5 max-w-4xl text-[40px] leading-tight font-black tracking-tight text-slate-900">
+            清掉日志后，系统指令与长文档依然每轮都在重发——
+            <span className="text-emerald-700">服务端能不能记住算过的前缀</span>？
           </h2>
+          <p className="mt-4 max-w-2xl text-base font-semibold text-slate-600">
+            同一份 9,150-token 文档连问两次，仅控制第 1 行放静态版本还是动态时间戳
+          </p>
         </div>
       )}
 
-      {scanVis > 0.005 && !showCurves && (
+      {scanVis > 0.005 && (
         <div style={{ opacity: scanVis }} className="absolute inset-0">
           <div className="absolute top-[74px] right-16 left-16 flex items-end justify-between">
             <div>
-              <h3 className="text-[28px] leading-tight font-black text-slate-900">
-                {isB
-                  ? `方案 B：第 1 行固定，Run 2 从头对齐直接复用 ${bRun2.cached_tokens.toLocaleString()} tokens`
-                  : '方案 A：第 1 行是动态时间戳，比对在开头断开、后续全部重算'}
+              <h3 className="text-[26px] leading-tight font-black text-slate-900">
+                {!scanVerdictRevealed
+                  ? isB
+                    ? '正在按 64-token 块从头扫描 Run 1 vs Run 2 前缀...'
+                    : '单一变量改动：第 1 行插入动态时间戳，从头扫描前缀...'
+                  : isB
+                    ? `方案 B：第 1 行固定，Run 2 从头对齐复用 ${bRun2.cached_tokens.toLocaleString()} tokens`
+                    : '方案 A：第 1 行是动态时间戳，比对在开头断开、后续全部重算'}
               </h3>
               <p className="mt-0.5 text-xs font-semibold text-slate-500">
                 Prompt Cache 从第 1 个 Token 开始按块顺序匹配（DeepSeek 每 64 tokens 一块）
@@ -716,10 +823,18 @@ export function Act3PrefixCacheCanvas({
             </div>
             <span
               className={`rounded-full px-3.5 py-1 font-mono text-xs font-extrabold ${
-                isB ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
+                !scanVerdictRevealed
+                  ? 'bg-stone-100 text-slate-700'
+                  : isB
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-rose-600 text-white'
               }`}
             >
-              {isB ? `命中 97.9% · $${bRun2.cost_usd.toFixed(6)}` : `命中 0.0% · $${aRun2.cost_usd.toFixed(6)} (7.05×)`}
+              {!scanVerdictRevealed
+                ? '待扫描比对…'
+                : isB
+                  ? `命中 97.9% · $${bRun2.cost_usd.toFixed(6)}`
+                  : `0.0% 命中 · $${aRun2.cost_usd.toFixed(6)} (贵 7.05×)`}
             </span>
           </div>
 
@@ -736,15 +851,35 @@ export function Act3PrefixCacheCanvas({
 
             <div
               className={`rounded-2xl border-2 p-4 shadow-2xs ${
-                isB ? 'border-emerald-300 bg-emerald-50/40' : 'border-rose-300 bg-rose-50/40'
+                isB
+                  ? 'border-emerald-300 bg-emerald-50/40'
+                  : scanAnim > 0.05
+                    ? 'border-rose-300 bg-rose-50/40'
+                    : 'border-amber-300 bg-amber-50/40'
               }`}
             >
               <div className="flex items-center justify-between text-xs font-extrabold">
                 <span className={isB ? 'text-emerald-900' : 'text-rose-900'}>
                   Run 2（3 秒后新提问）发出的请求开头
                 </span>
-                <span className={isB ? 'text-emerald-700' : 'text-rose-700'}>
-                  {isB ? '第 1 行完全一致 ✓' : '第 1 行已变化 ✗'}
+                <span
+                  className={
+                    isB
+                      ? scanAnim > 0.08
+                        ? 'text-emerald-700'
+                        : 'text-slate-500'
+                      : scanAnim > 0.05
+                        ? 'text-rose-700'
+                        : 'text-amber-800'
+                  }
+                >
+                  {isB
+                    ? scanAnim > 0.08
+                      ? '第 1 行完全一致 ✓'
+                      : '静态前缀前置 · 待比对'
+                    : scanAnim > 0.05
+                      ? '第 1 行已变化 ✗'
+                      : '第 1 行插入动态时间戳'}
                 </span>
               </div>
               <pre
@@ -758,8 +893,8 @@ export function Act3PrefixCacheCanvas({
           </div>
 
           <div
-            style={{ left: 68, top: 288, width: 1144, height: 152 }}
-            className="relative overflow-hidden rounded-3xl border border-stone-200 bg-white p-5 shadow-xs"
+            style={{ left: 68, top: 280, width: 1144, height: 156 }}
+            className="absolute overflow-hidden rounded-3xl border border-stone-200 bg-white p-5 shadow-xs"
           >
             <div className="flex items-center justify-between text-xs font-bold text-slate-500">
               <span>服务端按块从左向右核对前缀（每块 ≈ 896 tokens）</span>
@@ -771,7 +906,7 @@ export function Act3PrefixCacheCanvas({
                 const isLine1 = idx === 0;
                 const isTail = idx === 11;
                 const blockPos = idx / 11;
-                const scanned = scanAnim >= blockPos;
+                const scanned = scanAnim >= blockPos && scanAnim > 0.01;
 
                 let cls = 'border-stone-200 bg-stone-50 text-slate-600';
                 let status = isLine1 ? 'Line 1' : isTail ? '新提问' : `文档#${idx}`;
@@ -788,9 +923,9 @@ export function Act3PrefixCacheCanvas({
                   if (isLine1 && scanAnim > 0.05) {
                     cls = 'border-rose-500 bg-rose-100 text-rose-900 font-extrabold';
                     status = '断开 ✗';
-                  } else if (!isLine1 && scanAnim > 0.25) {
-                    cls = 'border-stone-200 bg-stone-100 text-stone-400';
-                    status = isTail ? '重算' : '未命中';
+                  } else if (!isLine1 && scanAnim > 0.12 && idx / 11 <= scanAnim * 1.15) {
+                    cls = 'border-rose-300 bg-rose-50 text-rose-700 font-bold';
+                    status = isTail ? '重算' : '失效 ✗';
                   }
                 }
 
@@ -816,39 +951,65 @@ export function Act3PrefixCacheCanvas({
           </div>
 
           <div
-            style={{ left: 68, top: 460, width: 1144 }}
+            style={{ left: 68, top: 454, width: 1144 }}
             className="absolute grid grid-cols-3 gap-5"
           >
             <div className="rounded-2xl border border-stone-200 bg-white px-5 py-3">
               <div className="text-[11px] font-bold text-stone-500">缓存命中 Token</div>
               <div
                 className={`font-mono text-2xl font-black ${
-                  isB ? 'text-emerald-700' : 'text-rose-600'
+                  !scanVerdictRevealed
+                    ? 'text-slate-400'
+                    : isB
+                      ? 'text-emerald-700'
+                      : 'text-rose-600'
                 }`}
               >
-                {isB
-                  ? `${bRun2.cached_tokens.toLocaleString()} / ${bRun2.input_tokens.toLocaleString()}`
-                  : `0 / ${aRun2.input_tokens.toLocaleString()}`}
+                {!scanVerdictRevealed
+                  ? '待扫描比对…'
+                  : isB
+                    ? `复用 ${bRun2.cached_tokens.toLocaleString()} tokens`
+                    : `0 / ${aRun2.input_tokens.toLocaleString()}`}
               </div>
             </div>
             <div className="rounded-2xl border border-stone-200 bg-white px-5 py-3">
               <div className="text-[11px] font-bold text-stone-500">本次按原价重算输入</div>
-              <div className="font-mono text-2xl font-black text-slate-900">
-                {isB ? '193 tokens' : `${aRun2.input_tokens.toLocaleString()} tokens`}
+              <div
+                className={`font-mono text-2xl font-black ${
+                  !scanVerdictRevealed ? 'text-slate-400' : 'text-slate-900'
+                }`}
+              >
+                {!scanVerdictRevealed
+                  ? '待扫描比对…'
+                  : isB
+                    ? '193 tokens'
+                    : `${aRun2.input_tokens.toLocaleString()} tokens`}
               </div>
             </div>
             <div
               className={`rounded-2xl border-2 px-5 py-3 ${
-                isB ? 'border-emerald-300 bg-emerald-50/70' : 'border-rose-300 bg-rose-50/70'
+                !scanVerdictRevealed
+                  ? 'border-stone-200 bg-white'
+                  : isB
+                    ? 'border-emerald-300 bg-emerald-50/70'
+                    : 'border-rose-300 bg-rose-50/70'
               }`}
             >
-              <div className="text-[11px] font-bold text-stone-600">Run 2 实付花费</div>
+              <div className="text-[11px] font-bold text-stone-600">Run 2 实付花费与命中率</div>
               <div
                 className={`font-mono text-2xl font-black ${
-                  isB ? 'text-emerald-700' : 'text-rose-700'
+                  !scanVerdictRevealed
+                    ? 'text-slate-400'
+                    : isB
+                      ? 'text-emerald-700'
+                      : 'text-rose-700'
                 }`}
               >
-                ${(isB ? bRun2.cost_usd : aRun2.cost_usd).toFixed(6)}
+                {!scanVerdictRevealed
+                  ? '待扫描比对…'
+                  : isB
+                    ? `$${bRun2.cost_usd.toFixed(6)} · 97.9%`
+                    : `$${aRun2.cost_usd.toFixed(6)} · 贵 7.05×`}
               </div>
             </div>
           </div>
@@ -865,7 +1026,7 @@ export function Act3PrefixCacheCanvas({
                     : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
                 }`}
               >
-                方案 B：第 1 行固定 (97.9%)
+                方案 B：静态前置
               </button>
               <button
                 type="button"
@@ -876,24 +1037,37 @@ export function Act3PrefixCacheCanvas({
                     : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
                 }`}
               >
-                方案 A：第 1 行时间戳 (0%)
+                方案 A：头部加时间戳
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {curvesVis > 0.005 && showCurves && (
+      {curvesVis > 0.005 && (
         <div style={{ opacity: curvesVis }} className="absolute inset-0">
           <div className="absolute top-[74px] right-16 left-16 flex items-end justify-between">
             <div>
-              <h3 className="text-[28px] leading-tight font-black text-slate-900">
-                20 轮推演：只改第 5 轮 1 次 vs 第 5 轮起每轮头部都变
+              <h3 className="text-[26px] leading-tight font-black text-slate-900">
+                20 轮推演：对比第 5 轮仅改 1 次 vs 第 5 轮起每轮头部都在变
               </h3>
               <p className="mt-0.5 text-xs font-semibold text-slate-500">
                 8,000t 基础前缀 + 每轮 +700t + 输出 900t（DeepSeek Flash 单价 $0.27 / $0.028 / $1.10）
               </p>
             </div>
+            <span
+              className={`rounded-full px-3.5 py-1 font-mono text-xs font-extrabold ${
+                curvesVerdictRevealed
+                  ? 'bg-rose-600 text-white'
+                  : 'bg-stone-100 text-slate-700'
+              }`}
+            >
+              {curvesVerdictRevealed
+                ? '累计多花 2.8×'
+                : t < 77.0
+                  ? '20 轮对照 · 设定变量'
+                  : '三条曲线推演中…'}
+            </span>
           </div>
 
           <div
@@ -932,6 +1106,10 @@ export function Act3PrefixCacheCanvas({
                 );
               })}
 
+              <text x="206" y="34" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#DC2626">
+                第 5 轮起前缀变量分叉
+              </text>
+
               {(
                 [
                   { key: 'stable' as const, color: '#059669' },
@@ -952,7 +1130,7 @@ export function Act3PrefixCacheCanvas({
                     fill="none"
                     stroke={color}
                     strokeWidth={isSel ? 5 : 2.5}
-                    opacity={isSel ? 1 : 0.4}
+                    opacity={curveDraw <= 0.01 ? 0 : isSel ? 1 : 0.4}
                     strokeDasharray="1200"
                     strokeDashoffset={1200 * (1 - curveDraw)}
                     strokeLinecap="round"
@@ -988,7 +1166,9 @@ export function Act3PrefixCacheCanvas({
                   key: 'dynamic' as const,
                   title: '3. 第 5 轮起每轮头部变化',
                   cost: SIM20_SERIES[19].dynamic,
-                  desc: '第 5～20 轮前缀轮轮不同，缓存连续 16 轮 0% 命中，累计多花 2.8×。',
+                  desc: curvesVerdictRevealed
+                    ? '第 5～20 轮前缀轮轮不同，缓存连续 16 轮 0% 命中，累计多花 2.8×。'
+                    : '第 5～20 轮前缀轮轮不同，观察连续 16 轮失效后的累计斜率…',
                   tone: 'border-rose-400 bg-rose-50/75',
                   textColor: 'text-rose-800',
                 },
@@ -1002,8 +1182,12 @@ export function Act3PrefixCacheCanvas({
               >
                 <div className="flex items-center justify-between text-xs font-extrabold">
                   <span className="text-slate-900">{item.title}</span>
-                  <span className={`font-mono text-base font-black ${item.textColor}`}>
-                    ${item.cost.toFixed(4)}
+                  <span
+                    className={`font-mono text-base font-black ${
+                      curvesVerdictRevealed ? item.textColor : 'text-slate-400'
+                    }`}
+                  >
+                    {curvesVerdictRevealed ? `$${item.cost.toFixed(4)}` : '推演中…'}
                   </span>
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{item.desc}</p>
@@ -1043,7 +1227,7 @@ export function Act3PrefixCacheCanvas({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  ACT 4: Calm Summary & Next Transition (72.0 - 78.0s)                      */
+/*  ACT 4: Calm Summary & Next Transition (86.0 - 96.0s)                      */
 /* -------------------------------------------------------------------------- */
 export function Act4SummaryCanvas({
   t,
@@ -1056,7 +1240,7 @@ export function Act4SummaryCanvas({
   onReplay: () => void;
   onNext: () => void;
 }) {
-  const actOpacity = fadeWindow(t, 71.75, 72.25, 999, 1000);
+  const actOpacity = fadeWindow(t, 85.5, 86.1, 999, 1000);
   if (actOpacity <= 0.005) return null;
 
   const cards = [
@@ -1064,22 +1248,22 @@ export function Act4SummaryCanvas({
       num: '01',
       title: '无状态历史重发',
       desc: '每轮都要重发前面的 messages[]；输出和思考草稿的单价是输入的 4 倍以上。',
-      start: 72.2,
+      start: 86.2,
     },
     {
       num: '02',
       title: '减少无效噪声输入',
       desc: '混入 90 条无关日志后，模型思考 Token 从 179 涨到 1,280（7.1 倍）来逐条排错。',
-      start: 72.7,
+      start: 86.8,
     },
     {
       num: '03',
       title: '静态内容放最前面',
       desc: '静态规则与文档前置即可复用 97.9% 缓存；动态时间戳放末尾，切勿放在第 1 行。',
-      start: 73.2,
+      start: 87.4,
     },
   ];
-  const ctaP = spring(t, 73.8, { duration: 0.55 });
+  const ctaP = spring(t, 88.0, { duration: 0.55 });
 
   return (
     <div
@@ -1117,7 +1301,7 @@ export function Act4SummaryCanvas({
         <div className="min-w-0 flex-1">
           <div className="font-mono text-[11px] font-bold text-blue-700">下集衔接 · EP 03</div>
           <p className="mt-0.5 text-sm font-bold text-slate-900">
-            当 Agent 在终端自动运行测试时，外部 Harness 程序如何用 10 行代码拦住冗余日志并控住成本？
+            外部 Harness 如何用 10 行代码自动拦住冗余日志并控住成本？→ 进入 EP 03
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
