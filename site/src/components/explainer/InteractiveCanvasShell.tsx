@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, CheckCircle2, ChevronRight, FlaskConical, Pause, Play, RotateCcw, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  FlaskConical,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 import { CompareModal } from '../CompareModal.tsx';
 import { EPISODES } from '../../data/courseCatalog.ts';
 import { easeInOutCubic, formatTimecode } from './motion.ts';
@@ -37,12 +47,18 @@ export interface CaptionObject {
 
 export type CanvasCaption = string | CaptionObject | null;
 
+export interface CanvasBeat {
+  t: number;
+  label: string;
+}
+
 interface InteractiveCanvasShellProps {
   chapterCode: string;
   chapterTitle: string;
   chapterSlug: string;
   duration: number;
   acts: CanvasAct[];
+  beats?: CanvasBeat[];
   initialTimeSec?: number;
   initialPaused?: boolean;
   initialLabTabId?: string;
@@ -80,6 +96,7 @@ export function InteractiveCanvasShell({
   chapterSlug,
   duration,
   acts,
+  beats,
   initialTimeSec,
   initialPaused,
   initialLabTabId,
@@ -308,6 +325,38 @@ export function InteractiveCanvasShell({
 
   const caption = getCaption(currentTime);
 
+  const beatList = useMemo(
+    () => (beats && beats.length > 0 ? [...beats].sort((a, b) => a.t - b.t) : []),
+    [beats],
+  );
+  const currentBeatIdx = useMemo(() => {
+    if (beatList.length === 0) return -1;
+    let idx = 0;
+    for (let i = 0; i < beatList.length; i++) {
+      if (currentTime >= beatList[i].t - 0.15) {
+        idx = i;
+      }
+    }
+    return idx;
+  }, [beatList, currentTime]);
+
+  const handleStepBeat = (dir: -1 | 1) => {
+    if (beatList.length === 0) return;
+    onClearOverrides?.();
+    if (dir === -1) {
+      const targetIdx = Math.max(
+        0,
+        currentTime - beatList[currentBeatIdx].t > 0.6
+          ? currentBeatIdx
+          : currentBeatIdx - 1,
+      );
+      seek(beatList[targetIdx].t);
+    } else {
+      const targetIdx = Math.min(beatList.length - 1, currentBeatIdx + 1);
+      seek(beatList[targetIdx].t);
+    }
+  };
+
   return (
     <div className="flex flex-col h-[calc(100dvh-56px)] min-h-[560px] bg-stone-100 select-none">
       {/* Main 16:9 Stage Viewport */}
@@ -409,7 +458,7 @@ export function InteractiveCanvasShell({
               className={
                 fullBleedStage
                   ? 'absolute inset-0 z-10 overflow-hidden'
-                  : 'absolute inset-x-10 top-[74px] bottom-[134px] z-10 overflow-hidden'
+                  : 'absolute inset-x-10 top-[72px] bottom-[148px] z-10 overflow-hidden'
               }
             >
               {renderStage(currentTime, overrideProg, helpers)}
@@ -417,21 +466,23 @@ export function InteractiveCanvasShell({
 
             {/* Floating On-Canvas Variable Control Pill */}
             {renderControls && (
-              <div className="absolute bottom-[80px] left-1/2 -translate-x-1/2 z-20 flex items-center justify-center max-w-[1160px]">
+              <div className="absolute bottom-[94px] left-1/2 -translate-x-1/2 z-20 flex items-center justify-center max-w-[1160px]">
                 {renderControls(currentTime, overrideProg, helpers)}
               </div>
             )}
 
-            {/* Single Lower-Third Engineering Caption */}
+            {/* Two-Line Spoken-Style Lower-Third Narration Bar */}
             {caption !== null && (
-              <footer className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[1040px] w-fit">
-                <div className="inline-flex items-center gap-3 px-5 py-2 rounded-full bg-white/95 backdrop-blur border border-stone-200/90 shadow-sm text-[14px] leading-snug text-stone-800 font-medium text-center">
-                  <span>{typeof caption === 'string' ? caption : caption.main}</span>
+              <footer className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[1140px] w-fit">
+                <div className="inline-flex items-center gap-3 px-4 py-2 rounded-2xl bg-white/95 backdrop-blur border border-stone-200/90 shadow-sm text-[14.5px] leading-snug text-stone-800 font-medium text-left">
                   {typeof caption !== 'string' && caption.tag && (
-                    <span className="shrink-0 rounded-md bg-stone-900 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300">
+                    <span className="shrink-0 rounded-lg bg-stone-900 px-2.5 py-1 font-mono text-[11px] font-bold text-amber-300">
                       {caption.tag}
                     </span>
                   )}
+                  <span className="line-clamp-2">
+                    {typeof caption === 'string' ? caption : caption.main}
+                  </span>
                 </div>
               </footer>
             )}
@@ -456,6 +507,35 @@ export function InteractiveCanvasShell({
         >
           {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
         </button>
+
+        {/* Beat-by-beat step navigation */}
+        {beatList.length > 0 && (
+          <div className="inline-flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleStepBeat(-1)}
+              disabled={currentBeatIdx <= 0 && currentTime < 0.6}
+              title="回到上一步讲解"
+              className="inline-flex items-center gap-0.5 px-2 py-1.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 disabled:opacity-40 text-stone-700 text-[11.5px] font-semibold transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              上一步
+            </button>
+            <span className="font-mono text-[11px] text-stone-500 px-1 tabular-nums">
+              {currentBeatIdx + 1}/{beatList.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => handleStepBeat(1)}
+              disabled={currentBeatIdx >= beatList.length - 1}
+              title="前进到下一步讲解"
+              className="inline-flex items-center gap-0.5 px-2 py-1.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 disabled:opacity-40 text-stone-700 text-[11.5px] font-semibold transition-colors cursor-pointer"
+            >
+              下一步
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Playback Speed Selector */}
         <div className="hidden sm:inline-flex items-center rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-[11px] font-bold shrink-0">

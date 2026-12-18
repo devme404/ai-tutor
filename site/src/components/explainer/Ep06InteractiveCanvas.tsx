@@ -26,62 +26,87 @@ import {
   ActBridgeCard,
   ActTransitionLayer,
   ExperimentPhaseBar,
+  ExperimentSetupBoard,
 } from './ExplainerPrimitives.tsx';
 import {
   InteractiveCanvasShell,
   type CanvasAct,
+  type CanvasBeat,
+  type CanvasCaption,
   type CanvasModalTab,
 } from './InteractiveCanvasShell.tsx';
 import { easeOutCubic, seg } from './motion.ts';
 
-export const EP06_DURATION = 112.0;
+export const EP06_DURATION = 170.0;
 
 const EP06_ACTS: CanvasAct[] = [
   {
     id: 'spec-gate',
-    label: '01 揭晓 63× 与 SPEC 切片',
+    label: '01 揭晓差距与 SPEC 切片',
     badge: '实验 01',
-    start: 0,
-    end: 28.0,
-    jumpTime: 0.5,
+    start: 0.0,
+    end: 46.0,
+    jumpTime: 0.2,
     modalTabId: 'race',
   },
   {
     id: 'prob-diff',
-    label: '02 概率衰减与 Diff 找错',
+    label: '02 概率衰减与 Diff 排查',
     badge: '实验 02',
-    start: 28.0,
-    end: 54.0,
-    jumpTime: 28.5,
+    start: 46.0,
+    end: 86.0,
+    jumpTime: 46.5,
     modalTabId: 'verify',
   },
   {
     id: 'agents-diff',
     label: '03 AGENTS.md 与 30s 审查',
     badge: '实验 03',
-    start: 54.0,
-    end: 76.0,
-    jumpTime: 54.5,
+    start: 86.0,
+    end: 118.0,
+    jumpTime: 86.5,
     modalTabId: 'starter',
   },
   {
     id: 'tier-cost',
     label: '04 实战模型路由清单',
     badge: '实验 04',
-    start: 76.0,
-    end: 94.0,
-    jumpTime: 76.5,
+    start: 118.0,
+    end: 146.0,
+    jumpTime: 118.5,
     modalTabId: 'race',
   },
   {
     id: 'starter-finale',
     label: '05 3 选 1 实战与收官',
     badge: '收官实战',
-    start: 94.0,
-    end: 112.0,
-    jumpTime: 94.5,
+    start: 146.0,
+    end: 170.0,
+    jumpTime: 146.5,
     modalTabId: 'missions',
   },
+];
+
+const EP06_BEATS: CanvasBeat[] = [
+  { t: 0, label: 'EP 01 悬念回扣' },
+  { t: 5.5, label: '固定对照组变量' },
+  { t: 11.0, label: 'A 组准备上场' },
+  { t: 16.0, label: 'A 组模糊催改' },
+  { t: 26.0, label: 'B 组 SPEC 规范' },
+  { t: 36.0, label: '账单揭晓与止损' },
+  { t: 46.0, label: '为何必须有测试' },
+  { t: 50.0, label: '左右双栏实验台' },
+  { t: 54.0, label: '识别假绿灯陷阱' },
+  { t: 58.0, label: '多轮概率连乘' },
+  { t: 68.0, label: '10 行 Diff 排查' },
+  { t: 77.0, label: '核对隐藏陷阱' },
+  { t: 86.0, label: '固化仓库红线' },
+  { t: 94.0, label: '15 行 AGENTS.md' },
+  { t: 106.0, label: '30 秒 Diff 三步法' },
+  { t: 118.0, label: '模型档位路由' },
+  { t: 126.0, label: 'Pro vs Flash 对照' },
+  { t: 146.0, label: '终端实战启程' },
+  { t: 153.0, label: '3 选 1 与结课收官' },
 ];
 
 const EP06_MODAL_TABS: CanvasModalTab[] = [
@@ -112,8 +137,8 @@ const DECAY_MILESTONES = [
     rounds: '1 轮',
     formula: '0.82^1',
     pct: 82.0,
-    start: 31.8,
-    end: 33.5,
+    start: 58.5,
+    end: 60.5,
     cardClass: 'bg-stone-50 border-stone-200',
     labelClass: 'text-stone-600',
     valueClass: 'text-stone-900',
@@ -123,8 +148,8 @@ const DECAY_MILESTONES = [
     rounds: '5 轮',
     formula: '0.82^5',
     pct: 37.1,
-    start: 34.0,
-    end: 36.2,
+    start: 61.2,
+    end: 63.4,
     cardClass: 'bg-amber-50/70 border-amber-200',
     labelClass: 'text-amber-800',
     valueClass: 'text-amber-900',
@@ -134,8 +159,8 @@ const DECAY_MILESTONES = [
     rounds: '10 轮',
     formula: '0.82^10',
     pct: 13.7,
-    start: 36.7,
-    end: 39.2,
+    start: 64.0,
+    end: 66.5,
     cardClass: 'bg-rose-50/80 border-rose-200',
     labelClass: 'text-rose-700',
     valueClass: 'text-rose-800',
@@ -182,59 +207,172 @@ const ACT5_MISSIONS = [
   },
 ];
 
-function getCaptionEp06(t: number): string {
-  // Act 1: 0–28.0s
-  if (t < 3.5) {
-    return '回到本地终端：同一道 Markdown 笔记检索 CLI，仅改变工作流程，即将揭晓 EP 01 留下的全周期 Token 差距悬念。';
-  }
-  if (t < 10.0) {
-    return '控制变量对照：同用纯净 Pi + deepseek-flash。A 组只给一句口头模糊需求；B 组先写半页 SPEC 锁定边界与 node --test 验收。';
-  }
-  if (t < 20.0) {
-    return '双轨实录跑批：A 组在无边界下写出 88KB 的 mdsearch.py 并返工 3 轮；B 组先做 v0 存档，再增量支持 --json 并一次跑绿单测。';
-  }
-  if (t < 28.0) {
-    return `账单揭晓：Vibe 烧掉 ${VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)}），SPEC 全周期仅 ${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()} tokens（${VIBE_SPEC_METRICS.tokenRatio}× 差距，节省 ${VIBE_SPEC_METRICS.savedTokensPct}%）；牢记 5 轮不收敛立刻 git checkout 止损。`;
+interface Ep06CaptionOverrides {
+  specMode?: 'auto' | 'setup' | 'vibe' | 'spec';
+  pickedBugLine?: number | null;
+  agentRuleTab?: 'auto' | 'agents' | 'diff30';
+  tierMode?: 'auto' | 'heavy' | 'smart';
+}
+
+function getCaptionEp06(t: number, overrides?: Ep06CaptionOverrides): CanvasCaption {
+  const specMode = overrides?.specMode ?? 'auto';
+  const pickedBugLine = overrides?.pickedBugLine ?? null;
+  const agentRuleTab = overrides?.agentRuleTab ?? 'auto';
+  const tierMode = overrides?.tierMode ?? 'auto';
+
+  // Act 1: 0.0–46.0s
+  if (t < 46.0) {
+    if (specMode === 'vibe') {
+      return {
+        tag: 'A 组 · 模糊催改实录',
+        main: `A 组只靠口头一句话自由发挥、出错后再催改 3 轮：写出 88KB 的 mdsearch.py，累计跑了 ${VIBE_SPEC_METRICS.vibe.steps} 步、烧掉 ${VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)}）。`,
+      };
+    }
+    if (specMode === 'spec') {
+      return {
+        tag: 'B 组 · SPEC 与差距揭晓',
+        main: `B 组先花 3 分钟写半页 SPEC 并用 node --test 验收：仅 ${VIBE_SPEC_METRICS.spec.steps} 步、${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}），比 A 组少花 ${VIBE_SPEC_METRICS.savedTokensPct}%（${VIBE_SPEC_METRICS.tokenRatio}× 差距）。`,
+      };
+    }
+    if (specMode === 'setup' || (t >= 5.5 && t < 11.0)) {
+      return {
+        tag: '实验 01 · 锁定对照变量',
+        main: '题目完全一样：从零做一个支持关键字与标签检索的 Markdown 笔记 CLI（含 --json 需求）；本地执行引擎与模型也完全锁死为纯净 Pi + deepseek-flash。唯一改变的是人的开发流程。',
+      };
+    }
+    if (t < 5.5) {
+      return {
+        tag: '实验 01 · 悬念回扣',
+        main: '承接 EP 01 留下的总悬念与 EP 05 底层原理——现在终于回到本地终端，我们要当场揭晓那组几十倍差距到底是怎么一步步跑出来的。',
+      };
+    }
+    if (t < 16.0) {
+      return {
+        tag: '实验 01 · 准备开跑',
+        main: 'A 组只靠口头一句话自由发挥、出错后再连续催改 3 轮；B 组先花 3 分钟写半页 SPEC.md 规定技术栈与 node --test。现在先放 A 组上场跑一遍。',
+      };
+    }
+    if (t < 26.0) {
+      return {
+        tag: 'A 组 · 模糊催改实录',
+        main: `看 A 组：无边界约束也无测试命令，模型自由发挥写出 88KB mdsearch.py 并返工 3 轮，累计跑了 ${VIBE_SPEC_METRICS.vibe.steps} 步、烧掉 ${VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)}）。`,
+      };
+    }
+    if (t < 36.0) {
+      return {
+        tag: 'B 组 · 半页 SPEC + 单测',
+        main: `再看 B 组：Turn 1 先按半页 SPEC 做出 v0 存档并跑通单测，Turn 2 再增量补上 --json 需求一次全绿，全周期仅用 ${VIBE_SPEC_METRICS.spec.steps} 步、${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}）。`,
+      };
+    }
+    return {
+      tag: '账单揭晓 · 5 轮止损',
+      main: `账单揭晓：同引擎同题目，两组差出 ${VIBE_SPEC_METRICS.tokenRatio}×（节省 ${VIBE_SPEC_METRICS.savedTokensPct}% Token）！记住 5 轮止损闸门：同一 Bug 绕过 5 轮仍不收敛，立刻 git checkout 回滚重开。`,
+    };
   }
 
-  // Act 2: 28.0–54.0s
-  if (t < 31.5) {
-    return '为什么不挂载客观校验的多轮修改几乎一定会走偏？哪怕每步 82% 把握，连续 10 轮后整体可靠率也只剩 13.7%；且测试变绿仍需人工防假绿灯。';
-  }
-  if (t < 40.0) {
-    return '连乘衰减推演：1 轮 82.0% → 5 轮跌至 37.1% → 10 轮仅剩 0.82^10 ≈ 13.7%；没有单测把关时，小偏差会在多轮回合中迅速叠加。';
-  }
-  if (t < 48.0) {
-    return '10 行 Diff 互动排查：测试全绿不代表逻辑真正修对——请点击右侧 Diff 中破坏接口语义的可疑改动行，或点击下方按钮标出。';
-  }
-  if (t < 54.0) {
-    return '排查揭晓：第 6 行在鉴权失败 (!authed.ok) 时错写成 status(200)；若测试断言偏弱就会亮“假绿灯”（Reward Hacking），扫一遍 Diff 即可拦截。';
+  // Act 2: 46.0–86.0s
+  if (t < 86.0) {
+    if (pickedBugLine === 6) {
+      return {
+        tag: '揭晓 · 假绿灯陷阱',
+        main: '定位正确：鉴权失败 (!authed.ok) 时错写成 res.status(200)！若测试只弱弱地断言存在 error 字段，就会亮“假绿灯”（Reward Hacking），扫一遍 Diff 就能抓出来。',
+      };
+    }
+    if (pickedBugLine !== null) {
+      return {
+        tag: '排查提示 · 继续核对',
+        main: `第 ${pickedBugLine} 行逻辑没有破坏契约——重点检查新增（+）分支里鉴权失败时返回了什么 HTTP 状态码。`,
+      };
+    }
+    if (t < 50.0) {
+      return {
+        tag: '实验 02 · 为何要测试',
+        main: '可是为什么没有确定性测试兜底的模糊改法几乎一定会越改越歪？而且万一测试绿了，人类还要盯什么？',
+      };
+    }
+    if (t < 54.0) {
+      return {
+        tag: '实验 02 · 双栏设置',
+        main: '我们分两部分观察：左侧按每步 82% 成功率连乘推演 10 轮后的总可靠率；右侧给你看一段 10 行真实登录路由修改 Diff，先故意不告诉你问题在哪一行。',
+      };
+    }
+    if (t < 58.0) {
+      return {
+        tag: '实验 02 · 识别假绿灯',
+        main: '这一轮的重点，是学会辨别“测试变绿却暗藏漏洞”的假绿灯（Reward Hacking）。下面先看左侧的多轮概率连乘。',
+      };
+    }
+    if (t < 68.0) {
+      return {
+        tag: '推演 · 0.82^N 连乘衰减',
+        main: '看左侧进度条：就算每步有 82% 把握写对，连续改 5 轮可靠率也会跌到 37.1%，10 轮只剩 0.82^10 ≈ 13.7%；没有单测把关，小偏差会在多轮回合中迅速叠加。',
+      };
+    }
+    if (t < 77.0) {
+      return {
+        tag: '排查 · 10 行 Diff 找错',
+        main: '现在看右侧这段 10 行登录路由 Diff：假设测试已经全部跑绿，但接口语义其实被改坏了——试着点击你觉得可疑的那一行，或等扫描逐行扫完。',
+      };
+    }
+    return {
+      tag: '揭晓 · 假绿灯陷阱',
+      main: '排查揭晓：新增分支在鉴权失败（!authed.ok）时错写成 res.status(200)！如果测试断言偏弱就会亮“假绿灯”（Reward Hacking），扫一遍 Diff 即可拦截。',
+    };
   }
 
-  // Act 3: 54.0–76.0s
-  if (t < 57.5) {
-    return '靠人眼逐行盯太累——把项目红线固化进 15 行 AGENTS.md 让 Agent 自动遵守，再用 30 秒 Diff 三步法做最后一道人工安检。';
-  }
-  if (t < 66.5) {
-    return '仓库根目录放一份 15–30 行的 AGENTS.md，约定纯 ESM、--json 输出与 node --test 命令；实录 Turn 2 第 #25 步读入后一次通过全部单测。';
-  }
-  if (t < 76.0) {
-    return '30 秒 Diff 三步验收法：① 先查 package.json 防幻觉依赖；② 再查 test 文件防削弱断言假绿灯；③ 最后精读核心分支与状态码边界。';
+  // Act 3: 86.0–118.0s
+  if (t < 118.0) {
+    if (t < 94.0 && agentRuleTab === 'auto') {
+      return {
+        tag: '实验 03 · 仓库级护栏',
+        main: '每轮都靠人眼盯 10 行 Diff 太累了——怎么在动工前就把项目红线写死进仓库，让 Agent 每次动手先自动遵守？',
+      };
+    }
+    const activeTab = agentRuleTab === 'auto' ? (t < 106.0 ? 'agents' : 'diff30') : agentRuleTab;
+    if (activeTab === 'agents') {
+      return {
+        tag: '15 行 AGENTS.md',
+        main: '仓库根目录放一份 15–30 行的 AGENTS.md，只写纯 ESM、--json 输出契约与 node --test 等可执行铁律；实录 Turn 2 第 #25 步读入后一次跑绿全部单测。',
+      };
+    }
+    return {
+      tag: '30 秒 Diff 三步法',
+      main: '有了 AGENTS.md 兜底，人类每次只需 30 秒按三步过一遍 Diff：① 先查 package.json 防幻觉包；② 再查 test 文件防削弱断言假绿灯；③ 最后精读鉴权与状态码等核心边界行。',
+    };
   }
 
-  // Act 4: 76.0–94.0s
-  if (t < 79.5) {
-    return '流程与护栏就位后，实战中每个任务该配什么模型与思考档位？不是越贵越稳，而是把不同难度的活路由到性价比最高的档位。';
-  }
-  if (t < 94.0) {
-    return `实战模型路由：日常编码用主力 Flash + 规范 + 单测（单次 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}～$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}）；高价 Pro（$0.011～$0.018）只留给复杂架构与疑难排障。`;
+  // Act 4: 118.0–146.0s
+  if (t < 146.0) {
+    if (t < 126.0 && tierMode === 'auto') {
+      return {
+        tag: '实验 04 · 模型路由',
+        main: '流程和护栏都齐备了，具体做项目时每个任务到底该派哪个模型档位上场？是不是越贵的模型越稳？',
+      };
+    }
+    const activeMode = tierMode === 'auto' ? (t < 136.0 ? 'heavy' : 'smart') : tierMode;
+    if (activeMode === 'heavy') {
+      return {
+        tag: '反模式 · 全堆 Pro',
+        main: '先看反模式：所有任务无脑硬堆 Pro + High Reasoning，单次成本 $0.011～$0.018，进到多轮循环更会放大 10 倍；EP 05 盲测还证明它照样可能耗时 93 秒却答错。',
+      };
+    }
+    return {
+      tag: '推荐 · 主力 Flash 路由',
+      main: `正确做法是分级路由：日常 90% 编码交给主力 Flash 配好 SPEC 与单测（实测仅 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}～$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}），高价 Pro 只留给复杂架构与疑难排障。`,
+    };
   }
 
-  // Act 5: 94.0–112.0s
-  if (t < 97.0) {
-    return '全部 6 集工程原则已闭环：现在打开 Windows Terminal，用 Node.js 22+ 与 Git 从 3 个真实项目里任选 1 个亲手跑通。';
+  // Act 5: 146.0–170.0s
+  if (t < 153.0) {
+    return {
+      tag: '收官 · 终端实战启程',
+      main: '从 EP 01 到 EP 06，全课原理、实验对照与工程护栏已串联完成——现在，终于轮到你在本地终端亲手做出真项目了！',
+    };
   }
-  return '3 选 1 终端实战（课程表冲突检查 / Markdown 笔记检索 / API 账单缓存计算），配合 Starter Kit 与 15 分钟复盘清单完成全课自测。';
+  return {
+    tag: '3 选 1 实战 + 复盘',
+    main: '打开 Windows Terminal，用 Node.js 22+ 与 Git 从 3 个真实项目里任选 1 个，用半页 SPEC + 15 行 AGENTS.md 跑通闭环，再用 Starter Kit 与 15 分钟复盘清单完成全课收官！',
+  };
 }
 
 export interface Ep06InteractiveCanvasProps {
@@ -280,10 +418,13 @@ export function Ep06InteractiveCanvas({
       chapterSlug="04-build-with-agent"
       duration={EP06_DURATION}
       acts={EP06_ACTS}
+      beats={EP06_BEATS}
       initialTimeSec={initialTimeSec}
       initialPaused={initialPaused}
       initialLabTabId={initialLabTabId}
-      getCaption={getCaptionEp06}
+      getCaption={(t) =>
+        getCaptionEp06(t, { specMode, pickedBugLine, agentRuleTab, tierMode })
+      }
       hasOverride={hasOverride}
       onClearOverrides={clearOverrides}
       overrideResetTrigger={overrideTrigger}
@@ -318,14 +459,14 @@ export function Ep06InteractiveCanvas({
         return <SummaryAchievementStage />;
       }}
       renderControls={(t, _ov, helpers) => {
-        // Act 1 controls: neutral labels, no metric spoilers
-        if (t < 28.0) {
+        // Act 1 controls: clean labels, zero raw timestamps or 63.0x spoilers
+        if (t < 46.0) {
           const activeChoice =
             specMode !== 'auto'
               ? specMode
-              : t < 10.0
+              : t < 16.0
                 ? 'setup'
-                : t < 15.0
+                : t < 26.0
                   ? 'vibe'
                   : 'spec';
           return (
@@ -344,7 +485,7 @@ export function Ep06InteractiveCanvas({
                     : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
                 }`}
               >
-                先看实验条件
+                查看实验条件
               </button>
               <button
                 type="button"
@@ -359,7 +500,7 @@ export function Ep06InteractiveCanvas({
                     : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
                 }`}
               >
-                A 组：Vibe 模糊催改
+                A 组：模糊口头催改
               </button>
               <button
                 type="button"
@@ -374,19 +515,19 @@ export function Ep06InteractiveCanvas({
                     : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
                 }`}
               >
-                B 组：SPEC + 自动测试
+                B 组：半页 SPEC + 单测
               </button>
             </div>
           );
         }
 
         // Act 2 controls: completely unspoiled Diff inspection controls
-        if (t < 54.0) {
-          const autoRevealed = pickedBugLine === null && t >= 48.0;
+        if (t < 86.0) {
+          const autoRevealed = pickedBugLine === null && t >= 77.0;
           return (
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
               <span className="text-[12px] text-stone-600">
-                点击右侧任意一行排查…
+                点击任意一行排查可疑改动…
               </span>
               <button
                 type="button"
@@ -397,13 +538,17 @@ export function Ep06InteractiveCanvas({
                 }}
                 className="px-3 py-1 rounded-full bg-stone-900 hover:bg-stone-800 text-white text-[12px] font-semibold cursor-pointer"
               >
-                {pickedBugLine === 6 || autoRevealed ? '已标出可疑改法' : '标出可疑改法'}
+                标出可疑改法
               </button>
-              {pickedBugLine !== null && (
+              {(pickedBugLine !== null || autoRevealed) && (
                 <button
                   type="button"
                   onClick={() => {
                     setPickedBugLine(null);
+                    if (t >= 77.0) {
+                      helpers.seek(68.2);
+                      helpers.pause();
+                    }
                     setOverrideTrigger((n) => n + 1);
                   }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 text-[12px] font-medium cursor-pointer"
@@ -417,8 +562,8 @@ export function Ep06InteractiveCanvas({
         }
 
         // Act 3 controls: AGENTS.md vs 30s Diff Checklist
-        if (t < 76.0) {
-          const tab = agentRuleTab === 'auto' ? (t < 66.5 ? 'agents' : 'diff30') : agentRuleTab;
+        if (t < 118.0) {
+          const tab = agentRuleTab === 'auto' ? (t < 106.0 ? 'agents' : 'diff30') : agentRuleTab;
           return (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
               <span className="text-[12px] text-stone-500 px-2">切换实战规范：</span>
@@ -456,9 +601,9 @@ export function Ep06InteractiveCanvas({
           );
         }
 
-        // Act 4 controls: neutral Model Routing labels (fixed stale $0.016/$0.0016)
-        if (t < 94.0) {
-          const mode = tierMode === 'auto' ? (t < 86.5 ? 'heavy' : 'smart') : tierMode;
+        // Act 4 controls: neutral Model Routing labels
+        if (t < 146.0) {
+          const mode = tierMode === 'auto' ? (t < 136.0 ? 'heavy' : 'smart') : tierMode;
           return (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
               <span className="text-[12px] text-stone-500 px-2">切换模型路由策略：</span>
@@ -524,32 +669,34 @@ export function Ep06InteractiveCanvas({
         );
       }}
       renderStage={(t, _ov, helpers) => {
-        // ACT 1 (0–28.0s): Vibe vs SPEC 63.0x Reveal & 5-Turn Stop-Loss
+        // ACT 1 (0.0–46.0s): Setup Board -> Vibe Spiral -> SPEC Turn 1+2 -> Reveal & 5-Turn Stop-Loss
         const act1PhaseId =
           specMode === 'setup'
             ? 'setup'
-            : specMode === 'vibe' || specMode === 'spec'
-              ? 'verdict'
-              : t < 10.0
-                ? 'setup'
-                : t < 20.0
-                  ? 'race'
-                  : 'verdict';
-        const isSetupOnly =
-          specMode === 'setup' || (specMode === 'auto' && t < 10.0);
+            : specMode === 'vibe'
+              ? 'vibe'
+              : specMode === 'spec'
+                ? 'spec'
+                : t < 16.0
+                  ? 'setup'
+                  : t < 26.0
+                    ? 'vibe'
+                    : t < 36.0
+                      ? 'spec'
+                      : 'verdict';
 
         const pVibe =
           specMode === 'vibe' || specMode === 'spec'
             ? 1
             : specMode === 'setup'
               ? 0
-              : easeOutCubic(seg(t, 10.0, 15.0));
+              : easeOutCubic(seg(t, 16.0, 25.0));
         const pSpec =
           specMode === 'vibe' || specMode === 'spec'
             ? 1
             : specMode === 'setup'
               ? 0
-              : easeOutCubic(seg(t, 15.0, 20.0));
+              : easeOutCubic(seg(t, 26.0, 35.0));
 
         const vibeCurSteps = Math.round(VIBE_SPEC_METRICS.vibe.steps * pVibe);
         const vibeCurTokens = Math.round(VIBE_SPEC_METRICS.vibe.totalTokens * pVibe);
@@ -560,40 +707,78 @@ export function Ep06InteractiveCanvas({
         const specCurCost = VIBE_SPEC_METRICS.spec.totalCostUsd * pSpec;
 
         const showVerdict =
-          specMode === 'vibe' || specMode === 'spec' || (specMode === 'auto' && t >= 20.0);
+          specMode === 'vibe' || specMode === 'spec' || (specMode === 'auto' && t >= 36.0);
 
-        // ACT 2 (28.0–54.0s): 0.82^N Decay & Unspoiled 10-line Diff Hunt
-        const isScanWindow = pickedBugLine === null && t >= 43.5 && t < 47.5;
+        // ACT 2 (46.0–86.0s): Setup Board -> 0.82^N Decay -> Scan 10-line Diff -> Highlight Line 6
+        const act2PhaseId =
+          pickedBugLine === 6 || (pickedBugLine === null && t >= 77.0)
+            ? 'reveal'
+            : t < 58.0 && pickedBugLine === null
+              ? 'why'
+              : t < 68.0 && pickedBugLine === null
+                ? 'decay'
+                : 'scan';
+
+        const isScanWindow = pickedBugLine === null && t >= 68.2 && t < 76.5;
         const scanLineId = isScanWindow
-          ? Math.min(10, Math.floor(((t - 43.5) / 4.0) * 10) + 1)
+          ? Math.min(10, Math.floor(((t - 68.2) / 8.3) * 10) + 1)
           : null;
-        const autoRevealedBug = pickedBugLine === null && t >= 48.0;
+        const autoRevealedBug = pickedBugLine === null && t >= 77.0;
         const effectivePickedLine = pickedBugLine ?? (autoRevealedBug ? 6 : null);
         const foundBug = effectivePickedLine === 6;
 
-        // ACT 3 (54.0–76.0s): AGENTS.md & 30s Diff Checklist
-        const act3Tab = agentRuleTab === 'auto' ? (t < 66.5 ? 'agents' : 'diff30') : agentRuleTab;
+        // ACT 3 (86.0–118.0s): Bridge -> AGENTS.md -> 30s Diff Checklist
+        const act3Tab = agentRuleTab === 'auto' ? (t < 106.0 ? 'agents' : 'diff30') : agentRuleTab;
 
-        // ACT 4 (76.0–94.0s): Practical Model Routing Checklist
-        const act4Mode = tierMode === 'auto' ? (t < 86.5 ? 'heavy' : 'smart') : tierMode;
+        // ACT 4 (118.0–146.0s): Bridge -> Practical Model Routing Checklist
+        const act4Mode = tierMode === 'auto' ? (t < 136.0 ? 'heavy' : 'smart') : tierMode;
 
         return (
           <div className="relative h-full w-full">
-            {/* ACT 1: Vibe vs SPEC 63.0x Reveal */}
-            <ActTransitionLayer t={t} start={0} end={28.0}>
-              <ActBridgeCard
-                t={t}
-                start={0}
-                bridgeEnd={3.5}
-                eyebrow="ACT 01 · 兑现 EP 01 总悬念"
-                fromHook="终于回到本地终端 · 同一道 Markdown 笔记检索 CLI，只改变工作流程"
-                question="口头模糊催改 vs 半页 SPEC + 单测闭环，全周期 Token 为何能差出几十倍？"
-                setupChips={[
-                  '同引擎：纯净 Pi + deepseek-flash',
-                  '对照：口头催改 3 轮 vs 半页 SPEC + node --test',
-                ]}
-                accent="rose"
-              />
+            {/* ACT 1 (0.0–46.0s): ExperimentSetupBoard + Vibe vs SPEC Reveal */}
+            <ActTransitionLayer t={t} start={0.0} end={46.0}>
+              {(specMode === 'auto' || specMode === 'setup') && (
+                <ExperimentSetupBoard
+                  t={specMode === 'setup' ? 11.5 : t}
+                  start={0.0}
+                  end={16.0}
+                  stepTimes={[0, 5.5, 11.0]}
+                  bridgeFrom="承接 EP 01 悬念 · 回到本地终端"
+                  eyebrow="EXPERIMENT 06-A · 搭建双轨对照"
+                  heading="同一个 Markdown 笔记检索 CLI，只改变人的开发流程，结果会差多少？"
+                  accent="rose"
+                  steps={[
+                    {
+                      title: 'STEP 01 · 承接悬念',
+                      subtitle: 'EP 01 → EP 05 → EP 06',
+                      body: '承接 EP 01 留下的总悬念与 EP 05 底层原理——现在终于回到本地终端，我们要当场揭晓那组几十倍差距到底是怎么一步步跑出来的。',
+                      bullets: [
+                        '前 5 集已完成词表、缓存、护栏与原理拆解',
+                        '本集回到真实终端，验证工程流程本身的影响',
+                      ],
+                    },
+                    {
+                      title: 'STEP 02 · 说明变量',
+                      subtitle: '仅改变开发流程',
+                      body: '题目完全一样，都是从零做一个支持按关键字与标签检索的 Markdown 笔记 CLI（含 --json 需求）；本地执行引擎与模型也完全锁死。',
+                      bullets: [
+                        '锁死引擎与模型：纯净 Pi + deepseek-flash',
+                        'A 组：口头一句话自由发挥、出错后再催改 3 轮',
+                        'B 组：先花 3 分钟写半页 SPEC.md 规定技术栈与 node --test',
+                      ],
+                    },
+                    {
+                      title: 'STEP 03 · 准备开跑',
+                      subtitle: '先放 A 组上场',
+                      body: '对照条件全部固定完毕，现在先放 A 组上场跑一遍，观测只靠口头模糊指令连续催改 3 轮会发生什么。',
+                      bullets: [
+                        '先记录 A 组的运行步数、文件产物与累计 Token',
+                        '再看 B 组如何按 SPEC 切片增量交付并揭晓账单',
+                      ],
+                    },
+                  ]}
+                />
+              )}
 
               <div className="h-full flex flex-col justify-between gap-3">
                 <div className="flex items-end justify-between border-b border-stone-200 pb-2.5 gap-4">
@@ -604,9 +789,10 @@ export function Ep06InteractiveCanvas({
                       </span>
                       <ExperimentPhaseBar
                         phases={[
-                          { id: 'setup', label: '3.5s 题目与变量', seekTo: 3.6 },
-                          { id: 'race', label: '10.0s 双轨实录跑批', seekTo: 10.2 },
-                          { id: 'verdict', label: '20.0s 揭晓 63.0× 账单', seekTo: 20.2 },
+                          { id: 'setup', label: '1. 搭建双轨实验', seekTo: 0.2 },
+                          { id: 'vibe', label: '2. 跑模糊催改组', seekTo: 16.2 },
+                          { id: 'spec', label: '3. 跑 SPEC 规范组', seekTo: 26.2 },
+                          { id: 'verdict', label: '4. 差距与止损揭晓', seekTo: 36.2 },
                         ]}
                         activePhaseId={act1PhaseId}
                         onSeekPhase={(sec) => {
@@ -634,9 +820,9 @@ export function Ep06InteractiveCanvas({
                     className={`rounded-2xl border p-4 flex flex-col justify-between transition-all ${
                       specMode === 'spec'
                         ? 'bg-white border-stone-200 opacity-65'
-                        : isSetupOnly
-                          ? 'bg-white border-stone-200'
-                          : 'bg-rose-50/60 border-rose-400 shadow-sm'
+                        : pVibe > 0.01
+                          ? 'bg-rose-50/60 border-rose-400 shadow-sm'
+                          : 'bg-white border-stone-200'
                     }`}
                   >
                     <div className="space-y-2.5">
@@ -646,8 +832,8 @@ export function Ep06InteractiveCanvas({
                           A 组：口头模糊催改（3 轮无 SPEC）
                         </span>
                         <span className="font-mono text-[11.5px] px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold shrink-0">
-                          {isSetupOnly
-                            ? '0 / 待观测…'
+                          {pVibe <= 0.01
+                            ? '待观测…'
                             : pVibe >= 0.99
                               ? `${VIBE_SPEC_METRICS.vibe.steps} 步完成`
                               : `${vibeCurSteps} / ${VIBE_SPEC_METRICS.vibe.steps} 步…`}
@@ -661,35 +847,29 @@ export function Ep06InteractiveCanvas({
                         “帮我写一个好用的本地 Markdown 笔记检索与 Tag 统计工具，支持高亮和交互列表，功能尽量全一点一次写好！”
                       </div>
 
-                      {isSetupOnly ? (
-                        <div className="p-3 rounded-xl bg-stone-50 border border-dashed border-stone-300 text-[12.5px] text-stone-500 font-mono">
-                          [未锁定“不做什么”边界 · 无自动化测试命令 · 计数器：0 / 待观测…]
+                      <div className="p-3 rounded-xl bg-white border border-rose-200 space-y-2">
+                        <div className="flex items-center justify-between text-[12px] font-mono">
+                          <span className="text-rose-900 font-semibold">
+                            {pVibe > 0.35
+                              ? '失控产物：mdsearch.py 88KB（3 轮返工）'
+                              : '正在自由发挥生成代码…'}
+                          </span>
+                          <span className="font-bold text-rose-800 tabular-nums">
+                            {vibeCurTokens.toLocaleString()}t · ${vibeCurCost.toFixed(4)}
+                          </span>
                         </div>
-                      ) : (
-                        <div className="p-3 rounded-xl bg-white border border-rose-200 space-y-2">
-                          <div className="flex items-center justify-between text-[12px] font-mono">
-                            <span className="text-rose-900 font-semibold">
-                              {pVibe > 0.35
-                                ? '失控产物：88KB mdsearch.py（3 轮返工）'
-                                : '正在自由发挥重写…'}
-                            </span>
-                            <span className="font-bold text-rose-800 tabular-nums">
-                              {vibeCurTokens.toLocaleString()}t · ${vibeCurCost.toFixed(4)}
-                            </span>
-                          </div>
-                          <div className="h-2.5 w-full rounded-full bg-rose-100 overflow-hidden">
-                            <div
-                              style={{ width: `${Math.round(pVibe * 100)}%` }}
-                              className="h-full bg-rose-600 rounded-full transition-[width] duration-75"
-                            />
-                          </div>
+                        <div className="h-2.5 w-full rounded-full bg-rose-100 overflow-hidden">
+                          <div
+                            style={{ width: `${Math.round(pVibe * 100)}%` }}
+                            className="h-full bg-rose-600 rounded-full transition-[width] duration-75"
+                          />
                         </div>
-                      )}
+                      </div>
                     </div>
 
                     <div className="text-[11.5px] font-mono text-rose-800 border-t border-rose-200/80 pt-2 flex items-center justify-between">
                       <span>实录：04-vibe-disaster.json</span>
-                      <span>{isSetupOnly ? '变量：无 SPEC / 无单测' : '上下文反复膨胀'}</span>
+                      <span>无边界约束 · 上下文持续膨胀</span>
                     </div>
                   </div>
 
@@ -698,11 +878,9 @@ export function Ep06InteractiveCanvas({
                     className={`rounded-2xl border p-4 flex flex-col justify-between transition-all ${
                       specMode === 'vibe'
                         ? 'bg-white border-stone-200 opacity-65'
-                        : isSetupOnly
-                          ? 'bg-white border-stone-200'
-                          : pSpec > 0.02
-                            ? 'bg-emerald-50/60 border-emerald-500 shadow-sm'
-                            : 'bg-white border-stone-200'
+                        : pSpec > 0.02
+                          ? 'bg-emerald-50/60 border-emerald-500 shadow-sm'
+                          : 'bg-white border-stone-200'
                     }`}
                   >
                     <div className="space-y-2.5">
@@ -712,8 +890,8 @@ export function Ep06InteractiveCanvas({
                           B 组：半页 SPEC + v0 存档 + 单测闭环
                         </span>
                         <span className="font-mono text-[11.5px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-semibold shrink-0">
-                          {isSetupOnly || pSpec <= 0.01
-                            ? '0 / 待观测…'
+                          {pSpec <= 0.01
+                            ? '等待 B 组上场…'
                             : pSpec >= 0.99
                               ? `${VIBE_SPEC_METRICS.spec.steps} 步全绿`
                               : `${specCurSteps} / ${VIBE_SPEC_METRICS.spec.steps} 步…`}
@@ -729,13 +907,9 @@ export function Ep06InteractiveCanvas({
                         <code className="font-mono">node --test</code>
                       </div>
 
-                      {isSetupOnly ? (
+                      {pSpec <= 0.01 ? (
                         <div className="p-3 rounded-xl bg-stone-50 border border-dashed border-stone-300 text-[12.5px] text-stone-500 font-mono">
-                          [已锁定 4 要素边界与负向约束 · 计数器：0 / 待观测…]
-                        </div>
-                      ) : pSpec <= 0.01 ? (
-                        <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-[12.5px] text-stone-500 font-mono">
-                          排队对照中（15.0s 开始 B 组 Turn 1 v0 + Turn 2 --json 实录）…
+                          排队对照中：即将回放 Turn 1 v0 存档与 Turn 2 --json 增量验证…
                         </div>
                       ) : (
                         <div className="p-3 rounded-xl bg-white border border-emerald-200 space-y-2">
@@ -763,12 +937,12 @@ export function Ep06InteractiveCanvas({
 
                     <div className="text-[11.5px] font-mono text-emerald-800 border-t border-emerald-200/80 pt-2 flex items-center justify-between">
                       <span>实录：04-spec-success.json</span>
-                      <span>{isSetupOnly ? '变量：半页 SPEC + 客观单测' : '与 A 组同宽比例条对比'}</span>
+                      <span>与 A 组同宽比例条实时对照</span>
                     </div>
                   </div>
                 </div>
 
-                {/* Verdict & 5-turn Stop-Loss Rule */}
+                {/* Verdict & 5-turn Stop-Loss Rule (hidden until verdict phase) */}
                 <div
                   className={`rounded-xl border px-4 py-2.5 flex items-center justify-between gap-4 transition-opacity ${
                     showVerdict
@@ -788,51 +962,90 @@ export function Ep06InteractiveCanvas({
                         </span>
                       </div>
                       <span className="shrink-0 font-mono text-[11.5px] text-emerald-300">
-                        下一步：为什么不验证必走偏？
+                        下一幕：为什么不验证必走偏？
                       </span>
                     </>
                   ) : (
                     <div className="text-[12.5px] font-mono flex items-center justify-between w-full">
-                      <span>
-                        {isSetupOnly
-                          ? '实验变量已就位：等待 10.0s 启动双轨实录对比…'
-                          : '正在同步回放 A / B 两组全周期实录步数与账单…'}
-                      </span>
-                      <span>止损规则待揭晓</span>
+                      <span>正在同步回放 A / B 两组全周期实录步数与账单…</span>
+                      <span>差距与止损规则即将揭晓</span>
                     </div>
                   )}
                 </div>
               </div>
             </ActTransitionLayer>
 
-            {/* ACT 2 (28.0–54.0s): 0.82^N Decay & Unspoiled 10-Line Diff Hunt */}
-            <ActTransitionLayer t={t} start={28.0} end={54.0}>
-              <ActBridgeCard
-                t={t}
-                start={28.0}
-                bridgeEnd={31.5}
-                eyebrow="ACT 02 · 概率衰减与假绿灯"
-                fromHook="为什么不挂载客观校验的多轮修改几乎一定会走偏？"
-                question="哪怕每步有 82% 把握，连续改 10 轮会剩多少？测试变绿就一定对吗？"
-                setupChips={[
-                  '左侧：10 轮连乘概率推演',
-                  '右侧：10 行真实 Diff 找静默假绿灯漏洞',
-                ]}
-                accent="amber"
-              />
+            {/* ACT 2 (46.0–86.0s): Setup Board -> 0.82^N Decay & Unspoiled 10-Line Diff Hunt */}
+            <ActTransitionLayer t={t} start={46.0} end={86.0}>
+              {pickedBugLine === null && (
+                <ExperimentSetupBoard
+                  t={t}
+                  start={46.0}
+                  end={58.0}
+                  stepTimes={[46.0, 50.0, 54.0]}
+                  bridgeFrom="承接实验 01 · 为什么必须有测试"
+                  eyebrow="EXPERIMENT 06-B · 概率衰减与假绿灯"
+                  heading="没有确定性测试兜底为何几乎必歪？测试绿了人类还要盯什么？"
+                  accent="amber"
+                  steps={[
+                    {
+                      title: 'STEP 01 · 提出疑问',
+                      subtitle: '直觉盲区',
+                      body: '没有确定性测试兜底的模糊改法几乎一定会越改越歪；而万一测试跑绿了，也还有一种隐蔽陷阱需要人类把关。',
+                      bullets: [
+                        '疑问 1：单步看似有把握，多轮修改会如何叠加？',
+                        '疑问 2：测试绿灯背后是否存在静默失效风险？',
+                      ],
+                    },
+                    {
+                      title: 'STEP 02 · 双栏观测',
+                      subtitle: '连乘推演 + 真实 Diff',
+                      body: '我们分两部分观察：左侧按每步 82% 成功率连乘推演 10 轮后的总可靠率；右侧给你看一段 10 行真实登录路由修改 Diff。',
+                      bullets: [
+                        '左侧：逐档推演 1 轮、5 轮、10 轮的可靠率变化',
+                        '右侧：先故意不告诉你问题在哪一行，亲自排查',
+                      ],
+                    },
+                    {
+                      title: 'STEP 03 · 辨别假绿灯',
+                      subtitle: '防范 Reward Hacking',
+                      body: '重点学会辨别“测试变绿却暗藏漏洞”的假绿灯（Reward Hacking）——当测试断言太弱时，只有扫一遍 Diff 才能拦截。',
+                      bullets: [
+                        '重点盯住新增（+）分支的返回值与 HTTP 状态码',
+                        '即将进入双栏实验台，先看左侧 10 轮连乘推演',
+                      ],
+                    },
+                  ]}
+                />
+              )}
 
               <div className="h-full flex flex-col justify-between gap-3">
-                <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
-                  <div>
-                    <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                      PRACTICE 06-B · 连续盲改概率衰减与 10 行 DIFF 静默漏洞排查
+                <div className="flex items-end justify-between border-b border-stone-200 pb-2.5 gap-4">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <span className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
+                        PRACTICE 06-B · 连续盲改概率衰减与 10 行 DIFF 排查
+                      </span>
+                      <ExperimentPhaseBar
+                        phases={[
+                          { id: 'why', label: '1. 为什么必须有测试', seekTo: 46.2 },
+                          { id: 'decay', label: '2. 多轮概率连乘', seekTo: 58.2 },
+                          { id: 'scan', label: '3. 找 Diff 假绿灯', seekTo: 68.2 },
+                          { id: 'reveal', label: '4. 核对隐藏陷阱', seekTo: 77.2 },
+                        ]}
+                        activePhaseId={act2PhaseId}
+                        onSeekPhase={(sec) => {
+                          setPickedBugLine(null);
+                          helpers.seek(sec);
+                        }}
+                      />
                     </div>
-                    <h2 className="text-[22px] font-bold text-stone-900 mt-0.5">
+                    <h2 className="text-[22px] font-bold text-stone-900 mt-1">
                       为什么不验证就连跑 10 轮必崩，以及 10 秒看穿假绿灯 Diff
                     </h2>
                   </div>
                   <span className="font-mono text-[13px] font-bold text-rose-700 shrink-0">
-                    0.82^10 ≈ 13.7% 全链路可靠率
+                    {t >= 66.0 ? '0.82^10 ≈ 13.7% 全链路可靠率' : '单步 82% · 连乘衰减推演'}
                   </span>
                 </div>
 
@@ -906,7 +1119,7 @@ export function Ep06InteractiveCanvas({
                       >
                         {foundBug
                           ? autoRevealedBug
-                            ? '自动排查定位：第 6 行静默假绿灯'
+                            ? '核对陷阱：第 6 行静默假绿灯'
                             : '定位正确：第 6 行静默假绿灯'
                           : isScanWindow
                             ? `正在逐行扫描 L${scanLineId}…`
@@ -960,21 +1173,23 @@ export function Ep06InteractiveCanvas({
               </div>
             </ActTransitionLayer>
 
-            {/* ACT 3 (54.0–76.0s): AGENTS.md & 30s Diff Checklist */}
-            <ActTransitionLayer t={t} start={54.0} end={76.0}>
-              <ActBridgeCard
-                t={t}
-                start={54.0}
-                bridgeEnd={57.5}
-                eyebrow="ACT 03 · REPOSITORY RULES"
-                fromHook="每轮都靠人眼逐行查假绿灯太累了——怎么把项目红线固化进仓库？"
-                question="15 行 AGENTS.md 如何在 Turn 2 自动约束架构，人类 30 秒看 Diff 又该盯哪 3 处？"
-                setupChips={[
-                  '15 行 AGENTS.md：锁死 ESM + --json + node --test',
-                  '30 秒 Diff 三步清单：依赖 → 测试 → 核心边界',
-                ]}
-                accent="emerald"
-              />
+            {/* ACT 3 (86.0–118.0s): Warm Bridge -> AGENTS.md & 30s Diff Checklist */}
+            <ActTransitionLayer t={t} start={86.0} end={118.0}>
+              {agentRuleTab === 'auto' && (
+                <ActBridgeCard
+                  t={t}
+                  start={86.0}
+                  bridgeEnd={94.0}
+                  eyebrow="ACT 03 · 仓库规则与 30 秒审查"
+                  fromHook="每轮都靠人眼盯 10 行 Diff 太累了——怎么在动工前就把红线写死进仓库？"
+                  question="15 行 AGENTS.md 如何在 Turn 2 自动约束架构，人类 30 秒看 Diff 又该盯哪 3 处？"
+                  setupChips={[
+                    '15 行 AGENTS.md：锁死 ESM + --json + node --test',
+                    '30 秒 Diff 三步清单：依赖 → 测试 → 核心边界',
+                  ]}
+                  accent="emerald"
+                />
+              )}
 
               <div className="h-full flex flex-col justify-between gap-3">
                 <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
@@ -1040,12 +1255,18 @@ export function Ep06InteractiveCanvas({
                       const cardReveal =
                         agentRuleTab === 'diff30'
                           ? 1
-                          : easeOutCubic(seg(t, 66.5 + idx * 0.7, 67.3 + idx * 0.7));
+                          : easeOutCubic(seg(t, 106.0 + idx * 1.8, 107.0 + idx * 1.8));
+                      const activeStep =
+                        agentRuleTab === 'auto' &&
+                        t >= 106.0 + idx * 3.5 &&
+                        t < 106.0 + (idx + 1) * 3.5;
                       return (
                         <div
                           key={item.step}
                           style={{ opacity: cardReveal }}
-                          className="rounded-2xl bg-white border border-stone-200 p-4 flex flex-col justify-between"
+                          className={`rounded-2xl bg-white border p-4 flex flex-col justify-between transition-colors ${
+                            activeStep ? 'border-emerald-500 ring-1 ring-emerald-200 shadow-sm' : 'border-stone-200'
+                          }`}
                         >
                           <div className="space-y-2.5">
                             <div className="flex items-center justify-between">
@@ -1068,21 +1289,23 @@ export function Ep06InteractiveCanvas({
               </div>
             </ActTransitionLayer>
 
-            {/* ACT 4 (76.0–94.0s): Practical Model Routing Checklist */}
-            <ActTransitionLayer t={t} start={76.0} end={94.0}>
-              <ActBridgeCard
-                t={t}
-                start={76.0}
-                bridgeEnd={79.5}
-                eyebrow="ACT 04 · 实战模型路由"
-                fromHook="流程和护栏齐备后，实战中每个任务该配什么模型与思考档位？"
-                question="哪些日常活交给主力 Flash，哪些关键硬骨头才请出 Pro？"
-                setupChips={[
-                  '反模式：全任务无脑高配 Pro + High',
-                  '推荐：主力 Flash + SPEC/AGENTS/单测',
-                ]}
-                accent="blue"
-              />
+            {/* ACT 4 (118.0–146.0s): Warm Bridge -> Practical Model Routing Checklist */}
+            <ActTransitionLayer t={t} start={118.0} end={146.0}>
+              {tierMode === 'auto' && (
+                <ActBridgeCard
+                  t={t}
+                  start={118.0}
+                  bridgeEnd={126.0}
+                  eyebrow="ACT 04 · 实战模型路由"
+                  fromHook="流程和护栏都齐备了，具体做项目时每个任务该派哪个模型档位上场？"
+                  question="哪些日常活交给主力 Flash，哪些关键硬骨头才请出 Pro？"
+                  setupChips={[
+                    '反模式：全任务无脑高配 Pro + High',
+                    '推荐：主力 Flash + SPEC/AGENTS/单测',
+                  ]}
+                  accent="blue"
+                />
+              )}
 
               <div className="h-full flex flex-col justify-between gap-3">
                 <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
@@ -1142,7 +1365,7 @@ export function Ep06InteractiveCanvas({
                           推荐：日常主力 Flash + AGENTS.md + 单测闭环
                         </span>
                         <span className="shrink-0 font-mono text-[11.5px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold">
-                          单次 $0.0013~$0.0076
+                          单次 ${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}~${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}
                         </span>
                       </div>
                       <p className="text-[13px] text-emerald-950 leading-relaxed">
@@ -1157,14 +1380,14 @@ export function Ep06InteractiveCanvas({
               </div>
             </ActTransitionLayer>
 
-            {/* ACT 5 (94.0–112.0s): All 3 Missions + Starter Kit + Course Complete Finale */}
-            <ActTransitionLayer t={t} start={94.0} end={112.0} isLast>
+            {/* ACT 5 (146.0–170.0s): Warm Bridge -> All 3 Missions + Starter Kit + Course Complete Finale */}
+            <ActTransitionLayer t={t} start={146.0} end={170.0} isLast>
               <ActBridgeCard
                 t={t}
-                start={94.0}
-                bridgeEnd={97.0}
+                start={146.0}
+                bridgeEnd={153.0}
                 eyebrow="ACT 05 · 终端实战启程"
-                fromHook="全部 6 集原理与对照实录已串联完毕——轮到你在终端动手了"
+                fromHook="从 EP 01 到 EP 06，全课原理、实验与护栏已串联完成——轮到你在终端动手了"
                 question="3 选 1 真项目选题与 Windows Terminal 极简工具包已就位"
                 setupChips={[
                   '纯 Windows 终端：Node 22+ & Git',

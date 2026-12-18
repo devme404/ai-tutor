@@ -18,15 +18,21 @@ import { TokenizerMoeCalc } from '../TokenizerMoeCalc.tsx';
 import { EffortQuantStage } from '../stages/ExtraStages.tsx';
 import { BLIND_Q4_METRICS, ZH_TOKENIZER_COUNTS } from '../../data/derivedMetrics.ts';
 import { markLabExplored } from '../../lib/progress.ts';
-import { ActBridgeCard, ActTransitionLayer, ExperimentPhaseBar } from './ExplainerPrimitives.tsx';
+import {
+  ActTransitionLayer,
+  ExperimentPhaseBar,
+  ExperimentSetupBoard,
+} from './ExplainerPrimitives.tsx';
 import {
   InteractiveCanvasShell,
   type CanvasAct,
+  type CanvasBeat,
+  type CanvasCaption,
   type CanvasModalTab,
 } from './InteractiveCanvasShell.tsx';
 import { easeOutCubic, lerp, seg } from './motion.ts';
 
-export const EP05_DURATION = 114.0;
+export const EP05_DURATION = 176.0;
 
 const EP05_ACTS: CanvasAct[] = [
   {
@@ -34,37 +40,66 @@ const EP05_ACTS: CanvasAct[] = [
     label: '01 词表与 Token 倍率',
     badge: '实验 01',
     start: 0,
-    end: 26.0,
-    jumpTime: 0.5,
+    end: 42.0,
+    jumpTime: 0.2,
     modalTabId: 'tok',
   },
   {
     id: 'kv-oom',
     label: '02 显存与 KV Cache 爆表',
     badge: '实验 02',
-    start: 26.0,
-    end: 52.0,
-    jumpTime: 26.5,
+    start: 42.0,
+    end: 84.0,
+    jumpTime: 42.5,
     modalTabId: 'moe',
   },
   {
     id: 'tps-moe',
     label: '03 带宽瓶颈与 MoE 激活',
     badge: '实验 03',
-    start: 52.0,
-    end: 74.0,
-    jumpTime: 52.5,
+    start: 84.0,
+    end: 116.0,
+    jumpTime: 84.5,
     modalTabId: 'moe',
   },
   {
     id: 'effort-blind',
-    label: '04 Reasoning 与盲测揭晓',
+    label: '04 真实盲测与配额截断',
     badge: '实验 04',
-    start: 74.0,
-    end: 114.0,
-    jumpTime: 74.5,
+    start: 116.0,
+    end: 176.0,
+    jumpTime: 116.5,
     modalTabId: 'blind',
   },
+];
+
+export const EP05_BEATS: CanvasBeat[] = [
+  { t: 0, label: '实验 1 · 为什么先查词表' },
+  { t: 5.0, label: '实验 1 · 固定 69 字中文样本' },
+  { t: 9.5, label: '实验 1 · 观察切分指标' },
+  { t: 14.0, label: '实验 1 · DeepSeek 词表实测' },
+  { t: 21.0, label: '实验 1 · o200k_base 对比' },
+  { t: 27.5, label: '实验 1 · cl100k_base 对比' },
+  { t: 34.0, label: '实验 1 · 结论与显存桥接' },
+  { t: 42.0, label: '实验 2 · 为什么长对话会爆显存' },
+  { t: 46.0, label: '实验 2 · 24GB 显卡台面搭建' },
+  { t: 50.0, label: '实验 2 · 观察 KV Cache 与红线' },
+  { t: 54.0, label: '实验 2 · 4K 短上下文运行' },
+  { t: 64.0, label: '实验 2 · 32K 与 128K 加压越线' },
+  { t: 74.0, label: '实验 2 · 回扣 EP 02 前缀缓存' },
+  { t: 84.0, label: '实验 3 · 吐字快慢卡在显存带宽' },
+  { t: 88.0, label: '实验 3 · 三种架构对照方案' },
+  { t: 91.5, label: '实验 3 · 观察单字搬运重量' },
+  { t: 95.0, label: '实验 3 · 32B 全精度 (FP16)' },
+  { t: 102.0, label: '实验 3 · 32B 4-bit 量化' },
+  { t: 109.0, label: '实验 3 · 671B 稀疏 MoE' },
+  { t: 116.0, label: '实验 4 · 输出端的隐藏思考暗账' },
+  { t: 121.0, label: '实验 4 · 公平盲测台面搭建' },
+  { t: 125.5, label: '实验 4 · 盲测与配额截断看点' },
+  { t: 130.0, label: '实验 4 · 匿名盲测作答' },
+  { t: 144.0, label: '实验 4 · 翻牌揭晓型号与账单' },
+  { t: 158.0, label: '实验 4 · 配额收紧消耗演示' },
+  { t: 167.0, label: '实验 4 · 额度耗尽与 EP 06 衔接' },
 ];
 
 const EP05_MODAL_TABS: CanvasModalTab[] = [
@@ -234,73 +269,175 @@ const ARCH_PRESETS: Record<
   },
 };
 
-function getCaptionEp05(t: number): string {
-  // Act 1: 0 - 26.0s
-  if (t < 3.5) {
-    return '同样一段 69 字中文需求，在不同模型的 BPE 词表里会被切成多少个整数 Token？';
+export function getCaptionEp05(t: number): CanvasCaption {
+  // Act 1: 0 - 42.0s
+  if (t < 5.0) {
+    return {
+      main: '前面算了那么多 Token 账单，可模型底层根本不认识汉字，它只认切分后的整数编号——这第一关就决定了账单起点。',
+      tag: '实验 1 · 为什么先查词表',
+    };
   }
-  if (t < 9.0) {
-    return '先固定同一段 69 字中文规格作为对照基准，右侧三条词表轨道等待逐一运行切分。';
+  if (t < 9.5) {
+    return {
+      main: `看实验设计：在 01-tokenizer-moe.json 里固定同一句 ${ZH_TOKENIZER_COUNTS.charCount} 字中文工程需求，一字不改，依次送进三套代表性分词器。`,
+      tag: '实验 1 · 固定 69 字样本',
+    };
   }
-  if (t < 13.0) {
-    return `实测 DeepSeek 词表：中文高频词合并充分，${ZH_TOKENIZER_COUNTS.charCount} 字仅拆成 ${ZH_TOKENIZER_COUNTS.deepseek} tokens。`;
+  if (t < 14.0) {
+    return {
+      main: '观察指标只有一个：同一段中文到底会被拆成多少个 Token 碎片？接下来从第一套词表开始逐一实测。',
+      tag: '实验 1 · 观察切分指标',
+    };
   }
-  if (t < 16.5) {
-    return `切换 GPT-4o (o200k_base)：多语言大词表拆分为 ${ZH_TOKENIZER_COUNTS.o200k} tokens（比 DeepSeek 多 +${ZH_TOKENIZER_COUNTS.o200kVsDeepseekPct}%）。`;
+  if (t < 21.0) {
+    return {
+      main: `实测 DeepSeek 词表：中文高频工程词合并充分，${ZH_TOKENIZER_COUNTS.charCount} 字中文仅被切分为 ${ZH_TOKENIZER_COUNTS.deepseek} 个 Token。`,
+      tag: `DeepSeek · ${ZH_TOKENIZER_COUNTS.deepseek} tokens`,
+    };
   }
-  if (t < 20.5) {
-    return `换上旧词表 cl100k_base：汉字退化成 UTF-8 字节碎片，直接膨胀到 ${ZH_TOKENIZER_COUNTS.cl100k} tokens（+${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%）。`;
+  if (t < 27.5) {
+    return {
+      main: `切换 GPT-4o (o200k_base)：多语言大词表切分为 ${ZH_TOKENIZER_COUNTS.o200k} 个 Token，比 DeepSeek 基准多出 +${ZH_TOKENIZER_COUNTS.o200kVsDeepseekPct}%。`,
+      tag: `o200k_base · ${ZH_TOKENIZER_COUNTS.o200k} tokens`,
+    };
   }
-  if (t < 26.0) {
-    return '词表决定了 Token 数量——当它们堆成 32K、128K 送进显卡，显存里装的到底是什么？';
+  if (t < 34.0) {
+    return {
+      main: `换上旧代 cl100k_base：大量汉字退化成 UTF-8 字节碎片，直接膨胀到 ${ZH_TOKENIZER_COUNTS.cl100k} 个 Token（+${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%）。`,
+      tag: `cl100k_base · ${ZH_TOKENIZER_COUNTS.cl100k} tokens`,
+    };
+  }
+  if (t < 42.0) {
+    return {
+      main: `汇总对比：同一句 69 字中文在旧词表下成本起点几乎翻倍；而当上万个 Token 送进显卡时，显存里到底装了什么？`,
+      tag: `词表汇总 · 差 +${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%`,
+    };
   }
 
-  // Act 2: 26.0 - 52.0s
-  if (t < 29.5) {
-    return '32B Q4 模型权重固定占 18.0 GB，24 GB 显卡装完模型后只剩 6.0 GB 动态空间。';
+  // Act 2: 42.0 - 84.0s
+  if (t < 46.0) {
+    return {
+      main: '当 32K、128K 上下文送进显卡时，为什么单张 24GB 显卡会突然崩溃，而 EP 02 前缀缓存又是靠什么打 1 折的？',
+      tag: '实验 2 · 为什么会爆显存',
+    };
   }
-  if (t < 36.5) {
-    return '4K 上下文平稳运行：18.0 GB 权重 + 1.0 GB KV Cache = 19.0 GB，距离 24 GB 红线仍有 5.0 GB 余量。';
+  if (t < 50.0) {
+    return {
+      main: '先搭好硬件台面：一张 24GB 消费级显卡先装进一套 32B Q4 模型固定权重（占死 18.0 GB），灶台上只剩 6.0 GB 空位。',
+      tag: '实验 2 · 24GB 显卡台面',
+    };
   }
-  if (t < 40.5) {
-    return '上下文拉到 32K：KV Cache 线性涨到 8.0 GB，总占 26.0 GB 直接冲破 24 GB 警戒线触发 OOM！';
+  if (t < 54.0) {
+    return {
+      main: '接下来把上下文依次拉到 4K、32K、128K，紧盯动态膨胀的 KV Cache 何时冲破 24 GB 单卡红线。',
+      tag: '实验 2 · 观察 KV 与红线',
+    };
   }
-  if (t < 44.5) {
-    return '上下文拉到 128K：KV Cache 暴涨至 32.0 GB，总需求高达 50.0 GB（超出 24 GB 单卡 26.0 GB）。';
+  if (t < 64.0) {
+    return {
+      main: '4K 短上下文平稳运行：18.0 GB 固定权重加上 1.0 GB KV Cache 合计 19.0 GB，距离 24 GB 红线还有 5.0 GB 余量。',
+      tag: '4K · 19.0 GB 安全',
+    };
   }
-  if (t < 52.0) {
-    return 'EP 02 前缀缓存打 1 折的物理真身，正是复用云端保留下来的这层 KV 中间矩阵。';
-  }
-
-  // Act 3: 52.0 - 74.0s
-  if (t < 55.5) {
-    return '显存容量决定装不装得下；生成阶段每吐 1 个字的快慢，卡在「显存带宽 ÷ 单 Token 激活权重」。';
-  }
-  if (t < 61.5) {
-    return '32B FP16 全精度：权重约 64.0 GB，每生成 1 个字都要搬运整套 64 GB 参数，显存带宽直接打满。';
-  }
-  if (t < 67.5) {
-    return '32B Q4 量化：单字读取权重压到 18.0 GB，装进 24 GB 单卡的同时吐字速度近似提升 3.5×。';
+  if (t < 69.0) {
+    return {
+      main: '上下文拉到 32K：KV Cache 线性涨到 8.0 GB，总显存 26.0 GB 直接冲破 24 GB 警戒线，触发 OOM 崩溃！',
+      tag: '32K · 26.0 GB OOM',
+    };
   }
   if (t < 74.0) {
-    return '671B MoE（37B 激活）：总权重 ~377.4 GB，但每字只激活 37B（~20.8 GB），依然能飞快吐字。';
+    return {
+      main: '拉到 128K 超长上下文：KV Cache 暴涨到 32.0 GB，总需求高达 50.0 GB，超出 24 GB 单卡足足 26.0 GB。',
+      tag: '128K · 50.0 GB OOM',
+    };
+  }
+  if (t < 84.0) {
+    return {
+      main: 'EP 02 前缀缓存打 1 折的物理真身，正是复用云端保留下来的这层 KV 中间矩阵，省掉整段 Prefill 重算。',
+      tag: '回扣 EP 02 · Prefix Cache',
+    };
   }
 
-  // Act 4: 74.0 - 114.0s
-  if (t < 77.5) {
-    return '输入词表与生成带宽都看清了，但输出端还藏着一笔隐形账单——思考 Token（reasoning_tokens）。';
+  // Act 3: 84.0 - 116.0s
+  if (t < 88.0) {
+    return {
+      main: '装得下之后，为什么有的大模型每秒吐 60 字，有的却卡成幻灯片？答案卡在“显存带宽”这条传菜通道。',
+      tag: '实验 3 · 显存带宽瓶颈',
+    };
   }
-  if (t < 87.5) {
-    return '盲测 Q4 匿名进行中：候选 A 长篇 4,280 字，候选 B 极简 149 字，候选 C 中等 902 字——先猜谁答对且最省？';
+  if (t < 91.5) {
+    return {
+      main: '生成阶段每吐 1 个字都要重读全部激活权重；我们同台对比 32B FP16、32B Q4 量化与 671B 稀疏 MoE 三种方案。',
+      tag: '实验 3 · 三种架构方案',
+    };
   }
-  if (t < 100.5) {
+  if (t < 95.0) {
+    return {
+      main: '重点只看一个指标：每吐 1 个字，显卡要从显存里搬运多少 GB 权重？接下来逐一揭晓三张架构卡。',
+      tag: '实验 3 · 观察单字搬运量',
+    };
+  }
+  if (t < 102.0) {
+    return {
+      main: '32B 全精度 (FP16)：权重约 64.0 GB，不仅 24GB 单卡装不下，每吐 1 个字还要搬运整套 64 GB 参数。',
+      tag: '32B FP16 · 64.0 GB/token',
+    };
+  }
+  if (t < 109.0) {
+    return {
+      main: '32B 4-bit 量化：把单字读取权重压到 18.0 GB，能装进 24 GB 单卡，同时吐字速度近似提升 3.5 倍。',
+      tag: '32B Q4 · 18.0 GB/token',
+    };
+  }
+  if (t < 116.0) {
+    return {
+      main: '671B 稀疏 MoE：总权重虽高达 ~377.4 GB，但每吐 1 个字只唤醒 37B（~20.8 GB），所以依然能飞快吐字。',
+      tag: '671B MoE · 仅激活 37B',
+    };
+  }
+
+  // Act 4: 116.0 - 176.0s
+  if (t < 121.0) {
+    return {
+      main: '输入词表与生成带宽都看清了，但输出端还有一笔很多新手根本看不见的暗账——模型答题前写的“隐藏思考草稿”。',
+      tag: '实验 4 · 后台思考暗账',
+    };
+  }
+  if (t < 125.5) {
+    return {
+      main: '我们搭一场公平盲测：同一道 Node V8 事件循环代码题，匿名给出 A / B / C 三个候选，先把型号、草稿与价签全锁死。',
+      tag: '实验 4 · 公平盲测台面',
+    };
+  }
+  if (t < 130.0) {
+    return {
+      main: '等会先只看输出字数与顺序答案猜猜谁对谁省，再看翻牌揭晓，最后看把输出配额卡死在 350 会发生什么！',
+      tag: '实验 4 · 盲测与截断看点',
+    };
+  }
+  if (t < 144.0) {
+    return {
+      main: '匿名盲测进行中：候选 A 输出 4,280 字（结尾 6→3:Y），候选 B 仅 149 字（结尾 3:Y→6），候选 C 902 字——猜谁答对且最省？',
+      tag: '匿名盲测 · 型号账单锁定中',
+    };
+  }
+  if (t < 158.0) {
     const { A, B, C } = BLIND_Q4_METRICS.bySlot;
-    return `盲测揭晓（1→2→4→5→6→3:Y）：Slot B Pro(low) 仅 ${B.charCount} 字却答错且最慢 ${B.totalSecStr}s（$${B.costUsd.toFixed(4)}）；Slot A Flash(low) 答对且最省（$${A.costUsd.toFixed(4)} / ${A.totalSecStr}s）但被提示诱导到 ${A.charCount.toLocaleString()} 字；Slot C Flash(high) 仅 ${C.charCount} 字答对却烧掉 ${C.reasoningTokens.toLocaleString()} 隐藏思考（$${C.costUsd.toFixed(4)}）。`;
+    return {
+      main: `翻牌揭晓（1→2→4→5→6→3:Y）：Slot B Pro 仅 ${B.charCount} 字却答错且最慢；Slot A Flash(low) 答对最省（$${A.costUsd.toFixed(4)}）；Slot C high 烧 ${C.reasoningTokens.toLocaleString()} 思考 Token 反超到 $${C.costUsd.toFixed(4)}。`,
+      tag: '盲测揭晓 · 1→2→4→5→6→3:Y',
+    };
   }
-  if (t < 107.5) {
-    return '既然隐藏思考占这么多 Token，如果把 max_tokens 设死为 350 并开启高思考，额度会怎么被吃掉？';
+  if (t < 167.0) {
+    return {
+      main: '既然隐藏思考草稿也要吃输出配额，现在把 max_tokens 卡死在 350 并开启 High Reasoning，看额度怎么被瞬间吃光…',
+      tag: '配额收紧 · max_tokens = 350',
+    };
   }
-  return 'reasoning_tokens 先吃满 348 / 350 额度触发 finish_reason: "length"，可见正文 content: "" 完全为空——下一集回终端兑现 EP 01 的 63 倍悬念。';
+  return {
+    main: '隐藏思考先吃满 348 / 350 额度触发 finish_reason: "length"，可见正文 content: "" 完全为空——下一集回终端做出真项目！',
+    tag: '额度耗尽 · 正文完全为空',
+  };
 }
 
 export interface Ep05InteractiveCanvasProps {
@@ -336,6 +473,22 @@ export function Ep05InteractiveCanvas({
     setBlindMode('auto');
   };
 
+  const resolveCaption = (t: number): CanvasCaption => {
+    if (tokChoice !== 'auto' && t < 42.0) {
+      return getCaptionEp05(tokChoice === 'deepseek' ? 15.0 : tokChoice === 'o200k' ? 22.0 : 28.5);
+    }
+    if (kvLevel !== 'auto' && t >= 42.0 && t < 84.0) {
+      return getCaptionEp05(kvLevel === '4k' ? 55.0 : kvLevel === '32k' ? 65.0 : 70.0);
+    }
+    if (archChoice !== 'auto' && t >= 84.0 && t < 116.0) {
+      return getCaptionEp05(archChoice === 'fp16' ? 96.0 : archChoice === 'q4' ? 103.0 : 110.0);
+    }
+    if (blindMode !== 'auto' && t >= 116.0) {
+      return getCaptionEp05(blindMode === 'blind' ? 131.0 : blindMode === 'revealed' ? 145.0 : 168.0);
+    }
+    return getCaptionEp05(t);
+  };
+
   return (
     <InteractiveCanvasShell
       chapterCode="EP 05"
@@ -343,10 +496,11 @@ export function Ep05InteractiveCanvas({
       chapterSlug="01-llm-basics"
       duration={EP05_DURATION}
       acts={EP05_ACTS}
+      beats={EP05_BEATS}
       initialTimeSec={initialTimeSec}
       initialPaused={initialPaused}
       initialLabTabId={initialLabTabId}
-      getCaption={getCaptionEp05}
+      getCaption={resolveCaption}
       hasOverride={hasOverride}
       onClearOverrides={clearOverrides}
       overrideResetTrigger={overrideTrigger}
@@ -376,15 +530,15 @@ export function Ep05InteractiveCanvas({
         return <LlmEvolutionTimeline initialEra={2} />;
       }}
       renderControls={(t, _ov, helpers) => {
-        if (t < 26.0) {
+        if (t < 42.0) {
           const activeChoice: TokenizerKey | null =
             tokChoice !== 'auto'
               ? tokChoice
-              : t < 9.0
+              : t < 14.0
                 ? null
-                : t < 13.0
+                : t < 21.0
                   ? 'deepseek'
-                  : t < 16.5
+                  : t < 27.5
                     ? 'o200k'
                     : 'cl100k';
           return (
@@ -420,17 +574,25 @@ export function Ep05InteractiveCanvas({
           );
         }
 
-        if (t < 52.0) {
-          const level: KvLevelKey =
-            kvLevel !== 'auto' ? kvLevel : t < 36.5 ? '4k' : t < 40.5 ? '32k' : '128k';
+        if (t < 84.0) {
+          const level: KvLevelKey | null =
+            kvLevel !== 'auto'
+              ? kvLevel
+              : t < 54.0
+                ? null
+                : t < 64.0
+                  ? '4k'
+                  : t < 69.0
+                    ? '32k'
+                    : '128k';
           return (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
               <span className="text-[12px] text-stone-500 px-2">调整 24GB 单卡上下文：</span>
               {(
                 [
-                  ['4k', '4K 上下文'],
-                  ['32k', '32K 上下文'],
-                  ['128k', '128K 上下文'],
+                  ['4k', '4K 短上下文'],
+                  ['32k', '32K 中等上下文'],
+                  ['128k', '128K 超长上下文'],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -456,17 +618,25 @@ export function Ep05InteractiveCanvas({
           );
         }
 
-        if (t < 74.0) {
-          const arch: ArchKey =
-            archChoice !== 'auto' ? archChoice : t < 61.5 ? 'fp16' : t < 67.5 ? 'q4' : 'moe';
+        if (t < 116.0) {
+          const arch: ArchKey | null =
+            archChoice !== 'auto'
+              ? archChoice
+              : t < 95.0
+                ? null
+                : t < 102.0
+                  ? 'fp16'
+                  : t < 109.0
+                    ? 'q4'
+                    : 'moe';
           return (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
               <span className="text-[12px] text-stone-500 px-2">切换权重与架构：</span>
               {(
                 [
-                  ['fp16', '32B FP16 (64GB)'],
-                  ['q4', '32B Q4 (18GB)'],
-                  ['moe', '671B MoE (37B 激活)'],
+                  ['fp16', '32B 全精度 (FP16)'],
+                  ['q4', '32B 4-bit 量化'],
+                  ['moe', '671B 稀疏 MoE'],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -491,13 +661,15 @@ export function Ep05InteractiveCanvas({
         }
 
         const mode =
-          blindMode === 'auto'
-            ? t < 87.5
-              ? 'blind'
-              : t < 100.5
-                ? 'revealed'
-                : 'trunc'
-            : blindMode;
+          blindMode !== 'auto'
+            ? blindMode
+            : t < 130.0
+              ? null
+              : t < 144.0
+                ? 'blind'
+                : t < 158.0
+                  ? 'revealed'
+                  : 'trunc';
         return (
           <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
             <span className="text-[12px] text-stone-500 px-2">切换实验视角：</span>
@@ -529,7 +701,7 @@ export function Ep05InteractiveCanvas({
                   : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
               }`}
             >
-              2. 揭晓型号与账单
+              2. 翻牌揭晓型号与账单
             </button>
             <button
               type="button"
@@ -544,52 +716,50 @@ export function Ep05InteractiveCanvas({
                   : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
               }`}
             >
-              3. max_tokens=350 截断
+              3. 配额收紧截断演示
             </button>
           </div>
         );
       }}
       renderStage={(t, overrideProg, helpers) => {
         // ------------------------------------------------------------------
-        // ACT 1 (0 - 26.0s): BPE Tokenizer Comparison
+        // ACT 1 (0 - 42.0s): BPE Tokenizer Comparison
         // ------------------------------------------------------------------
         const tokActiveKey: TokenizerKey | null =
           tokChoice !== 'auto'
             ? tokChoice
-            : t < 9.0
+            : t < 14.0
               ? null
-              : t < 13.0
+              : t < 21.0
                 ? 'deepseek'
-                : t < 16.5
+                : t < 27.5
                   ? 'o200k'
                   : 'cl100k';
         const tokPhaseId =
           tokChoice !== 'auto'
-            ? 'run'
-            : t < 3.5
-              ? 'bridge'
-              : t < 9.0
-                ? 'setup'
-                : t < 20.5
-                  ? 'run'
+            ? tokChoice === 'deepseek'
+              ? 'deepseek'
+              : 'compare'
+            : t < 14.0
+              ? 'setup'
+              : t < 21.0
+                ? 'deepseek'
+                : t < 34.0
+                  ? 'compare'
                   : 'verdict';
 
-        const tokShowVerdict = tokChoice === 'auto' && t >= 20.5;
-        const dsRevealed =
-          tokChoice !== 'auto' ? true : t >= 9.0;
+        const tokShowVerdict = tokChoice === 'auto' && t >= 34.0;
+        const dsRevealed = tokChoice !== 'auto' ? true : t >= 14.0;
         const o200kRevealed =
-          tokChoice !== 'auto'
-            ? tokChoice === 'o200k' || tokChoice === 'cl100k'
-            : t >= 13.0;
-        const cl100kRevealed =
-          tokChoice !== 'auto' ? tokChoice === 'cl100k' : t >= 16.5;
+          tokChoice !== 'auto' ? tokChoice === 'o200k' || tokChoice === 'cl100k' : t >= 21.0;
+        const cl100kRevealed = tokChoice !== 'auto' ? tokChoice === 'cl100k' : t >= 27.5;
 
         const dsProgress =
           tokChoice !== 'auto'
             ? tokChoice === 'deepseek'
               ? Math.max(0.25, overrideProg)
               : 1
-            : easeOutCubic(seg(t, 9.0, 10.6));
+            : easeOutCubic(seg(t, 14.0, 16.0));
         const o200kProgress =
           tokChoice !== 'auto'
             ? tokChoice === 'o200k'
@@ -597,86 +767,78 @@ export function Ep05InteractiveCanvas({
               : tokChoice === 'cl100k'
                 ? 1
                 : 0
-            : easeOutCubic(seg(t, 13.0, 14.6));
+            : easeOutCubic(seg(t, 21.0, 23.0));
         const cl100kProgress =
           tokChoice !== 'auto'
             ? tokChoice === 'cl100k'
               ? Math.max(0.25, overrideProg)
               : 0
-            : easeOutCubic(seg(t, 16.5, 18.2));
+            : easeOutCubic(seg(t, 27.5, 29.8));
 
         // ------------------------------------------------------------------
-        // ACT 2 (26.0 - 52.0s): 24GB VRAM & KV Cache OOM
+        // ACT 2 (42.0 - 84.0s): 24GB VRAM & KV Cache OOM
         // ------------------------------------------------------------------
         const activeKvKey: KvLevelKey =
-          kvLevel !== 'auto' ? kvLevel : t < 36.5 ? '4k' : t < 40.5 ? '32k' : '128k';
+          kvLevel !== 'auto' ? kvLevel : t < 64.0 ? '4k' : t < 69.0 ? '32k' : '128k';
         const kvInfo = KV_CONTEXT_LEVELS[activeKvKey];
         const kvPhaseId =
           kvLevel !== 'auto'
-            ? activeKvKey
-            : t < 29.5
-              ? 'bridge'
-              : t < 36.5
+            ? kvLevel === '4k'
+              ? '4k'
+              : 'overflow'
+            : t < 54.0
+              ? 'setup'
+              : t < 64.0
                 ? '4k'
-                : t < 44.5
-                  ? activeKvKey
+                : t < 74.0
+                  ? 'overflow'
                   : 'callback';
 
         const animatedKvGb =
           kvLevel !== 'auto'
             ? lerp(0.5, kvInfo.kvGb, overrideProg)
-            : t < 36.5
-              ? lerp(0.2, 1.0, easeOutCubic(seg(t, 29.5, 31.2)))
-              : t < 40.5
-                ? lerp(1.0, 8.0, easeOutCubic(seg(t, 36.5, 38.2)))
-                : lerp(8.0, 32.0, easeOutCubic(seg(t, 40.5, 42.2)));
+            : t < 64.0
+              ? lerp(0.2, 1.0, easeOutCubic(seg(t, 54.0, 56.2)))
+              : t < 69.0
+                ? lerp(1.0, 8.0, easeOutCubic(seg(t, 64.0, 66.2)))
+                : lerp(8.0, 32.0, easeOutCubic(seg(t, 69.0, 71.5)));
 
         const kvWeightWidthPct = (18 / 50) * 100; // 36%
         const kvCacheWidthPct = Math.min(64, (animatedKvGb / 50) * 100); // max 32/50 = 64%
         const kvThresholdPct = (24 / 50) * 100; // 48%
         const kvOverflowGb = Math.max(0, kvInfo.totalGb - 24);
-        const ep02CallbackFocus = kvLevel === 'auto' && t >= 44.5;
+        const ep02CallbackFocus = kvLevel === 'auto' && t >= 74.0;
 
         // ------------------------------------------------------------------
-        // ACT 3 (52.0 - 74.0s): Bandwidth Bottleneck, Q4 & MoE
+        // ACT 3 (84.0 - 116.0s): Bandwidth Bottleneck, Q4 & MoE
         // ------------------------------------------------------------------
         const activeArchKey: ArchKey =
-          archChoice !== 'auto' ? archChoice : t < 61.5 ? 'fp16' : t < 67.5 ? 'q4' : 'moe';
+          archChoice !== 'auto' ? archChoice : t < 102.0 ? 'fp16' : t < 109.0 ? 'q4' : 'moe';
         const archCard = ARCH_PRESETS[activeArchKey];
         const archPhaseId =
-          archChoice !== 'auto'
-            ? activeArchKey
-            : t < 55.5
-              ? 'bridge'
-              : activeArchKey;
+          archChoice !== 'auto' ? activeArchKey : t < 95.0 ? 'setup' : activeArchKey;
 
         // ------------------------------------------------------------------
-        // ACT 4 (74.0 - 114.0s): Blind Test Q4 + max_tokens=350 Truncation
+        // ACT 4 (116.0 - 176.0s): Blind Test Q4 + max_tokens=350 Truncation
         // ------------------------------------------------------------------
-        const activeBlindMode =
-          blindMode === 'auto'
-            ? t < 87.5
+        const activeBlindMode: 'blind' | 'revealed' | 'trunc' =
+          blindMode !== 'auto'
+            ? blindMode
+            : t < 144.0
               ? 'blind'
-              : t < 100.5
+              : t < 158.0
                 ? 'revealed'
-                : 'trunc'
-            : blindMode;
+                : 'trunc';
         const blindRevealed = activeBlindMode !== 'blind';
         const blindPhaseId =
-          blindMode !== 'auto'
-            ? activeBlindMode
-            : t < 77.5
-              ? 'bridge'
-              : activeBlindMode;
+          blindMode !== 'auto' ? activeBlindMode : t < 130.0 ? 'setup' : activeBlindMode;
 
         const truncBarProgress =
-          blindMode === 'trunc'
-            ? overrideProg
-            : easeOutCubic(seg(t, 103.0, 107.5));
+          blindMode === 'trunc' ? overrideProg : easeOutCubic(seg(t, 160.0, 166.5));
         const truncTokensUsed = Math.round(348 * truncBarProgress);
         const truncBarWidthPct = (truncTokensUsed / 350) * 100;
         const truncOutcomeVisible =
-          blindMode === 'trunc' ? overrideProg >= 0.75 : t >= 107.5;
+          blindMode === 'trunc' ? overrideProg >= 0.75 : t >= 167.0;
 
         const { A, B, C } = BLIND_Q4_METRICS.bySlot;
         const blindCandidates = [
@@ -718,20 +880,37 @@ export function Ep05InteractiveCanvas({
         return (
           <div className="relative h-full w-full">
             {/* ACT 1: BPE Tokenizer Comparison */}
-            <ActTransitionLayer t={t} start={0} end={26.0}>
+            <ActTransitionLayer t={t} start={0} end={42.0}>
               {tokChoice === 'auto' && (
-                <ActBridgeCard
+                <ExperimentSetupBoard
                   t={t}
                   start={0}
-                  bridgeEnd={3.5}
-                  eyebrow="ACT 01 · 底层词表实测"
-                  fromHook="承接前 4 集 · 上层玩法都懂了，现在掀开黑盒：同样一段中文，词表账单为何能差一倍？"
-                  question="把同一段 69 字中文需求送进不同模型，会被切成多少个整数 Token？"
-                  setupChips={[
-                    '固定文本：69 字中文需求（01-tokenizer-moe.json）',
-                    '对比词表：DeepSeek vs o200k_base vs cl100k_base',
-                  ]}
+                  end={14.0}
+                  stepTimes={[0, 5.0, 9.5]}
+                  bridgeFrom="承接 EP 01–04 · 掀开底层计费黑盒"
+                  eyebrow="EXPERIMENT 05-A · SETUP"
+                  heading="先看懂词表怎么切分汉字，再比三套主流分词器的账单起点"
                   accent="amber"
+                  steps={[
+                    {
+                      title: 'STEP 01 · 承接前 4 集',
+                      subtitle: '为什么先查词表',
+                      body: '前面算了那么多 Token 账单，可模型底层根本不认识汉字，它只认切分后的整数编号——这第一关就决定了每轮对话的账单起点。',
+                      bullets: ['人类按“字数”读需求', '模型按 BPE 切出的整数 Token 计费'],
+                    },
+                    {
+                      title: 'STEP 02 · 实验设计',
+                      subtitle: '控制输入一字不改',
+                      body: '在 01-tokenizer-moe.json 里固定同一句 69 字中文工程需求，一字不改；接着分别送进三套代表性分词器（DeepSeek 词表、o200k_base、旧代 cl100k_base）。',
+                      bullets: ['固定文本：69 字中文需求 (zh-spec)', '三套词表同台切分对照'],
+                    },
+                    {
+                      title: 'STEP 03 · 观察指标',
+                      subtitle: '看清碎片倍率',
+                      body: '观察同一句话到底被拆成多少个 Token 碎片？为什么旧词表会让汉字退化成多字节碎片，把后续每轮的输入基数直接抬高近一倍？',
+                      bullets: ['主指标：总 Token 数与切片颗粒度', '对比基准：最少切分数记作 1.00×'],
+                    },
+                  ]}
                 />
               )}
 
@@ -748,10 +927,10 @@ export function Ep05InteractiveCanvas({
                   <div className="flex items-center gap-2.5">
                     <ExperimentPhaseBar
                       phases={[
-                        { id: 'bridge', label: '01 悬念', seekTo: 0.5 },
-                        { id: 'setup', label: '02 固定样本', seekTo: 4.5 },
-                        { id: 'run', label: '03 逐一实测', seekTo: 9.5 },
-                        { id: 'verdict', label: '04 总结桥接', seekTo: 21.0 },
+                        { id: 'setup', label: '01 实验设计', seekTo: 0.2 },
+                        { id: 'deepseek', label: '02 首轮切分', seekTo: 14.5 },
+                        { id: 'compare', label: '03 三套对比', seekTo: 21.5 },
+                        { id: 'verdict', label: '04 总结桥接', seekTo: 34.5 },
                       ]}
                       activePhaseId={tokPhaseId}
                       onSeekPhase={(sec) => {
@@ -814,7 +993,7 @@ export function Ep05InteractiveCanvas({
                           已锁定 {ZH_TOKENIZER_COUNTS.charCount} 字中文规格样本，待运行词表切分…
                         </div>
                         <p className="text-[12.5px] text-stone-400">
-                          先不预设任何数字，接下来依次送入 DeepSeek、o200k_base 与 cl100k_base 统计真实 Token 账单。
+                          先不预设任何数字，接下来依次送入 DeepSeek 词表、o200k_base 与 cl100k_base 统计真实 Token 账单。
                         </p>
                       </div>
                     )}
@@ -904,7 +1083,7 @@ export function Ep05InteractiveCanvas({
                 <div
                   className={`rounded-xl border px-4 py-2 text-[12.5px] flex items-center justify-between transition-colors ${
                     tokShowVerdict
-                      ? 'bg-amber-50 border-amber-200 text-amber-950 font-medium'
+                      ? 'bg-amber-50 border-amber-200 text-amber-950 font-medium ring-1 ring-amber-300/60'
                       : 'bg-stone-100 border-stone-200 text-stone-600'
                   }`}
                 >
@@ -915,7 +1094,7 @@ export function Ep05InteractiveCanvas({
                         <strong>+{ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%</strong>，直接放大每轮输入账单。
                       </span>
                       <span className="font-mono text-[12px] text-amber-800 shrink-0 ml-3">
-                        → 词表决定了 Token 数量——当它们堆成 32K、128K 送进显卡，显存里装的到底是什么？
+                        → 堆成 32K、128K 送进显卡时，显存里装的到底是什么？
                       </span>
                     </>
                   ) : (
@@ -928,20 +1107,37 @@ export function Ep05InteractiveCanvas({
             </ActTransitionLayer>
 
             {/* ACT 2: 24GB VRAM & KV Cache OOM */}
-            <ActTransitionLayer t={t} start={26.0} end={52.0}>
+            <ActTransitionLayer t={t} start={42.0} end={84.0}>
               {kvLevel === 'auto' && (
-                <ActBridgeCard
+                <ExperimentSetupBoard
                   t={t}
-                  start={26.0}
-                  bridgeEnd={29.5}
-                  eyebrow="ACT 02 · 显存与 KV CACHE"
-                  fromHook="承接词表与 Token 数量 · 24GB 单卡装下 18GB 模型权重后只剩 6GB 灶台"
-                  question="当上下文从 4K 拉长到 32K、128K，动态增长的 KV Cache 会把单卡撑成什么样？"
-                  setupChips={[
-                    '固定模型：32B Q4（权重固定 18.0 GB）',
-                    '显卡上限：24 GB 单卡显存',
-                  ]}
+                  start={42.0}
+                  end={54.0}
+                  stepTimes={[42.0, 46.0, 50.0]}
+                  bridgeFrom="承接词表切分 · 当上万个 Token 送进显卡"
+                  eyebrow="EXPERIMENT 05-B · SETUP"
+                  heading="先定好 24GB 显卡台面，再看上下文拉长时谁先撑爆显存"
                   accent="blue"
+                  steps={[
+                    {
+                      title: 'STEP 01 · 提出问题',
+                      subtitle: '为什么长对话会崩',
+                      body: '知道了词表会把对话变成成千上万个 Token；当 32K、128K 送进显卡时，为什么单张 24GB 显卡会突然崩溃，而 EP 02 前缀缓存又是靠显卡里的什么东西打 1 折的？',
+                      bullets: ['单卡明明装得下模型，长对话却会 OOM', '前缀缓存打 1 折的物理载体就在其中'],
+                    },
+                    {
+                      title: 'STEP 02 · 硬件台面',
+                      subtitle: '固定权重与剩余空位',
+                      body: '先定好硬件台面：一张常见 24GB 消费级显卡，先搬进一套 32B Q4 模型固定权重（占死 18.0 GB），灶台上只剩 6.0 GB 空位；接着把上下文依次拉到 4K、32K、128K。',
+                      bullets: ['固定权重：32B Q4 占死 18.0 GB', '灶台空位：仅剩 6.0 GB 给对话状态'],
+                    },
+                    {
+                      title: 'STEP 03 · 观察指标',
+                      subtitle: '紧盯 24GB 红线',
+                      body: '在 50 GB 满量程比例刻度上，观察动态膨胀的 KV Cache 何时冲破 24 GB 红线，并在最后回扣 EP 02 前缀缓存的物理真身。',
+                      bullets: ['加压挡位：4K → 32K → 128K', '临界红线：24.0 GB 单卡显存上限'],
+                    },
+                  ]}
                 />
               )}
 
@@ -958,11 +1154,10 @@ export function Ep05InteractiveCanvas({
                   <div className="flex items-center gap-2.5">
                     <ExperimentPhaseBar
                       phases={[
-                        { id: 'bridge', label: '01 悬念', seekTo: 26.5 },
-                        { id: '4k', label: '02 4K 安全', seekTo: 30.0 },
-                        { id: '32k', label: '03 32K 越线', seekTo: 37.5 },
-                        { id: '128k', label: '04 128K 爆表', seekTo: 41.5 },
-                        { id: 'callback', label: '05 回扣 EP02', seekTo: 45.0 },
+                        { id: 'setup', label: '01 实验设计', seekTo: 42.5 },
+                        { id: '4k', label: '02 短上下文', seekTo: 54.5 },
+                        { id: 'overflow', label: '03 长上下文加压', seekTo: 64.5 },
+                        { id: 'callback', label: '04 回扣前缀缓存', seekTo: 74.5 },
                       ]}
                       activePhaseId={kvPhaseId}
                       onSeekPhase={(sec) => {
@@ -1023,9 +1218,7 @@ export function Ep05InteractiveCanvas({
                           kvInfo.ok ? 'bg-emerald-600' : 'bg-rose-600'
                         }`}
                       >
-                        {kvCacheWidthPct >= 5
-                          ? `+${animatedKvGb.toFixed(1)}G KV`
-                          : ''}
+                        {kvCacheWidthPct >= 5 ? `+${animatedKvGb.toFixed(1)}G KV` : ''}
                       </div>
                       {!kvInfo.ok && (
                         <div className="ml-auto px-3 flex items-center gap-1 font-mono text-[11.5px] font-bold text-rose-700 bg-rose-50/90 shrink-0">
@@ -1089,17 +1282,37 @@ export function Ep05InteractiveCanvas({
             </ActTransitionLayer>
 
             {/* ACT 3: Bandwidth Bottleneck, Q4 & MoE */}
-            <ActTransitionLayer t={t} start={52.0} end={74.0}>
+            <ActTransitionLayer t={t} start={84.0} end={116.0}>
               {archChoice === 'auto' && (
-                <ActBridgeCard
+                <ExperimentSetupBoard
                   t={t}
-                  start={52.0}
-                  bridgeEnd={55.5}
-                  eyebrow="ACT 03 · 带宽瓶颈与 MOE"
-                  fromHook="显存容量决定装不装得下；而每吐 1 个字的快慢，卡在另一条瓶颈"
-                  question="为什么同样 32B 模型 Q4 比 FP16 快得多，而 671B 参数的 MoE 反而也能飞快吐字？"
-                  setupChips={['公式：TPS ≈ 显存带宽 ÷ 单 Token 激活权重']}
+                  start={84.0}
+                  end={95.0}
+                  stepTimes={[84.0, 88.0, 91.5]}
+                  bridgeFrom="承接显存容量 · 装得下之后比吐字快慢"
+                  eyebrow="EXPERIMENT 05-C · SETUP"
+                  heading="先看清显存带宽这道传菜通道，再对比三种架构的搬运成本"
                   accent="emerald"
+                  steps={[
+                    {
+                      title: 'STEP 01 · 速度瓶颈',
+                      subtitle: '卡在显存带宽',
+                      body: '装得下之后，为什么有的大模型每秒吐 60 字，有的卡成幻灯片？答案卡在“显存带宽”这条传菜通道——每吐 1 个字都要重读全部激活权重。',
+                      bullets: ['公式：TPS ≈ 显存带宽 ÷ 单字激活权重', '搬运量越小，吐字速度越快'],
+                    },
+                    {
+                      title: 'STEP 02 · 三种方案',
+                      subtitle: '同台对照架构差异',
+                      body: '同样看三种架构方案：32B FP16 全精度、32B Q4 量化，以及总参数高达 671B 但每次只唤醒 37B 的稀疏 MoE。',
+                      bullets: ['32B 全精度 (FP16) vs 32B 4-bit 量化', '671B 稀疏 MoE (37B Active)'],
+                    },
+                    {
+                      title: 'STEP 03 · 观察指标',
+                      subtitle: '每吐 1 字搬多少 GB',
+                      body: '对比每吐 1 个字需要从显存搬运多少 GB 权重，看懂为什么量化能提速约 3.5 倍，以及超大总参数的 MoE 为何依然飞快。',
+                      bullets: ['对比一：部署所需的总驻留权重', '对比二：每吐 1 个字的单字激活搬运量'],
+                    },
+                  ]}
                 />
               )}
 
@@ -1116,10 +1329,10 @@ export function Ep05InteractiveCanvas({
                   <div className="flex items-center gap-2.5">
                     <ExperimentPhaseBar
                       phases={[
-                        { id: 'bridge', label: '01 悬念', seekTo: 52.5 },
-                        { id: 'fp16', label: '02 FP16 64GB', seekTo: 56.5 },
-                        { id: 'q4', label: '03 Q4 18GB', seekTo: 62.5 },
-                        { id: 'moe', label: '04 671B MoE', seekTo: 68.5 },
+                        { id: 'setup', label: '01 实验设计', seekTo: 84.5 },
+                        { id: 'fp16', label: '02 全精度基准', seekTo: 95.5 },
+                        { id: 'q4', label: '03 量化减负', seekTo: 102.5 },
+                        { id: 'moe', label: '04 稀疏激活', seekTo: 109.5 },
                       ]}
                       activePhaseId={archPhaseId}
                       onSeekPhase={(sec) => {
@@ -1136,9 +1349,9 @@ export function Ep05InteractiveCanvas({
                 <div className="grid grid-cols-3 gap-4 flex-1 min-h-0">
                   {(
                     [
-                      ['fp16', ARCH_PRESETS.fp16, 55.5, 57.0],
-                      ['q4', ARCH_PRESETS.q4, 61.5, 63.0],
-                      ['moe', ARCH_PRESETS.moe, 67.5, 69.0],
+                      ['fp16', ARCH_PRESETS.fp16, 95.0, 97.2],
+                      ['q4', ARCH_PRESETS.q4, 102.0, 104.2],
+                      ['moe', ARCH_PRESETS.moe, 109.0, 111.2],
                     ] as const
                   ).map(([id, item, animStart, animEnd]) => {
                     const selected = activeArchKey === id;
@@ -1224,20 +1437,37 @@ export function Ep05InteractiveCanvas({
             </ActTransitionLayer>
 
             {/* ACT 4: True Unspoiled Blind Test Q4 + max_tokens=350 Truncation */}
-            <ActTransitionLayer t={t} start={74.0} end={114.0} isLast>
+            <ActTransitionLayer t={t} start={116.0} end={176.0} isLast>
               {blindMode === 'auto' && (
-                <ActBridgeCard
+                <ExperimentSetupBoard
                   t={t}
-                  start={74.0}
-                  bridgeEnd={77.5}
-                  eyebrow="ACT 04 · 思考配额与真实盲测"
-                  fromHook="输入词表与生成带宽都看清了，但输出端还藏着一笔隐形账单——思考 Token"
-                  question="先别看模型名称和费用，只看 3 份匿名作答：你能挑出谁对谁省吗？"
-                  setupChips={[
-                    '考题：Node V8 async finally 微任务顺序',
-                    '盲测锁：隐藏模型型号、思考 Token 与费用',
-                  ]}
+                  start={116.0}
+                  end={130.0}
+                  stepTimes={[116.0, 121.0, 125.5]}
+                  bridgeFrom="承接输入与生成 · 揭开输出端的隐藏账单"
+                  eyebrow="EXPERIMENT 05-D · SETUP"
+                  heading="先搭一场零剧透的真实盲测，再看收紧输出配额会发生什么"
                   accent="rose"
+                  steps={[
+                    {
+                      title: 'STEP 01 · 隐形暗账',
+                      subtitle: '后台思考草稿也在计费',
+                      body: '输入词表与生成带宽都看清了，但输出端还有一笔很多新手根本看不见的暗账——模型答题前在后台写的“隐藏思考草稿”。',
+                      bullets: ['可见正文只是输出 Token 的一部分', '后台思考草稿同样计费并消耗输出额度'],
+                    },
+                    {
+                      title: 'STEP 02 · 盲测设计',
+                      subtitle: '型号、草稿与价签全锁死',
+                      body: '先搭一场完全公平的真实盲测：同一道 Node V8 事件循环代码题（async finally 微任务顺序），匿名给出 A / B / C 三个候选槽位，先把模型型号、思考 Token 和价签全锁死。',
+                      bullets: ['考题：Node V8 async finally 微任务顺序', '盲测锁定：仅可见输出字数与顺序答案'],
+                    },
+                    {
+                      title: 'STEP 03 · 两重看点',
+                      subtitle: '先盲猜，再测配额截断',
+                      body: '请你只看各候选的输出字数与顺序答案，先猜猜谁对、谁最省？再等翻牌揭晓，最后看把 max_tokens 卡死在 350 会发生什么！',
+                      bullets: ['第一轮：零剧透盲测竞猜 + 翻牌核账', '第二轮：配额卡死 350 触发截断演示'],
+                    },
+                  ]}
                 />
               )}
 
@@ -1245,25 +1475,27 @@ export function Ep05InteractiveCanvas({
                 <div className="flex items-end justify-between border-b border-stone-200 pb-2">
                   <div>
                     <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                      {blindRevealed
-                        ? 'EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 V8 微任务实测 1→2→4→5→6→3:Y) & REASONING 预算'
-                        : 'EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 NODE V8 微任务盲测 · 型号与答案已锁定)'}
+                      {activeBlindMode === 'trunc'
+                        ? 'EXPERIMENT 05-D · MAX_TOKENS = 350 配额收紧截断演示'
+                        : blindRevealed
+                          ? 'EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 V8 微任务实测 1→2→4→5→6→3:Y) & REASONING 预算'
+                          : 'EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 NODE V8 微任务盲测 · 型号与答案已锁定)'}
                     </div>
                     <h2 className="text-[22px] font-bold text-stone-900 mt-0.5">
                       {activeBlindMode === 'trunc'
                         ? '警惕 max_tokens 陷阱：思考 Token 会先耗尽输出配额'
                         : blindRevealed
                           ? '短答案未必对、隐藏思考未必省：揭开盲测滤镜与推理税'
-                          : '先看 3 份匿名作答：长篇详述 vs 极简输出，谁对谁省？'}
+                          : '先看 3 份匿名作答：输出字数与顺序不同，你猜谁对谁省？'}
                     </h2>
                   </div>
                   <div className="flex items-center gap-2">
                     <ExperimentPhaseBar
                       phases={[
-                        { id: 'bridge', label: '01 悬念', seekTo: 74.5 },
-                        { id: 'blind', label: '02 匿名盲测', seekTo: 78.5 },
-                        { id: 'revealed', label: '03 揭晓账单', seekTo: 88.5 },
-                        { id: 'trunc', label: '04 350 截断', seekTo: 101.0 },
+                        { id: 'setup', label: '01 实验设计', seekTo: 116.5 },
+                        { id: 'blind', label: '02 匿名盲测', seekTo: 130.5 },
+                        { id: 'revealed', label: '03 翻牌揭晓', seekTo: 144.5 },
+                        { id: 'trunc', label: '04 配额截断', seekTo: 158.5 },
                       ]}
                       activePhaseId={blindPhaseId}
                       onSeekPhase={(sec) => {
@@ -1310,7 +1542,7 @@ export function Ep05InteractiveCanvas({
                       {blindCandidates.map((cand) => (
                         <div
                           key={cand.slot}
-                          className={`rounded-2xl border p-4 flex flex-col justify-between transition-all ${
+                          className={`rounded-2xl border p-3.5 flex flex-col justify-between transition-all ${
                             blindRevealed && cand.winner
                               ? 'bg-emerald-50/70 border-emerald-500 shadow-md'
                               : blindRevealed && !cand.isCorrect
@@ -1329,11 +1561,15 @@ export function Ep05InteractiveCanvas({
                                 ) : (
                                   <EyeOff className="w-3.5 h-3.5 text-stone-400" />
                                 )}
-                                {blindRevealed ? (cand.isCorrect ? '已揭晓 · 答对' : '已揭晓 · 答错') : '盲测隐藏模型'}
+                                {blindRevealed
+                                  ? cand.isCorrect
+                                    ? '已揭晓 · 答对'
+                                    : '已揭晓 · 答错'
+                                  : '盲测隐藏模型'}
                               </span>
                             </div>
 
-                            <div className="text-[15px] font-bold text-stone-900">
+                            <div className="text-[14.5px] font-bold text-stone-900">
                               {blindRevealed ? cand.model : '模型型号已隐藏（仅看作答特征）'}
                             </div>
 
@@ -1361,7 +1597,7 @@ export function Ep05InteractiveCanvas({
                             </div>
                           </div>
 
-                          <div className="pt-2.5 border-t border-stone-200 text-[12.5px] leading-relaxed">
+                          <div className="pt-2 border-t border-stone-200 text-[12px] leading-relaxed">
                             {blindRevealed ? (
                               <span className="text-stone-700">{cand.verdict}</span>
                             ) : (
@@ -1390,9 +1626,15 @@ export function Ep05InteractiveCanvas({
 
                         <div className="space-y-2">
                           <div className="flex justify-between text-[12.5px] font-mono">
-                            <span>既然隐藏思考占这么多 Token，如果把 max_tokens 设死为 350 会怎样？</span>
-                            <span className={truncOutcomeVisible ? 'text-rose-400 font-bold' : 'text-stone-400'}>
-                              {truncOutcomeVisible ? 'finish_reason: "length"' : `${truncTokensUsed} / 350`}
+                            <span>把 max_tokens 卡死在 350 并开启高思考，输出配额会怎么被吃掉？</span>
+                            <span
+                              className={
+                                truncOutcomeVisible ? 'text-rose-400 font-bold' : 'text-stone-400'
+                              }
+                            >
+                              {truncOutcomeVisible
+                                ? 'finish_reason: "length"'
+                                : `${truncTokensUsed} / 350`}
                             </span>
                           </div>
                           <div className="h-9 rounded-xl bg-stone-800 overflow-hidden flex border border-stone-700">
@@ -1400,7 +1642,9 @@ export function Ep05InteractiveCanvas({
                               style={{ width: `${truncBarWidthPct}%` }}
                               className="bg-amber-600 text-white font-mono text-[12px] font-bold flex items-center justify-center whitespace-nowrap overflow-hidden"
                             >
-                              {truncTokensUsed >= 40 ? `内部推理已占 ${truncTokensUsed} / 350 tokens` : ''}
+                              {truncTokensUsed >= 40
+                                ? `内部推理已占 ${truncTokensUsed} / 350 tokens`
+                                : ''}
                             </div>
                           </div>
                         </div>
@@ -1413,14 +1657,14 @@ export function Ep05InteractiveCanvas({
                           }`}
                         >
                           {truncOutcomeVisible ? (
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between gap-2">
                               <span>{`{ "finish_reason": "length", "reasoning_tokens": 348, "content": "" }`}</span>
-                              <span className="px-2 py-0.5 rounded bg-rose-700 text-white text-[11px] font-bold">
+                              <span className="px-2 py-0.5 rounded bg-rose-700 text-white text-[11px] font-bold shrink-0">
                                 正文完全为空
                               </span>
                             </div>
                           ) : (
-                            <span>内部 reasoning_tokens 正在高速消耗输出预算，尚未开始吐出可见正文…</span>
+                            <span>内部 reasoning_tokens 正在消耗输出配额，尚未开始吐出可见正文…</span>
                           )}
                         </div>
 
@@ -1435,8 +1679,8 @@ export function Ep05InteractiveCanvas({
                     <div
                       className={`col-span-5 rounded-2xl bg-stone-900 text-stone-50 p-5 flex flex-col justify-between border transition-all duration-300 ${
                         truncOutcomeVisible
-                          ? 'border-emerald-500/70 opacity-100 shadow-md'
-                          : 'border-stone-700 opacity-60'
+                          ? 'border-emerald-500/80 opacity-100 shadow-md ring-1 ring-emerald-500/30'
+                          : 'border-stone-700 opacity-65'
                       }`}
                     >
                       <div className="space-y-2.5">

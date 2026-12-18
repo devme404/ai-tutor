@@ -46,11 +46,11 @@ export const EPISODES: EpisodeCatalogItem[] = [
       {
         id: 'live',
         start: 0,
-        end: 26.0,
+        end: 44.0,
         label: '01 人工复制 vs Agent 闭环',
         labId: 'opencode',
         summary:
-          '开篇实验对比同一道 Node 登录测试报错：网页聊天框无法运行命令只能充当人肉搬运工，而本地 Coding Agent（`OpenCode` + `deepseek-flash`）自动跑单测、定位源码、改 3 行并一次跑绿 `3/3 PASS`。',
+          '先搭建同一道 Node 登录测试报错实验条件：网页聊天框无法运行命令只能充当人肉搬运工，再验证本地 Coding Agent（`OpenCode` + `deepseek-flash`）自动跑单测、定位源码、改 3 行并一次跑绿 `3/3 PASS`。',
         bullets: [
           '实验对照：网页聊天只能给建议，真正修改并执行 `npm test` 的闭环在终端内自动完成。',
           '实录 `03-harness-opencode.json` 第 `#5` 步发现失败、`#10` 局部改 3 行、`#12/#13` 确认 `3/3 PASS`，全程 14 步仅 `33,918 tokens`（`$0.0013`）。',
@@ -58,8 +58,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'harness',
-        start: 26.0,
-        end: 48.0,
+        start: 44.0,
+        end: 78.0,
         label: '02 while 循环骨架',
         labId: 'opencode',
         summary:
@@ -70,8 +70,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'mystery',
-        start: 48.0,
-        end: 72.0,
+        start: 78.0,
+        end: 122.0,
         label: '03 成本差异与 6 集路线',
         labId: 'cost',
         summary:
@@ -82,8 +82,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'map',
-        start: 72.0,
-        end: 84.0,
+        start: 122.0,
+        end: 140.0,
         label: '04 本集小结',
         labId: 'map',
         summary:
@@ -136,7 +136,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
       {
         id: 'ledger',
         start: 0,
-        end: 26.0,
+        end: 42.0,
         label: '01 多轮重发',
         labId: 'cost',
         summary:
@@ -148,20 +148,20 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'dilution',
-        start: 26.0,
-        end: 54.0,
+        start: 42.0,
+        end: 88.0,
         label: '02 噪声与推理',
         labId: 'noise',
         summary:
-          '控制变量对照（`02-noise-dilution.json`）：Clean 组只发 2 个核心文件与 3 行报错（`443t`），仅 179 步思考、3.27 秒（`$0.000547`）；混入 90 条无关 `npm warn` 与错误历史后，Softmax 注意力被挤薄，Noisy 组输入 `8,398t`、思考暴增至 1,280 步（`7.1×`）。',
+          '先立好控制变量对照（`02-noise-dilution.json`）：Clean 组只发 2 个核心文件与 3 行报错（`443t`），仅 179 步思考、3.27 秒（`$0.000547`）；再验证混入 90 条无关 `npm warn` 与错误历史后的 Noisy 组，Softmax 注意力被挤薄，输入涨至 `8,398t`、思考暴增至 1,280 步（`7.1×`）。',
         bullets: [
           'Noisy 组耗时升至 8.38 秒；哪怕实录里命中了 `97.5%` 缓存，总价仍涨到 `4.3×`。',
         ],
       },
       {
         id: 'cache',
-        start: 54.0,
-        end: 86.0,
+        start: 88.0,
+        end: 140.0,
         label: '03 前缀缓存',
         labId: 'cache',
         summary:
@@ -172,8 +172,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'end',
-        start: 86.0,
-        end: 96.0,
+        start: 140.0,
+        end: 156.0,
         label: '04 本集小结',
         labId: 'quiz',
         summary:
@@ -226,19 +226,19 @@ export const EPISODES: EpisodeCatalogItem[] = [
       {
         id: 'guard',
         start: 0,
-        end: 28.0,
+        end: 46.0,
         label: '01 输出截断护栏',
         labId: 'mini',
         summary:
-          '实测 `03-mini-agent`：无护栏裸跑把 `22,748` 字符 `[DEBUG]` 日志全塞入 `messages[]`，4 轮耗 `30,543t`（`$0.003735`）；外加 10 行护栏（头 5 行 + 尾 20 行截断 + `cwd` 锁 + 步数限制）后，单次输出压至 `1,292` 字符，7 轮仅耗 `11,524t`（`$0.001692`，省 `62%`）。',
+          '先搭建 `03-mini-agent` 无护栏裸跑对照：把 `22,748` 字符 `[DEBUG]` 日志全塞入 `messages[]`，4 轮耗 `30,543t`（`$0.003735`）；再验证外加 10 行护栏（头 5 行 + 尾 20 行截断 + `cwd` 锁 + 步数限制）后，单次输出压至 `1,292` 字符，7 轮仅耗 `11,524t`（`$0.001692`，省 `62%`）。',
         bullets: [
           '护栏把多轮长日志挡在 `messages[]` 之外，跑得更久反而省下 62% 上下文账单。',
         ],
       },
       {
         id: 'mcp',
-        start: 28.0,
-        end: 56.0,
+        start: 46.0,
+        end: 90.0,
         label: '02 Harness 开销与局部补丁',
         labId: 'harness',
         summary:
@@ -249,8 +249,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'ladder',
-        start: 56.0,
-        end: 82.0,
+        start: 90.0,
+        end: 132.0,
         label: '03 工具阶梯与检索边界',
         labId: 'search',
         summary:
@@ -261,8 +261,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'gui',
-        start: 82.0,
-        end: 108.0,
+        start: 132.0,
+        end: 172.0,
         label: '04 安全边界与 GUI 误点',
         labId: 'cu',
         summary:
@@ -315,19 +315,19 @@ export const EPISODES: EpisodeCatalogItem[] = [
       {
         id: 'eval',
         start: 0,
-        end: 30.0,
+        end: 48.0,
         label: '01 批量看图评测',
         labId: 'vision',
         summary:
-          '承接 EP 03：用“15 张脱敏截图 + 5 类英文枚举与 `has_secret` 真值表 + 严格 `JSON.parse()` 硬判分”替代肉眼抽查。v1 漏写禁代码块规则导致 13 张被围栏拒收仅 `2/15` 通过；补齐 3 行硬约束后 v2 达到 `15/15`（费用反降至 `$0.0079`）。',
+          '承接 EP 03：先搭建“15 张脱敏截图 + 5 类英文枚举与 `has_secret` 真值表 + 严格 `JSON.parse()` 硬判分”评测基准，再验证 v1 漏写禁代码块规则导致 13 张被围栏拒收仅 `2/15` 通过，补齐 3 行硬约束后 v2 达到 `15/15`（费用反降至 `$0.0079`）。',
         bullets: [
           '注意边界：`#03` 报错截图含假密钥时，须在 Schema 中显式约束 `has_secret` 布尔字段边界与 `other` 兜底。',
         ],
       },
       {
         id: 'codevis',
-        start: 30.0,
-        end: 54.0,
+        start: 48.0,
+        end: 86.0,
         label: '02 代码驱动可视化',
         labId: 'visual',
         summary:
@@ -338,8 +338,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'workflow',
-        start: 54.0,
-        end: 78.0,
+        start: 86.0,
+        end: 128.0,
         label: '03 确定性 Workflow',
         labId: 'workflow',
         summary:
@@ -350,8 +350,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'end',
-        start: 78.0,
-        end: 92.0,
+        start: 128.0,
+        end: 148.0,
         label: '04 本集小结',
         labId: 'quiz',
         summary:
@@ -403,7 +403,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
       {
         id: 'bpe',
         start: 0,
-        end: 26.0,
+        end: 42.0,
         label: '01 词表与 Token 倍率',
         labId: 'tok',
         summary:
@@ -414,8 +414,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'oom',
-        start: 26.0,
-        end: 52.0,
+        start: 42.0,
+        end: 84.0,
         label: '02 显存与 KV Cache 爆表',
         labId: 'moe',
         summary:
@@ -426,8 +426,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'gpu',
-        start: 52.0,
-        end: 74.0,
+        start: 84.0,
+        end: 116.0,
         label: '03 带宽瓶颈与 MoE 激活',
         labId: 'moe',
         summary:
@@ -438,8 +438,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'blind',
-        start: 74.0,
-        end: 114.0,
+        start: 116.0,
+        end: 176.0,
         label: '04 Reasoning 与盲测揭晓',
         labId: 'blind',
         summary:
@@ -492,7 +492,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
       {
         id: 'race',
         start: 0,
-        end: 28.0,
+        end: 46.0,
         label: '01 揭晓 63× 与 SPEC 切片',
         labId: 'race',
         summary:
@@ -503,8 +503,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'verify',
-        start: 28.0,
-        end: 54.0,
+        start: 46.0,
+        end: 86.0,
         label: '02 概率衰减与 Diff 找错',
         labId: 'verify',
         summary:
@@ -515,8 +515,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'starter',
-        start: 54.0,
-        end: 76.0,
+        start: 86.0,
+        end: 118.0,
         label: '03 AGENTS.md 与 30s 审查',
         labId: 'starter',
         summary:
@@ -527,8 +527,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'tier',
-        start: 76.0,
-        end: 94.0,
+        start: 118.0,
+        end: 146.0,
         label: '04 实战模型路由清单',
         labId: 'race',
         summary:
@@ -539,8 +539,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'finale',
-        start: 94.0,
-        end: 112.0,
+        start: 146.0,
+        end: 170.0,
         label: '05 3 选 1 实战与收官',
         labId: 'missions',
         summary:
