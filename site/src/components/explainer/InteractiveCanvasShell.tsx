@@ -30,6 +30,13 @@ export interface CanvasStageHelpers {
   triggerOverride: () => void;
 }
 
+export interface CaptionObject {
+  main: string;
+  tag?: string;
+}
+
+export type CanvasCaption = string | CaptionObject | null;
+
 interface InteractiveCanvasShellProps {
   chapterCode: string;
   chapterTitle: string;
@@ -39,7 +46,8 @@ interface InteractiveCanvasShellProps {
   initialTimeSec?: number;
   initialPaused?: boolean;
   initialLabTabId?: string;
-  getCaption: (t: number) => string;
+  fullBleedStage?: boolean;
+  getCaption: (t: number) => CanvasCaption;
   hasOverride?: boolean;
   onClearOverrides?: () => void;
   overrideResetTrigger?: number;
@@ -75,6 +83,7 @@ export function InteractiveCanvasShell({
   initialTimeSec,
   initialPaused,
   initialLabTabId,
+  fullBleedStage = false,
   getCaption,
   hasOverride = false,
   onClearOverrides,
@@ -91,6 +100,7 @@ export function InteractiveCanvasShell({
   onOpenHandbook,
 }: InteractiveCanvasShellProps) {
   const [playing, setPlaying] = useState(!initialPaused);
+  const [speed, setSpeed] = useState<0.75 | 1 | 1.5>(1);
   const [currentTime, setCurrentTime] = useState(() =>
     typeof initialTimeSec === 'number' && initialTimeSec >= 0 && initialTimeSec <= duration
       ? initialTimeSec
@@ -162,7 +172,7 @@ export function InteractiveCanvasShell({
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - lastTs) / 1000);
       lastTs = now;
-      const next = Math.min(duration, timeRef.current + dt);
+      const next = Math.min(duration, timeRef.current + dt * speed);
       setCurrentTime(next);
       if (!readMarkedRef.current && next >= duration * 0.85) {
         readMarkedRef.current = true;
@@ -176,7 +186,7 @@ export function InteractiveCanvasShell({
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, modalOpen, duration, chapterSlug, onMarkChapterRead]);
+  }, [playing, speed, modalOpen, duration, chapterSlug, onMarkChapterRead]);
 
   // Smooth 950ms transition when the user toggles any on-canvas variable control
   useEffect(() => {
@@ -395,7 +405,13 @@ export function InteractiveCanvasShell({
             </header>
 
             {/* Primary Stage Content */}
-            <main className="absolute inset-x-10 top-[74px] bottom-[134px] z-10 overflow-hidden">
+            <main
+              className={
+                fullBleedStage
+                  ? 'absolute inset-0 z-10 overflow-hidden'
+                  : 'absolute inset-x-10 top-[74px] bottom-[134px] z-10 overflow-hidden'
+              }
+            >
               {renderStage(currentTime, overrideProg, helpers)}
             </main>
 
@@ -407,11 +423,18 @@ export function InteractiveCanvasShell({
             )}
 
             {/* Single Lower-Third Engineering Caption */}
-            <footer className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[960px] w-fit">
-              <div className="px-5 py-2 rounded-full bg-white/95 backdrop-blur border border-stone-200/90 shadow-sm text-[14px] leading-snug text-stone-800 font-medium text-center">
-                {caption}
-              </div>
-            </footer>
+            {caption !== null && (
+              <footer className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[1040px] w-fit">
+                <div className="inline-flex items-center gap-3 px-5 py-2 rounded-full bg-white/95 backdrop-blur border border-stone-200/90 shadow-sm text-[14px] leading-snug text-stone-800 font-medium text-center">
+                  <span>{typeof caption === 'string' ? caption : caption.main}</span>
+                  {typeof caption !== 'string' && caption.tag && (
+                    <span className="shrink-0 rounded-md bg-stone-900 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300">
+                      {caption.tag}
+                    </span>
+                  )}
+                </div>
+              </footer>
+            )}
           </div>
         </div>
       </div>
@@ -433,6 +456,25 @@ export function InteractiveCanvasShell({
         >
           {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
         </button>
+
+        {/* Playback Speed Selector */}
+        <div className="hidden sm:inline-flex items-center rounded-lg border border-stone-200 bg-stone-50 p-0.5 text-[11px] font-bold shrink-0">
+          {([0.75, 1, 1.5] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setSpeed(s)}
+              className={`rounded-md px-1.5 py-0.5 transition-colors cursor-pointer ${
+                speed === s
+                  ? 'bg-white text-stone-900 shadow-2xs'
+                  : 'text-stone-500 hover:text-stone-900'
+              }`}
+              title={`播放速度 ${s}x`}
+            >
+              {s}x
+            </button>
+          ))}
+        </div>
 
         {/* Act Pills */}
         <div className="hidden md:flex items-center gap-1.5 shrink-0">

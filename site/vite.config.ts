@@ -14,4 +14,38 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/')) {
+            return 'vendor-react';
+          }
+          if (id.includes('/node_modules/lucide-react/')) {
+            return 'vendor-icons';
+          }
+          if (
+            id.includes('/node_modules/react-markdown/') ||
+            id.includes('/node_modules/@mdx-js/') ||
+            id.includes('/node_modules/remark-') ||
+            id.includes('/node_modules/micromark') ||
+            id.includes('/node_modules/mdast-') ||
+            id.includes('/node_modules/hast-') ||
+            id.includes('/node_modules/unified/')
+          ) {
+            return 'vendor-markdown';
+          }
+          if (id.includes('/src/fixtures/')) {
+            if (id.includes('04-vibe-disaster') || id.includes('04-spec-success')) {
+              return 'fixtures-ep06';
+            }
+            if (id.includes('03-')) {
+              return 'fixtures-ep03';
+            }
+            return 'fixtures-core';
+          }
+        },
+      },
+    },
+  },
 });
