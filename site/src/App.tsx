@@ -16,6 +16,7 @@ import {
   Menu,
   Terminal,
   Type,
+  Wrench,
   X,
 } from 'lucide-react';
 import { isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -30,6 +31,7 @@ import { shouldAutoOpenModal } from './components/CompareModal.tsx';
 import { CostSimulator } from './components/CostSimulator.tsx';
 import { EcosystemRadar } from './components/EcosystemRadar.tsx';
 import { GuidedTheater } from './components/GuidedTheater.tsx';
+import { TheaterEntryContext } from './components/explainer/InteractiveCanvasShell.tsx';
 import { LlmEvolutionTimeline } from './components/LlmEvolutionTimeline.tsx';
 import { SceneIndexModal } from './components/SceneIndexModal.tsx';
 import { StarterKitPanel } from './components/StarterKitPanel.tsx';
@@ -192,6 +194,9 @@ export function App() {
       return [];
     }
   });
+  const [hasStartedTheater, setHasStartedTheater] = useState<boolean>(() =>
+    Boolean(initialRoute.filmTimeSec > 0 || initialRoute.labTabId || readSlugs.length > 0),
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -414,51 +419,53 @@ export function App() {
           )}
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSceneIndexOpen(true)}
-              className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-bold whitespace-nowrap text-stone-700 transition hover:bg-stone-100"
-              title="搜索与快捷跳转全课程章节与实验 (⌘K / Ctrl+K)"
-            >
-              <Compass className="h-3.5 w-3.5 text-blue-600" />
-              <span className="hidden sm:inline">课程索引</span>
-              <kbd className="hidden rounded border border-stone-200 bg-stone-50 px-1 font-mono text-[10px] text-stone-500 2xl:inline">
-                ⌘K
-              </kbd>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCheatSheetOpen(true)}
-              className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-bold whitespace-nowrap text-stone-700 transition hover:bg-stone-100"
-              title="打开全课程一页工程速查卡"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-              <span className="hidden sm:inline">速查卡</span>
-            </button>
-
             {viewMode === 'handbook' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setLargeText((v) => {
-                    const next = !v;
-                    try {
-                      localStorage.setItem(SCALE_STORAGE_KEY, next ? 'large' : 'standard');
-                    } catch {}
-                    return next;
-                  });
-                }}
-                className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold transition ${
-                  largeText
-                    ? 'border-blue-300 bg-blue-50 text-blue-700'
-                    : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
-                }`}
-                title="切换参考手册正文字号（标准 / 舒展）"
-              >
-                <Type className="h-3.5 w-3.5" />
-                <span>{largeText ? 'A+' : 'A'}</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSceneIndexOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-bold whitespace-nowrap text-stone-700 transition hover:bg-stone-100"
+                  title="搜索与快捷跳转全课程章节与实验 (⌘K / Ctrl+K)"
+                >
+                  <Compass className="h-3.5 w-3.5 text-blue-600" />
+                  <span className="hidden sm:inline">课程索引</span>
+                  <kbd className="hidden rounded border border-stone-200 bg-stone-50 px-1 font-mono text-[10px] text-stone-500 2xl:inline">
+                    ⌘K
+                  </kbd>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCheatSheetOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-bold whitespace-nowrap text-stone-700 transition hover:bg-stone-100"
+                  title="打开全课程一页工程速查卡"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="hidden sm:inline">速查卡</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLargeText((v) => {
+                      const next = !v;
+                      try {
+                        localStorage.setItem(SCALE_STORAGE_KEY, next ? 'large' : 'standard');
+                      } catch {}
+                      return next;
+                    });
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold transition ${
+                    largeText
+                      ? 'border-blue-300 bg-blue-50 text-blue-700'
+                      : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
+                  }`}
+                  title="切换参考手册正文字号（标准 / 舒展）"
+                >
+                  <Type className="h-3.5 w-3.5" />
+                  <span>{largeText ? 'A+' : 'A'}</span>
+                </button>
+              </>
             )}
 
             {/* Dual Mode Switcher */}
@@ -489,24 +496,71 @@ export function App() {
               </button>
             </div>
 
-            {/* Interactive Explored Labs Popover */}
+            {/* Consolidated Toolbox Popover (Theater) / Explored Labs Popover (Handbook) */}
             <div ref={labsPopoverRef} className="relative">
               <button
                 type="button"
                 onClick={() => setLabsPopoverOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/90 px-2.5 py-1 text-xs whitespace-nowrap text-blue-900 transition hover:bg-blue-100"
-                title="点击查看 8 组交互实验清单并直达"
+                className={
+                  viewMode === 'theater'
+                    ? 'inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2.5 py-1 text-xs font-bold whitespace-nowrap text-stone-800 shadow-2xs transition hover:bg-stone-50'
+                    : 'inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/90 px-2.5 py-1 text-xs whitespace-nowrap text-blue-900 transition hover:bg-blue-100'
+                }
+                title={
+                  viewMode === 'theater'
+                    ? '打开工具箱：课程索引、速查卡与 8 组交互实验'
+                    : '点击查看 8 组交互实验清单并直达'
+                }
               >
-                <FlaskConical className="h-3 w-3 text-blue-700" />
-                <span className="hidden sm:inline">实验</span>
-                <span className="font-mono font-extrabold text-blue-700">
+                {viewMode === 'theater' ? (
+                  <Wrench className="h-3 w-3 text-stone-600" />
+                ) : (
+                  <FlaskConical className="h-3 w-3 text-blue-700" />
+                )}
+                <span className="hidden sm:inline">
+                  {viewMode === 'theater' ? '工具箱' : '实验'}
+                </span>
+                <span
+                  className={`font-mono font-extrabold ${
+                    viewMode === 'theater' ? 'text-blue-700' : 'text-blue-700'
+                  }`}
+                >
                   {exploredLabs.length}/{ALL_LABS.length}
                 </span>
-                <ChevronDown className="h-3 w-3 text-blue-600" />
+                <ChevronDown className="h-3 w-3 text-stone-500" />
               </button>
 
               {labsPopoverOpen && (
-                <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl">
+                <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl z-50">
+                  {viewMode === 'theater' && (
+                    <div className="grid grid-cols-2 gap-1.5 border-b border-stone-200 bg-stone-50/70 p-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLabsPopoverOpen(false);
+                          setSceneIndexOpen(true);
+                        }}
+                        className="flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs font-bold text-stone-800 transition hover:bg-stone-100"
+                      >
+                        <Compass className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                        <span>课程索引</span>
+                        <kbd className="rounded border border-stone-200 bg-stone-50 px-1 font-mono text-[10px] text-stone-500">
+                          ⌘K
+                        </kbd>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLabsPopoverOpen(false);
+                          setCheatSheetOpen(true);
+                        }}
+                        className="flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs font-bold text-stone-800 transition hover:bg-stone-100"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <span>一页工程速查卡</span>
+                      </button>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50 px-4 py-2.5">
                     <span className="text-xs font-extrabold text-slate-900">
                       8 组核心交互实验（点击直达）
@@ -523,6 +577,7 @@ export function App() {
                           key={lab.id}
                           type="button"
                           onClick={() => {
+                            setHasStartedTheater(true);
                             switchMode('theater');
                             navigate(lab.slug, { paused: true, labTabId: lab.labTabId });
                           }}
@@ -567,15 +622,22 @@ export function App() {
       </header>
 
       {viewMode === 'theater' ? (
-        <GuidedTheater
-          activeSlug={activeSlug}
-          filmTimeSec={filmTimeSec}
-          filmPaused={filmPaused}
-          initialLabTabId={labTabId}
-          onNavigate={navigate}
-          onMarkChapterRead={markRead}
-          onOpenHandbook={() => switchMode('handbook')}
-        />
+        <TheaterEntryContext.Provider
+          value={{
+            showWelcomeCurtain: !hasStartedTheater,
+            startTheater: () => setHasStartedTheater(true),
+          }}
+        >
+          <GuidedTheater
+            activeSlug={activeSlug}
+            filmTimeSec={filmTimeSec}
+            filmPaused={!hasStartedTheater || filmPaused}
+            initialLabTabId={labTabId}
+            onNavigate={navigate}
+            onMarkChapterRead={markRead}
+            onOpenHandbook={() => switchMode('handbook')}
+          />
+        </TheaterEntryContext.Provider>
       ) : (
         <div className="mx-auto flex max-w-[1400px] gap-6 px-4 py-6 sm:px-6 lg:gap-8 lg:py-8">
           {/* Left Sidebar Navigation */}
@@ -794,10 +856,12 @@ export function App() {
         onClose={() => setSceneIndexOpen(false)}
         activeSlug={activeSlug}
         onSelectTimestamp={(slug, t) => {
+          setHasStartedTheater(true);
           switchMode('theater');
           navigate(slug, { timeSec: t });
         }}
         onSelectLab={(slug, nextLab) => {
+          setHasStartedTheater(true);
           switchMode('theater');
           navigate(slug, { paused: true, labTabId: nextLab });
         }}

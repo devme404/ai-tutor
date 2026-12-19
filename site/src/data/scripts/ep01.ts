@@ -1,0 +1,193 @@
+import { HARNESS_METRICS, VIBE_SPEC_METRICS } from '../derivedMetrics.ts';
+import { compileEpisodeScript } from './engine.ts';
+
+export const EP01_SCRIPT = compileEpisodeScript(
+  {
+    code: 'EP 01',
+    slug: '00-setup',
+    title: '看清 Coding Agent 的本质',
+  },
+  [
+    {
+      id: 'compare',
+      label: '01 网页搬运 vs Agent 闭环',
+      badge: '真实样本',
+      modalTabId: 'opencode',
+      jumpOffset: 0.2,
+    },
+    {
+      id: 'loop',
+      label: '02 拆解 while 循环骨架',
+      badge: '核心机制',
+      modalTabId: 'opencode',
+      jumpOffset: 0.5,
+    },
+    {
+      id: 'cost-map',
+      label: '03 同样循环为何差出几十倍',
+      badge: '实验对比',
+      modalTabId: 'cost',
+      jumpOffset: 0.5,
+    },
+    {
+      id: 'summary',
+      label: '04 本集小结与下集预告',
+      badge: '小结',
+      modalTabId: 'map',
+      jumpOffset: 0.5,
+    },
+  ],
+  [
+    // Act 1: compare (0.0 -> 44.0s)
+    {
+      id: 'act1-motivation',
+      actId: 'compare',
+      label: '实验01 · 为何测试',
+      tag: '实验 01 · 动机',
+      durationSec: 5.5,
+      text: '平时在网页对话框里修 Bug，看着像 AI 在干活，其实你一直在浏览器和终端之间当搬运工。今天咱们先做个对照实验。',
+    },
+    {
+      id: 'act1-setup',
+      actId: 'compare',
+      label: '实验01 · 搭建环境',
+      tag: '实验 01 · 搭台',
+      durationSec: 5.5,
+      text: '我们准备了一个一跑 npm test 就报 401 的 Node 登录小项目。左边由人手动复制问网页，右边交给 OpenCode 自己修。',
+    },
+    {
+      id: 'act1-criteria',
+      actId: 'compare',
+      label: '实验01 · 验收标准',
+      tag: '实验 01 · 标准',
+      durationSec: 5.0,
+      text: '谁修得好不看嘴上解释得有多漂亮，咱们只认一个硬标准：在本地跑 npm test，能不能真实拿到 3/3 全部通过。',
+    },
+    {
+      id: 'act1-manual',
+      actId: 'compare',
+      label: '对照组 · 人工搬运',
+      tag: '对照组 · 人工',
+      durationSec: 9.0,
+      text: '先看左边网页搬运：模型摸不到你的终端和文件，报错得你贴过去、缺源码得你补上、改完还得你自己贴回本地跑测试。',
+    },
+    {
+      id: 'act1-agent',
+      actId: 'compare',
+      label: '实验组 · Agent 运行',
+      tag: '实验组 · 运行',
+      durationSec: 11.0,
+      text: '再看右边的 OpenCode：它自己跑测试看报错、自己翻源码定位到 login.mjs，改完 3 行代码后，又自动重跑一遍测试验收。',
+    },
+    {
+      id: 'act1-verdict',
+      actId: 'compare',
+      label: '结果揭晓与追问',
+      tag: '结果与追问',
+      durationSec: 8.0,
+      text: `结果很干脆：OpenCode ${HARNESS_METRICS.opencode.steps} 步就自动修绿了，总计 ${HARNESS_METRICS.opencode.totalTokens.toLocaleString()} 个 Token（也就是计费词元，字块），花费 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}。可云端模型根本碰不到你硬盘，这些命令到底是谁跑的？`,
+    },
+
+    // Act 2: loop (44.0 -> 78.0s)
+    {
+      id: 'act2-roles',
+      actId: 'loop',
+      label: '底层架构 · 两个角色',
+      tag: '揭开黑盒',
+      durationSec: 8.0,
+      text: '其实一点魔法也没有。剥开外壳，Coding Agent 里只有两个角色：云端负责生成文字的大模型，和 Harness（也就是包在模型外层的本地宿主程序）。',
+    },
+    {
+      id: 'act2-pack',
+      actId: 'loop',
+      label: '循环1 · 打包历史',
+      tag: 'while 第 1 步',
+      durationSec: 6.5,
+      text: '循环第 1 步由本地宿主程序 Harness 动手：它把系统规范、可用工具清单和目前为止的全部对话历史，按顺序打包成 messages 列表发给云端。',
+    },
+    {
+      id: 'act2-tool-call',
+      actId: 'loop',
+      label: '循环2 · 输出指令',
+      tag: 'while 第 2 步',
+      durationSec: 6.5,
+      text: '第 2 步轮到云端模型：它没法真敲你的键盘，只能在文字回复里写一段结构化的工具调用指令，说明自己想运行哪条命令、传什么参数。',
+    },
+    {
+      id: 'act2-exec',
+      actId: 'loop',
+      label: '循环3 · 本地执行',
+      tag: 'while 第 3 步',
+      durationSec: 6.5,
+      text: '第 3 步回到本地 Harness：它接过这段指令，真正在你的终端或硬盘上执行命令，把终端标准输出（stdout）、报错信息和文件内容抓回来。',
+    },
+    {
+      id: 'act2-resend',
+      actId: 'loop',
+      label: '循环4 · 拼接重发',
+      tag: 'while 第 4 步',
+      durationSec: 6.5,
+      text: '第 4 步最关键：Harness 把刚拿到的执行结果追加进对话历史，只要任务还没完成，就把整段完整历史从头再发给云端——每轮都在整段重发。',
+    },
+
+    // Act 3: cost-map (78.0 -> 122.0s)
+    {
+      id: 'act3-motivation',
+      actId: 'cost-map',
+      label: '实验02 · 为何差距大',
+      tag: '实验 02 · 动机',
+      durationSec: 5.5,
+      text: '既然外层都是这套 4 步 while 循环，装上 Agent 就稳了吗？还真不一定——同样跑这套循环，用法不同，账单能差出几十倍。',
+    },
+    {
+      id: 'act3-vars',
+      actId: 'cost-map',
+      label: '实验02 · 控制变量',
+      tag: '实验 02 · 变量',
+      durationSec: 5.5,
+      text: '我们固定同一道 Markdown 笔记检索 CLI 题，也固定同一套 Pi 和 deepseek-flash 模型：A 组只靠口头模糊连催 3 轮，B 组先花 3 分钟写半页需求规格书（SPEC）。',
+    },
+    {
+      id: 'act3-metrics',
+      actId: 'cost-map',
+      label: '实验02 · 对比指标',
+      tag: '实验 02 · 指标',
+      durationSec: 5.0,
+      text: '实验台搭好了。待会儿咱们不凭感觉猜，直接拉出两边的完整运行记录，只盯住三个硬指标：总步数、总 Token 消耗和最终美元账单。',
+    },
+    {
+      id: 'act3-vibe',
+      actId: 'cost-map',
+      label: 'A组 · 模糊催改',
+      tag: 'A 组 · 实测',
+      durationSec: 9.5,
+      text: `先看 A 组：需求没说清、又没有自动测试护栏，Agent 来回猜、不断返工，一路拖到 ${VIBE_SPEC_METRICS.vibe.steps} 步，烧掉 ${VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()} 个 Token，花了 $${VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)}。`,
+    },
+    {
+      id: 'act3-spec',
+      actId: 'cost-map',
+      label: 'B组 · SPEC揭晓',
+      tag: 'B 组 · 揭晓',
+      durationSec: 10.0,
+      text: `再看 B 组：有了半页 SPEC 和测试门禁，只用 ${VIBE_SPEC_METRICS.spec.steps} 步、${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()} 个 Token，账单 $${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}，消耗直接少了 ${VIBE_SPEC_METRICS.tokenRatio} 倍！`,
+    },
+    {
+      id: 'act3-roadmap',
+      actId: 'cost-map',
+      label: '全课 6 集路线',
+      tag: '全课路线',
+      durationSec: 8.5,
+      text: '为什么同样一套循环会差出几十倍？下面这 6 集路线图，会把上下文缓存、Harness 护栏、模型底层原理和 SPEC 实战一层一层拆透。',
+    },
+
+    // Act 4: summary (122.0 -> 140.0s)
+    {
+      id: 'act4-summary',
+      actId: 'summary',
+      label: '本集小结与预告',
+      tag: '小结与预告',
+      durationSec: 18.0,
+      text: '今天先记住两个事实就够了：命令都是本地 Harness 帮你跑的，历史记录也是每轮都在整段重发。从第 1 轮聊到第 10 轮，账单具体是怎么滚雪球的？下一集 EP 02 咱们亲手算给你看！',
+    },
+  ],
+);

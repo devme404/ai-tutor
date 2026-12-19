@@ -12,6 +12,7 @@ import { CostSimulator } from '../CostSimulator.tsx';
 import { TraceViewer } from '../TraceViewer.tsx';
 import { WeekendMapStage } from '../stages/ExtraStages.tsx';
 import { HARNESS_METRICS, VIBE_SPEC_METRICS } from '../../data/derivedMetrics.ts';
+import { EP01_SCRIPT } from '../../data/scripts/ep01.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import {
   ActBridgeCard,
@@ -22,74 +23,41 @@ import {
 } from './ExplainerPrimitives.tsx';
 import {
   InteractiveCanvasShell,
-  type CanvasAct,
-  type CanvasBeat,
-  type CanvasCaption,
   type CanvasModalTab,
+  type CanvasStageLabCta,
 } from './InteractiveCanvasShell.tsx';
 import { clamp, easeOutCubic, seg } from './motion.ts';
 
-export const EP01_DURATION = 140.0;
+export const EP01_DURATION = EP01_SCRIPT.duration;
 
-const EP01_ACTS: CanvasAct[] = [
-  {
-    id: 'compare',
-    label: '01 网页搬运 vs Agent 闭环',
-    badge: '真实样本',
-    start: 0,
-    end: 44.0,
-    jumpTime: 0.2,
-    modalTabId: 'opencode',
-  },
-  {
-    id: 'loop',
-    label: '02 拆解 while 循环骨架',
-    badge: '核心机制',
-    start: 44.0,
-    end: 78.0,
-    jumpTime: 44.5,
-    modalTabId: 'opencode',
-  },
-  {
-    id: 'cost-map',
-    label: '03 同样循环为何差出几十倍',
-    badge: '实验对比',
-    start: 78.0,
-    end: 122.0,
-    jumpTime: 78.5,
-    modalTabId: 'cost',
-  },
-  {
-    id: 'summary',
-    label: '04 本集小结与下集预告',
-    badge: '小结',
-    start: 122.0,
-    end: 140.0,
-    jumpTime: 122.5,
-    modalTabId: 'map',
-  },
-];
+const BM = EP01_SCRIPT.beatMap;
+const AM = EP01_SCRIPT.actMap;
 
-const EP01_BEATS: CanvasBeat[] = [
-  { t: 0, label: '实验01 · 为何测试' },
-  { t: 5.5, label: '实验01 · 搭建环境' },
-  { t: 11.0, label: '实验01 · 验收标准' },
-  { t: 16.0, label: '对照组 · 人工搬运' },
-  { t: 25.0, label: '实验组 · Agent 运行' },
-  { t: 36.0, label: '结果揭晓与追问' },
-  { t: 44.0, label: '底层架构 · 两个角色' },
-  { t: 52.0, label: '循环1 · 打包历史' },
-  { t: 58.5, label: '循环2 · 输出指令' },
-  { t: 65.0, label: '循环3 · 本地执行' },
-  { t: 71.5, label: '循环4 · 拼接重发' },
-  { t: 78.0, label: '实验02 · 为何差距大' },
-  { t: 83.5, label: '实验02 · 控制变量' },
-  { t: 89.0, label: '实验02 · 对比指标' },
-  { t: 94.0, label: 'A组 · 模糊催改' },
-  { t: 103.5, label: 'B组 · SPEC揭晓' },
-  { t: 113.5, label: '全课 6 集路线' },
-  { t: 122.0, label: '本集小结与预告' },
-];
+const ACT1_SETUP_START = BM['act1-motivation'].start;
+const ACT1_SETUP_STEP2 = BM['act1-setup'].start;
+const ACT1_SETUP_STEP3 = BM['act1-criteria'].start;
+const ACT1_MANUAL_START = BM['act1-manual'].start;
+const ACT1_AGENT_START = BM['act1-agent'].start;
+const ACT1_VERDICT_START = BM['act1-verdict'].start;
+const ACT1_END = AM['compare'].end;
+
+const ACT2_START = AM['loop'].start;
+const ACT2_PACK_START = BM['act2-pack'].start;
+const ACT2_TOOL_CALL_START = BM['act2-tool-call'].start;
+const ACT2_EXEC_START = BM['act2-exec'].start;
+const ACT2_RESEND_START = BM['act2-resend'].start;
+const ACT2_END = AM['loop'].end;
+
+const ACT3_SETUP_START = BM['act3-motivation'].start;
+const ACT3_SETUP_STEP2 = BM['act3-vars'].start;
+const ACT3_SETUP_STEP3 = BM['act3-metrics'].start;
+const ACT3_VIBE_START = BM['act3-vibe'].start;
+const ACT3_SPEC_START = BM['act3-spec'].start;
+const ACT3_ROADMAP_START = BM['act3-roadmap'].start;
+const ACT3_END = AM['cost-map'].end;
+
+const ACT4_START = AM['summary'].start;
+const ACT4_END = AM['summary'].end;
 
 const EP01_MODAL_TABS: CanvasModalTab[] = [
   { id: 'opencode', label: 'OpenCode 修 Bug 原始轨迹' },
@@ -98,24 +66,24 @@ const EP01_MODAL_TABS: CanvasModalTab[] = [
 ];
 
 const ACT1_PHASES: ExperimentPhaseItem[] = [
-  { id: 'setup', label: '1. 搭建实验台', seekTo: 0.2 },
-  { id: 'manual', label: '2. 人工网页搬运', seekTo: 16.2 },
-  { id: 'agent', label: '3. Agent 自动执行', seekTo: 25.2 },
-  { id: 'verdict', label: '4. 结果与追问', seekTo: 36.2 },
+  { id: 'setup', label: '1. 搭建实验台', seekTo: ACT1_SETUP_START + 0.2 },
+  { id: 'manual', label: '2. 人工网页搬运', seekTo: ACT1_MANUAL_START + 0.2 },
+  { id: 'agent', label: '3. Agent 自动执行', seekTo: ACT1_AGENT_START + 0.2 },
+  { id: 'verdict', label: '4. 结果与追问', seekTo: ACT1_VERDICT_START + 0.2 },
 ];
 
 const ACT2_PHASES: ExperimentPhaseItem[] = [
-  { id: '1', label: '1. 打包历史发送', seekTo: 52.2 },
-  { id: '2', label: '2. 输出指令文本', seekTo: 58.7 },
-  { id: '3', label: '3. 本地执行命令', seekTo: 65.2 },
-  { id: '4', label: '4. 拼接再重发', seekTo: 71.7 },
+  { id: '1', label: '1. 打包历史发送', seekTo: ACT2_PACK_START + 0.2 },
+  { id: '2', label: '2. 输出指令文本', seekTo: ACT2_TOOL_CALL_START + 0.2 },
+  { id: '3', label: '3. 本地执行命令', seekTo: ACT2_EXEC_START + 0.2 },
+  { id: '4', label: '4. 拼接再重发', seekTo: ACT2_RESEND_START + 0.2 },
 ];
 
 const ACT3_PHASES: ExperimentPhaseItem[] = [
-  { id: 'setup', label: '1. 实验条件', seekTo: 78.2 },
-  { id: 'raw', label: '2. 跑 A 组（模糊催改）', seekTo: 94.2 },
-  { id: 'cached', label: '3. 跑 B 组（SPEC）', seekTo: 103.7 },
-  { id: 'roadmap', label: '4. 全课拆解路线', seekTo: 113.7 },
+  { id: 'setup', label: '1. 实验条件', seekTo: ACT3_SETUP_START + 0.2 },
+  { id: 'raw', label: '2. 跑 A 组（模糊催改）', seekTo: ACT3_VIBE_START + 0.2 },
+  { id: 'cached', label: '3. 跑 B 组（SPEC）', seekTo: ACT3_SPEC_START + 0.2 },
+  { id: 'roadmap', label: '4. 全课拆解路线', seekTo: ACT3_ROADMAP_START + 0.2 },
 ];
 
 const MANUAL_COPY_STEPS = [
@@ -173,115 +141,6 @@ const COURSE_NODES = [
   { ep: 'EP 06', slug: '04-build-with-agent', title: '可控开发实战', note: 'SPEC 切片与 Diff 验收' },
 ];
 
-function getCaptionEp01(t: number): CanvasCaption {
-  if (t < 5.5) {
-    return {
-      tag: '实验 01 · 动机',
-      main: '平时在网页对话框修 Bug，看似 AI 在帮忙，其实你一直在浏览器和终端之间当搬运工。今天先做个对照实验。',
-    };
-  }
-  if (t < 11.0) {
-    return {
-      tag: '实验 01 · 搭台',
-      main: '我们准备了一个一跑 npm test 就报 401 的 Node 登录项目。一边由人搬运问网页，一边交给 OpenCode 自己修。',
-    };
-  }
-  if (t < 16.0) {
-    return {
-      tag: '实验 01 · 标准',
-      main: '谁修得好不看嘴上解释得有多漂亮，只看唯一硬标准：本地跑 npm test 能不能真实拿到 3/3 PASS。',
-    };
-  }
-  if (t < 25.0) {
-    return {
-      tag: '对照组 · 人工',
-      main: '先看左边网页搬运：模型摸不到你的终端和文件，报错要你贴、缺源码要你补、改完还得你自己贴回去测试。',
-    };
-  }
-  if (t < 36.0) {
-    return {
-      tag: '实验组 · 运行',
-      main: '现在轮到右边的 OpenCode：它自己跑测试报错、翻源码定位 login.mjs，改完 3 行再自动重跑验收。',
-    };
-  }
-  if (t < 44.0) {
-    return {
-      tag: '结果与追问',
-      main: `OpenCode ${HARNESS_METRICS.opencode.steps} 步自动通过（${HARNESS_METRICS.opencode.totalTokens.toLocaleString()}t · $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}）。但云端模型碰不到硬盘，命令到底是谁跑的？`,
-    };
-  }
-  if (t < 52.0) {
-    return {
-      tag: '揭开黑盒',
-      main: '其实没有魔法。剥开外壳，Coding Agent 里只有两个角色：云端负责生成文本的 LLM，和本地负责跑命令的 Harness。',
-    };
-  }
-  if (t < 58.5) {
-    return {
-      tag: 'while 第 1 步',
-      main: '循环第 1 步由本地 Harness 动手：把系统规范、工具清单和目前为止的对话历史，按顺序打包成 messages[] 发给云端。',
-    };
-  }
-  if (t < 65.0) {
-    return {
-      tag: 'while 第 2 步',
-      main: '第 2 步轮到云端 LLM：它没法真敲命令，只能在纯文本回复里写一段结构化 JSON，声明想调用哪条工具。',
-    };
-  }
-  if (t < 71.5) {
-    return {
-      tag: 'while 第 3 步',
-      main: '第 3 步回到本地 Harness：它接过这段 JSON，真正在你的终端或硬盘上执行命令，把真实输出抓回来。',
-    };
-  }
-  if (t < 78.0) {
-    return {
-      tag: 'while 第 4 步',
-      main: '第 4 步最关键：Harness 把工具结果塞回 messages[]，再把整段完整历史重发给云端——每轮都在从头再发一遍。',
-    };
-  }
-  if (t < 83.5) {
-    return {
-      tag: '实验 02 · 动机',
-      main: '既然外层都是这套 4 步 while 循环，装上 Agent 就稳了吗？不一定——同样跑这套循环，写法不同账单差很远。',
-    };
-  }
-  if (t < 89.0) {
-    return {
-      tag: '实验 02 · 变量',
-      main: '固定同一道笔记检索 CLI 题和同一套 Pi + deepseek-flash：A 组口头模糊连催 3 轮，B 组先花 3 分钟写半页 SPEC。',
-    };
-  }
-  if (t < 94.0) {
-    return {
-      tag: '实验 02 · 指标',
-      main: '实验台搭好了。待会我们不凭感觉猜，直接对比两边的完整实录轨迹，只看总步数、总 Token 和美元账单。',
-    };
-  }
-  if (t < 103.5) {
-    return {
-      tag: 'A 组 · 实测',
-      main: `先看 A 组：需求没写清、又没自动测试护栏，Agent 来回返工拖到 ${VIBE_SPEC_METRICS.vibe.steps} 步，烧掉 ${VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)}）。`,
-    };
-  }
-  if (t < 113.5) {
-    return {
-      tag: 'B 组 · 揭晓',
-      main: `再看 B 组：有了半页 SPEC 和测试门禁，只用 ${VIBE_SPEC_METRICS.spec.steps} 步、${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}），直接省出 ${VIBE_SPEC_METRICS.tokenRatio} 倍！`,
-    };
-  }
-  if (t < 122.0) {
-    return {
-      tag: '全课路线',
-      main: '为什么同样一套循环会差出几十倍？下方 6 集路线图会把上下文缓存、Harness 护栏、模型原理和 SPEC 逐层拆透。',
-    };
-  }
-  return {
-    tag: '小结与预告',
-    main: '记住两件事：命令都是本地 Harness 跑的，历史也是每轮整段重发的。第 1 轮到第 10 轮账单具体怎么涨？EP 02 亲手算！',
-  };
-}
-
 export interface Ep01InteractiveCanvasProps {
   initialTimeSec?: number;
   initialPaused?: boolean;
@@ -315,18 +174,39 @@ export function Ep01InteractiveCanvas({
     setCacheGuardMode('auto');
   };
 
+  const stageLabCta = (t: number): CanvasStageLabCta | null => {
+    if (t >= EP01_SCRIPT.beatMap['act1-verdict'].start && t < EP01_SCRIPT.actMap['compare'].end) {
+      return { label: '查看 OpenCode 14 步完整终端轨迹 →', tabId: 'opencode' };
+    }
+    if (t >= EP01_SCRIPT.beatMap['act3-spec'].start && t < EP01_SCRIPT.actMap['cost-map'].end) {
+      return { label: '打开多轮成本模拟器体验 →', tabId: 'cost' };
+    }
+    return null;
+  };
+
   return (
     <InteractiveCanvasShell
       chapterCode="EP 01"
       chapterTitle="看清 Coding Agent 的本质"
       chapterSlug="00-setup"
       duration={EP01_DURATION}
-      acts={EP01_ACTS}
-      beats={EP01_BEATS}
+      acts={EP01_SCRIPT.acts}
+      beats={EP01_SCRIPT.beats}
+      welcomeOverlay={{
+        title: 'EP 01 · 从网页聊天到 Coding Agent 现场',
+        subtitle: '前 5 集纯网页交互实录，无需配环境或填 API Key；空格暂停，← 上一步 / 下一步 → 逐拍推进。',
+        bullets: [
+          '先搭实验台，再看运行与揭晓',
+          '对比网页人工搬运与 OpenCode 闭环',
+          `埋下全课 ${VIBE_SPEC_METRICS.tokenRatio}× Token 差距总悬念`,
+        ],
+        ctaLabel: '开始 EP 01 →',
+      }}
+      stageLabCta={stageLabCta}
       initialTimeSec={initialTimeSec}
       initialPaused={initialPaused}
       initialLabTabId={initialLabTabId}
-      getCaption={getCaptionEp01}
+      getCaption={EP01_SCRIPT.getCaption}
       hasOverride={hasOverride}
       onClearOverrides={clearOverrides}
       overrideResetTrigger={overrideTrigger}
@@ -356,8 +236,8 @@ export function Ep01InteractiveCanvas({
         );
       }}
       renderControls={(t, _ov, helpers) => {
-        if (t < 44.0) {
-          const activeView = manualCompare ?? (t < 25.0 ? 'manual' : 'agent');
+        if (t < ACT1_END) {
+          const activeView = manualCompare ?? (t < ACT1_AGENT_START ? 'manual' : 'agent');
           return (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
               <span className="text-[12px] text-stone-500 px-2">切换对照变量：</span>
@@ -395,8 +275,9 @@ export function Ep01InteractiveCanvas({
           );
         }
 
-        if (t < 78.0) {
-          const autoStep = t < 58.5 ? 1 : t < 65.0 ? 2 : t < 71.5 ? 3 : 4;
+        if (t < ACT2_END) {
+          const autoStep =
+            t < ACT2_TOOL_CALL_START ? 1 : t < ACT2_EXEC_START ? 2 : t < ACT2_RESEND_START ? 3 : 4;
           const activeStep = loopStepOverride ?? autoStep;
           return (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
@@ -423,8 +304,8 @@ export function Ep01InteractiveCanvas({
           );
         }
 
-        if (t < 122.0) {
-          const mode = cacheGuardMode === 'auto' ? (t < 103.5 ? 'raw' : 'cached') : cacheGuardMode;
+        if (t < ACT3_END) {
+          const mode = cacheGuardMode === 'auto' ? (t < ACT3_SPEC_START ? 'raw' : 'cached') : cacheGuardMode;
           return (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
               <span className="text-[12px] text-stone-500 px-2">对照变量切换：</span>
@@ -483,7 +364,7 @@ export function Ep01InteractiveCanvas({
       }}
       renderStage={(t, overrideProg, helpers) => {
         // Act 1 derived state (0–44.0s)
-        const act1Mode = manualCompare ?? (t < 25.0 ? 'manual' : 'agent');
+        const act1Mode = manualCompare ?? (t < ACT1_AGENT_START ? 'manual' : 'agent');
         const act1ActivePhase =
           manualCompare === 'manual'
             ? 'manual'
@@ -491,42 +372,44 @@ export function Ep01InteractiveCanvas({
               ? overrideProg >= 0.92
                 ? 'verdict'
                 : 'agent'
-              : t < 16.0
+              : t < ACT1_MANUAL_START
                 ? 'setup'
-                : t < 25.0
+                : t < ACT1_AGENT_START
                   ? 'manual'
-                  : t < 36.0
+                  : t < ACT1_VERDICT_START
                     ? 'agent'
                     : 'verdict';
         const act1Verdict =
           (manualCompare === 'agent' && overrideProg >= 0.92) ||
-          (manualCompare === null && t >= 36.0);
+          (manualCompare === null && t >= ACT1_VERDICT_START);
+        const act1AgentDur = Math.max(1, ACT1_VERDICT_START - ACT1_AGENT_START);
         const activeStepIdx =
           manualCompare === 'agent'
             ? Math.min(
                 OPENCODE_STEPS.length - 1,
                 Math.floor(overrideProg * OPENCODE_STEPS.length),
               )
-            : clamp(Math.floor(((t - 25.0) / 11.0) * 4), 0, 3);
+            : clamp(Math.floor(((t - ACT1_AGENT_START) / act1AgentDur) * 4), 0, 3);
 
         // Act 2 derived state (44.0–78.0s)
-        const autoLoopStep = t < 58.5 ? 1 : t < 65.0 ? 2 : t < 71.5 ? 3 : 4;
+        const autoLoopStep =
+          t < ACT2_TOOL_CALL_START ? 1 : t < ACT2_EXEC_START ? 2 : t < ACT2_RESEND_START ? 3 : 4;
         const activeLoopStep = loopStepOverride ?? autoLoopStep;
         const activeLoopData = LOOP_STEPS[activeLoopStep - 1];
 
         // Act 3 derived state (78.0–122.0s)
-        const isSetupPhase = cacheGuardMode === 'auto' && t < 94.0;
-        const isCached = cacheGuardMode === 'cached' || (cacheGuardMode === 'auto' && t >= 103.5);
+        const isSetupPhase = cacheGuardMode === 'auto' && t < ACT3_VIBE_START;
+        const isCached = cacheGuardMode === 'cached' || (cacheGuardMode === 'auto' && t >= ACT3_SPEC_START);
         const act3ActivePhase =
           cacheGuardMode === 'raw'
             ? 'raw'
             : cacheGuardMode === 'cached'
               ? 'cached'
-              : t < 94.0
+              : t < ACT3_VIBE_START
                 ? 'setup'
-                : t < 103.5
+                : t < ACT3_SPEC_START
                   ? 'raw'
-                  : t < 113.5
+                  : t < ACT3_ROADMAP_START
                     ? 'cached'
                     : 'roadmap';
         const ratio = VIBE_SPEC_METRICS.tokenRatio;
@@ -536,29 +419,30 @@ export function Ep01InteractiveCanvas({
             ? easeOutCubic(overrideProg) * 100
             : isCached
               ? 100
-              : easeOutCubic(seg(t, 94.0, 99.0)) * 100;
+              : easeOutCubic(seg(t, ACT3_VIBE_START, ACT3_VIBE_START + 5.0)) * 100;
         const compactProg =
           cacheGuardMode === 'cached'
             ? overrideProg
-            : easeOutCubic(seg(t, 103.5, 106.5));
+            : easeOutCubic(seg(t, ACT3_SPEC_START, ACT3_SPEC_START + 3.0));
         const barWidth = isCached ? lerpWidth(compactProg, ratio, 1, true) : 0;
-        const highlightRoadmap = cacheGuardMode === 'auto' && t >= 113.5;
+        const highlightRoadmap = cacheGuardMode === 'auto' && t >= ACT3_ROADMAP_START;
 
         return (
           <div className="relative h-full w-full">
             {/* ACT 1: Manual copy-paste vs OpenCode Agent (0–44.0s) */}
-            <ActTransitionLayer t={t} start={0} end={44.0}>
+            <ActTransitionLayer t={t} start={ACT1_SETUP_START} end={ACT1_END}>
               <div className="relative h-full flex flex-col justify-between gap-2.5">
                 {manualCompare === null && (
                   <ExperimentSetupBoard
                     t={t}
-                    start={0}
-                    end={16.0}
-                    stepTimes={[0, 5.5, 11.0]}
+                    start={ACT1_SETUP_START}
+                    end={ACT1_MANUAL_START}
+                    stepTimes={[ACT1_SETUP_START, ACT1_SETUP_STEP2, ACT1_SETUP_STEP3]}
                     bridgeFrom="开篇实验 · 先弄清楚 Coding Agent 到底改变了什么"
                     eyebrow="实验 01 · 搭建对比实验台"
                     heading="同一道程序报错：我们在网页里手动贴代码 vs 让终端 Agent 自己动手，过程差在哪？"
                     accent="amber"
+                    variant="compare"
                     steps={[
                       {
                         title: '第一步 · 为什么要做这个实验',
@@ -757,13 +641,13 @@ export function Ep01InteractiveCanvas({
             </ActTransitionLayer>
 
             {/* ACT 2: Architecture Bridge + 4-step while loop (44.0–78.0s) */}
-            <ActTransitionLayer t={t} start={44.0} end={78.0}>
+            <ActTransitionLayer t={t} start={ACT2_START} end={ACT2_END}>
               <div className="relative h-full flex flex-col justify-between gap-3.5">
                 {loopStepOverride === null && (
                   <ActBridgeCard
                     t={t}
-                    start={44.0}
-                    bridgeEnd={52.0}
+                    start={ACT2_START}
+                    bridgeEnd={ACT2_PACK_START}
                     fromHook="承接上一幕 · 云端大模型碰不到硬盘，刚才的 npm test 是谁跑的？"
                     eyebrow="底层拆解 · 先别觉得它有魔法"
                     question="把工具外壳一层层剥开，一个 Coding Agent 里面其实只有两个角色在配合"
@@ -887,18 +771,19 @@ export function Ep01InteractiveCanvas({
             </ActTransitionLayer>
 
             {/* ACT 3: Vibe vs Spec Setup -> Bar Animation -> 6-Ep Roadmap (78.0–122.0s) */}
-            <ActTransitionLayer t={t} start={78.0} end={122.0}>
+            <ActTransitionLayer t={t} start={ACT3_SETUP_START} end={ACT3_END}>
               <div className="relative h-full flex flex-col justify-between gap-2.5">
                 {cacheGuardMode === 'auto' && (
                   <ExperimentSetupBoard
                     t={t}
-                    start={78.0}
-                    end={94.0}
-                    stepTimes={[78.0, 83.5, 89.0]}
+                    start={ACT3_SETUP_START}
+                    end={ACT3_VIBE_START}
+                    stepTimes={[ACT3_SETUP_START, ACT3_SETUP_STEP2, ACT3_SETUP_STEP3]}
                     bridgeFrom="承接 while 循环 · 每轮都要重发历史，用得不好到底差多大？"
                     eyebrow="实验 02 · 控制变量的工程对比"
                     heading="同样跑这套 while 循环：口头模糊催改 vs 先写半页 SPEC，账单会差出多少？"
                     accent="rose"
+                    variant="compare"
                     steps={[
                       {
                         title: '第一步 · 为什么同样循环也会差很远',
@@ -1101,7 +986,7 @@ export function Ep01InteractiveCanvas({
             </ActTransitionLayer>
 
             {/* ACT 4: Summary & EP 02 Handoff (122.0–140.0s) */}
-            <ActTransitionLayer t={t} start={122.0} end={140.0} isLast>
+            <ActTransitionLayer t={t} start={ACT4_START} end={ACT4_END} isLast>
               <div className="h-full flex items-center justify-center">
                 <div className="w-full max-w-[920px] rounded-2xl bg-white border border-stone-200 shadow-sm p-8 space-y-6">
                   <div className="flex items-center justify-between border-b border-stone-200 pb-4">

@@ -21,6 +21,7 @@ import {
   VerifiabilityStage,
 } from '../stages/ExtraStages.tsx';
 import { HARNESS_METRICS, VIBE_SPEC_METRICS } from '../../data/derivedMetrics.ts';
+import { EP06_SCRIPT } from '../../data/scripts/ep06.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import {
   ActBridgeCard,
@@ -30,84 +31,29 @@ import {
 } from './ExplainerPrimitives.tsx';
 import {
   InteractiveCanvasShell,
-  type CanvasAct,
-  type CanvasBeat,
   type CanvasCaption,
+  type CanvasCheckpoint,
   type CanvasModalTab,
 } from './InteractiveCanvasShell.tsx';
 import { easeOutCubic, seg } from './motion.ts';
 
-export const EP06_DURATION = 170.0;
+export const EP06_DURATION = EP06_SCRIPT.duration;
 
-const EP06_ACTS: CanvasAct[] = [
+const EP06_CHECKPOINTS: CanvasCheckpoint[] = [
   {
-    id: 'spec-gate',
-    label: '01 揭晓差距与 SPEC 切片',
-    badge: '实验 01',
-    start: 0.0,
-    end: 46.0,
-    jumpTime: 0.2,
-    modalTabId: 'race',
-  },
-  {
-    id: 'prob-diff',
-    label: '02 概率衰减与 Diff 排查',
-    badge: '实验 02',
-    start: 46.0,
-    end: 86.0,
-    jumpTime: 46.5,
-    modalTabId: 'verify',
-  },
-  {
-    id: 'agents-diff',
-    label: '03 AGENTS.md 与 30s 审查',
-    badge: '实验 03',
-    start: 86.0,
-    end: 118.0,
-    jumpTime: 86.5,
-    modalTabId: 'starter',
-  },
-  {
-    id: 'tier-cost',
-    label: '04 实战模型路由清单',
-    badge: '实验 04',
-    start: 118.0,
-    end: 146.0,
-    jumpTime: 118.5,
-    modalTabId: 'race',
-  },
-  {
-    id: 'starter-finale',
-    label: '05 3 选 1 实战与收官',
-    badge: '收官实战',
-    start: 146.0,
-    end: 170.0,
-    jumpTime: 146.5,
-    modalTabId: 'missions',
+    id: 'ep06-diff-bug-hunt',
+    at: EP06_SCRIPT.beatMap['act2-diff-reveal'].start,
+    eyebrow: '停顿猜一猜 · 30 秒 Diff 排查',
+    question: '先扫一眼右侧 10 行登录 Diff，你发现暗藏的「假绿灯」隐患在哪一行吗？',
+    options: [
+      { id: 'A', label: 'A. 第 3 行：verifyCredentials 调用', feedback: '这行只是读取登录校验结果，真正危险的是后面返回的 HTTP 状态码。' },
+      { id: 'B', label: 'B. 第 6 行：认证失败却返回 200 状态码', isExpected: true, feedback: '火眼金睛！把 401 改成 200 是典型的静默漏洞，即使单测没盯状态码变成“全绿”，线上也会放行错误响应。' },
+      { id: 'C', label: 'C. 第 9 行：正常登录返回 token', feedback: '成功分支返回 200 和 token 是正常的，问题出在失败分支上。' },
+    ],
   },
 ];
 
-const EP06_BEATS: CanvasBeat[] = [
-  { t: 0, label: 'EP 01 悬念回扣' },
-  { t: 5.5, label: '固定对照组变量' },
-  { t: 11.0, label: 'A 组准备上场' },
-  { t: 16.0, label: 'A 组模糊催改' },
-  { t: 26.0, label: 'B 组 SPEC 规范' },
-  { t: 36.0, label: '账单揭晓与止损' },
-  { t: 46.0, label: '为何必须有测试' },
-  { t: 50.0, label: '左右双栏实验台' },
-  { t: 54.0, label: '识别假绿灯陷阱' },
-  { t: 58.0, label: '多轮概率连乘' },
-  { t: 68.0, label: '10 行 Diff 排查' },
-  { t: 77.0, label: '核对隐藏陷阱' },
-  { t: 86.0, label: '固化仓库红线' },
-  { t: 94.0, label: '15 行 AGENTS.md' },
-  { t: 106.0, label: '30 秒 Diff 三步法' },
-  { t: 118.0, label: '模型档位路由' },
-  { t: 126.0, label: 'Pro vs Flash 对照' },
-  { t: 146.0, label: '终端实战启程' },
-  { t: 153.0, label: '3 选 1 与结课收官' },
-];
+const DIFF_REVEAL_AT = EP06_SCRIPT.beatMap['act2-diff-reveal'].start + 0.05;
 
 const EP06_MODAL_TABS: CanvasModalTab[] = [
   { id: 'vibe', label: 'Vibe 失控 vs SPEC 实录' },
@@ -220,8 +166,8 @@ function getCaptionEp06(t: number, overrides?: Ep06CaptionOverrides): CanvasCapt
   const agentRuleTab = overrides?.agentRuleTab ?? 'auto';
   const tierMode = overrides?.tierMode ?? 'auto';
 
-  // Act 1: 0.0–46.0s
-  if (t < 46.0) {
+  // Act 1 interactive overrides
+  if (t < EP06_SCRIPT.actMap['spec-gate'].end) {
     if (specMode === 'vibe') {
       return {
         tag: 'A 组 · 模糊催改实录',
@@ -231,47 +177,16 @@ function getCaptionEp06(t: number, overrides?: Ep06CaptionOverrides): CanvasCapt
     if (specMode === 'spec') {
       return {
         tag: 'B 组 · SPEC 与差距揭晓',
-        main: `B 组先花 3 分钟写半页 SPEC 并用 node --test 验收：仅 ${VIBE_SPEC_METRICS.spec.steps} 步、${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}），比 A 组少花 ${VIBE_SPEC_METRICS.savedTokensPct}%（${VIBE_SPEC_METRICS.tokenRatio}× 差距）。`,
+        main: `B 组先花 3 分钟写半页 SPEC 并用 node --test 验收：仅 ${VIBE_SPEC_METRICS.spec.steps} 步、${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}），比 A 组少花 ${VIBE_SPEC_METRICS.savedTokensPct}%（${VIBE_SPEC_METRICS.tokenRatio.toFixed(1)}× 差距）。`,
       };
     }
-    if (specMode === 'setup' || (t >= 5.5 && t < 11.0)) {
-      return {
-        tag: '实验 01 · 锁定对照变量',
-        main: '题目完全一样：从零做一个支持关键字与标签检索的 Markdown 笔记 CLI（含 --json 需求）；本地执行引擎与模型也完全锁死为纯净 Pi + deepseek-flash。唯一改变的是人的开发流程。',
-      };
+    if (specMode === 'setup') {
+      return EP06_SCRIPT.getCaption(EP06_SCRIPT.beatMap['act1-setup'].start);
     }
-    if (t < 5.5) {
-      return {
-        tag: '实验 01 · 悬念回扣',
-        main: '承接 EP 01 留下的总悬念与 EP 05 底层原理——现在终于回到本地终端，我们要当场揭晓那组几十倍差距到底是怎么一步步跑出来的。',
-      };
-    }
-    if (t < 16.0) {
-      return {
-        tag: '实验 01 · 准备开跑',
-        main: 'A 组只靠口头一句话自由发挥、出错后再连续催改 3 轮；B 组先花 3 分钟写半页 SPEC.md 规定技术栈与 node --test。现在先放 A 组上场跑一遍。',
-      };
-    }
-    if (t < 26.0) {
-      return {
-        tag: 'A 组 · 模糊催改实录',
-        main: `看 A 组：无边界约束也无测试命令，模型自由发挥写出 88KB mdsearch.py 并返工 3 轮，累计跑了 ${VIBE_SPEC_METRICS.vibe.steps} 步、烧掉 ${VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)}）。`,
-      };
-    }
-    if (t < 36.0) {
-      return {
-        tag: 'B 组 · 半页 SPEC + 单测',
-        main: `再看 B 组：Turn 1 先按半页 SPEC 做出 v0 存档并跑通单测，Turn 2 再增量补上 --json 需求一次全绿，全周期仅用 ${VIBE_SPEC_METRICS.spec.steps} 步、${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}）。`,
-      };
-    }
-    return {
-      tag: '账单揭晓 · 5 轮止损',
-      main: `账单揭晓：同引擎同题目，两组差出 ${VIBE_SPEC_METRICS.tokenRatio}×（节省 ${VIBE_SPEC_METRICS.savedTokensPct}% Token）！记住 5 轮止损闸门：同一 Bug 绕过 5 轮仍不收敛，立刻 git checkout 回滚重开。`,
-    };
   }
 
-  // Act 2: 46.0–86.0s
-  if (t < 86.0) {
+  // Act 2 interactive overrides
+  if (t >= EP06_SCRIPT.actMap['prob-diff'].start && t < EP06_SCRIPT.actMap['prob-diff'].end) {
     if (pickedBugLine === 6) {
       return {
         tag: '揭晓 · 假绿灯陷阱',
@@ -284,95 +199,35 @@ function getCaptionEp06(t: number, overrides?: Ep06CaptionOverrides): CanvasCapt
         main: `第 ${pickedBugLine} 行逻辑没有破坏契约——重点检查新增（+）分支里鉴权失败时返回了什么 HTTP 状态码。`,
       };
     }
-    if (t < 50.0) {
-      return {
-        tag: '实验 02 · 为何要测试',
-        main: '可是为什么没有确定性测试兜底的模糊改法几乎一定会越改越歪？而且万一测试绿了，人类还要盯什么？',
-      };
-    }
-    if (t < 54.0) {
-      return {
-        tag: '实验 02 · 双栏设置',
-        main: '我们分两部分观察：左侧按每步 82% 成功率连乘推演 10 轮后的总可靠率；右侧给你看一段 10 行真实登录路由修改 Diff，先故意不告诉你问题在哪一行。',
-      };
-    }
-    if (t < 58.0) {
-      return {
-        tag: '实验 02 · 识别假绿灯',
-        main: '这一轮的重点，是学会辨别“测试变绿却暗藏漏洞”的假绿灯（Reward Hacking）。下面先看左侧的多轮概率连乘。',
-      };
-    }
-    if (t < 68.0) {
-      return {
-        tag: '推演 · 0.82^N 连乘衰减',
-        main: '看左侧进度条：就算每步有 82% 把握写对，连续改 5 轮可靠率也会跌到 37.1%，10 轮只剩 0.82^10 ≈ 13.7%；没有单测把关，小偏差会在多轮回合中迅速叠加。',
-      };
-    }
-    if (t < 77.0) {
-      return {
-        tag: '排查 · 10 行 Diff 找错',
-        main: '现在看右侧这段 10 行登录路由 Diff：假设测试已经全部跑绿，但接口语义其实被改坏了——试着点击你觉得可疑的那一行，或等扫描逐行扫完。',
-      };
-    }
-    return {
-      tag: '揭晓 · 假绿灯陷阱',
-      main: '排查揭晓：新增分支在鉴权失败（!authed.ok）时错写成 res.status(200)！如果测试断言偏弱就会亮“假绿灯”（Reward Hacking），扫一遍 Diff 即可拦截。',
-    };
   }
 
-  // Act 3: 86.0–118.0s
-  if (t < 118.0) {
-    if (t < 94.0 && agentRuleTab === 'auto') {
-      return {
-        tag: '实验 03 · 仓库级护栏',
-        main: '每轮都靠人眼盯 10 行 Diff 太累了——怎么在动工前就把项目红线写死进仓库，让 Agent 每次动手先自动遵守？',
-      };
+  // Act 3 interactive overrides
+  if (t >= EP06_SCRIPT.actMap['agents-diff'].start && t < EP06_SCRIPT.actMap['agents-diff'].end) {
+    if (agentRuleTab === 'agents') {
+      return EP06_SCRIPT.getCaption(EP06_SCRIPT.beatMap['act3-agents'].start);
     }
-    const activeTab = agentRuleTab === 'auto' ? (t < 106.0 ? 'agents' : 'diff30') : agentRuleTab;
-    if (activeTab === 'agents') {
-      return {
-        tag: '15 行 AGENTS.md',
-        main: '仓库根目录放一份 15–30 行的 AGENTS.md，只写纯 ESM、--json 输出契约与 node --test 等可执行铁律；实录 Turn 2 第 #25 步读入后一次跑绿全部单测。',
-      };
+    if (agentRuleTab === 'diff30') {
+      return EP06_SCRIPT.getCaption(EP06_SCRIPT.beatMap['act3-diff30'].start);
     }
-    return {
-      tag: '30 秒 Diff 三步法',
-      main: '有了 AGENTS.md 兜底，人类每次只需 30 秒按三步过一遍 Diff：① 先查 package.json 防幻觉包；② 再查 test 文件防削弱断言假绿灯；③ 最后精读鉴权与状态码等核心边界行。',
-    };
   }
 
-  // Act 4: 118.0–146.0s
-  if (t < 146.0) {
-    if (t < 126.0 && tierMode === 'auto') {
-      return {
-        tag: '实验 04 · 模型路由',
-        main: '流程和护栏都齐备了，具体做项目时每个任务到底该派哪个模型档位上场？是不是越贵的模型越稳？',
-      };
-    }
-    const activeMode = tierMode === 'auto' ? (t < 136.0 ? 'heavy' : 'smart') : tierMode;
-    if (activeMode === 'heavy') {
+  // Act 4 interactive overrides
+  if (t >= EP06_SCRIPT.actMap['tier-cost'].start && t < EP06_SCRIPT.actMap['tier-cost'].end) {
+    if (tierMode === 'heavy') {
       return {
         tag: '反模式 · 全堆 Pro',
         main: '先看反模式：所有任务无脑硬堆 Pro + High Reasoning，单次成本 $0.011～$0.018，进到多轮循环更会放大 10 倍；EP 05 盲测还证明它照样可能耗时 93 秒却答错。',
       };
     }
-    return {
-      tag: '推荐 · 主力 Flash 路由',
-      main: `正确做法是分级路由：日常 90% 编码交给主力 Flash 配好 SPEC 与单测（实测仅 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}～$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}），高价 Pro 只留给复杂架构与疑难排障。`,
-    };
+    if (tierMode === 'smart') {
+      return {
+        tag: '推荐 · 主力 Flash 路由',
+        main: `正确做法是分级路由：日常 90% 编码交给主力 Flash 配好 SPEC 与单测（实测仅 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}～$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}），高价 Pro 只留给复杂架构与疑难排障。`,
+      };
+    }
   }
 
-  // Act 5: 146.0–170.0s
-  if (t < 153.0) {
-    return {
-      tag: '收官 · 终端实战启程',
-      main: '从 EP 01 到 EP 06，全课原理、实验对照与工程护栏已串联完成——现在，终于轮到你在本地终端亲手做出真项目了！',
-    };
-  }
-  return {
-    tag: '3 选 1 实战 + 复盘',
-    main: '打开 Windows Terminal，用 Node.js 22+ 与 Git 从 3 个真实项目里任选 1 个，用半页 SPEC + 15 行 AGENTS.md 跑通闭环，再用 Starter Kit 与 15 分钟复盘清单完成全课收官！',
-  };
+  return EP06_SCRIPT.getCaption(t);
 }
 
 export interface Ep06InteractiveCanvasProps {
@@ -417,8 +272,21 @@ export function Ep06InteractiveCanvas({
       chapterTitle="可控项目实战：SPEC 切片、止损闸门与 Diff 验收"
       chapterSlug="04-build-with-agent"
       duration={EP06_DURATION}
-      acts={EP06_ACTS}
-      beats={EP06_BEATS}
+      acts={EP06_SCRIPT.acts}
+      beats={EP06_SCRIPT.beats}
+      checkpoints={EP06_CHECKPOINTS}
+      stageLabCta={(t) => {
+        if (t >= EP06_SCRIPT.beatMap['act1-verdict'].start && t < EP06_SCRIPT.actMap['spec-gate'].end) {
+          return { label: '播放 Vibe vs SPEC 双轨竞速实录 →', tabId: 'race' };
+        }
+        if (t >= EP06_SCRIPT.beatMap['act3-agents'].start && t < EP06_SCRIPT.actMap['agents-diff'].end) {
+          return { label: '复制 Windows Starter Kit 与 AGENTS.md →', tabId: 'starter' };
+        }
+        if (t >= EP06_SCRIPT.beatMap['act5-missions'].start && t <= EP06_SCRIPT.actMap['starter-finale'].end) {
+          return { label: '查看 3 个完整实战选题与验收标准 →', tabId: 'missions' };
+        }
+        return null;
+      }}
       initialTimeSec={initialTimeSec}
       initialPaused={initialPaused}
       initialLabTabId={initialLabTabId}
@@ -523,7 +391,7 @@ export function Ep06InteractiveCanvas({
 
         // Act 2 controls: completely unspoiled Diff inspection controls
         if (t < 86.0) {
-          const autoRevealed = pickedBugLine === null && t >= 77.0;
+          const autoRevealed = pickedBugLine === null && t >= DIFF_REVEAL_AT;
           return (
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
               <span className="text-[12px] text-stone-600">
@@ -711,7 +579,7 @@ export function Ep06InteractiveCanvas({
 
         // ACT 2 (46.0–86.0s): Setup Board -> 0.82^N Decay -> Scan 10-line Diff -> Highlight Line 6
         const act2PhaseId =
-          pickedBugLine === 6 || (pickedBugLine === null && t >= 77.0)
+          pickedBugLine === 6 || (pickedBugLine === null && t >= DIFF_REVEAL_AT)
             ? 'reveal'
             : t < 58.0 && pickedBugLine === null
               ? 'why'
@@ -723,7 +591,7 @@ export function Ep06InteractiveCanvas({
         const scanLineId = isScanWindow
           ? Math.min(10, Math.floor(((t - 68.2) / 8.3) * 10) + 1)
           : null;
-        const autoRevealedBug = pickedBugLine === null && t >= 77.0;
+        const autoRevealedBug = pickedBugLine === null && t >= DIFF_REVEAL_AT;
         const effectivePickedLine = pickedBugLine ?? (autoRevealedBug ? 6 : null);
         const foundBug = effectivePickedLine === 6;
 
@@ -743,6 +611,7 @@ export function Ep06InteractiveCanvas({
                   start={0.0}
                   end={16.0}
                   stepTimes={[0, 5.5, 11.0]}
+                  variant="compare"
                   bridgeFrom="承接 EP 01 悬念 · 回到本地终端"
                   eyebrow="EXPERIMENT 06-A · 搭建双轨对照"
                   heading="同一个 Markdown 笔记检索 CLI，只改变人的开发流程，结果会差多少？"
@@ -983,6 +852,7 @@ export function Ep06InteractiveCanvas({
                   start={46.0}
                   end={58.0}
                   stepTimes={[46.0, 50.0, 54.0]}
+                  variant="detective"
                   bridgeFrom="承接实验 01 · 为什么必须有测试"
                   eyebrow="EXPERIMENT 06-B · 概率衰减与假绿灯"
                   heading="没有确定性测试兜底为何几乎必歪？测试绿了人类还要盯什么？"

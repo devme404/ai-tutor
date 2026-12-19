@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  BookOpen,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -52,6 +60,47 @@ export interface CanvasBeat {
   label: string;
 }
 
+export interface CanvasCheckpointOption {
+  id: string;
+  label: string;
+  isExpected?: boolean;
+  feedback: string;
+}
+
+export interface CanvasCheckpoint {
+  id: string;
+  at: number; // timeline second where playback pauses if unanswered
+  eyebrow: string;
+  question: string;
+  options: CanvasCheckpointOption[];
+}
+
+export interface CanvasWelcomeOverlay {
+  title: string;
+  subtitle: string;
+  bullets: string[];
+  ctaLabel: string;
+}
+
+export interface CanvasStageLabCta {
+  label: string;
+  tabId: string;
+}
+
+export interface TheaterEntryContextValue {
+  showWelcomeCurtain: boolean;
+  startTheater: () => void;
+}
+
+export const TheaterEntryContext = createContext<TheaterEntryContextValue>({
+  showWelcomeCurtain: false,
+  startTheater: () => {},
+});
+
+export function useTheaterEntry(): TheaterEntryContextValue {
+  return useContext(TheaterEntryContext);
+}
+
 interface InteractiveCanvasShellProps {
   chapterCode: string;
   chapterTitle: string;
@@ -59,6 +108,10 @@ interface InteractiveCanvasShellProps {
   duration: number;
   acts: CanvasAct[];
   beats?: CanvasBeat[];
+  checkpoints?: CanvasCheckpoint[];
+  stageLabCta?: (t: number) => CanvasStageLabCta | null;
+  welcomeOverlay?: CanvasWelcomeOverlay | null;
+  onDismissWelcome?: () => void;
   initialTimeSec?: number;
   initialPaused?: boolean;
   initialLabTabId?: string;
@@ -97,6 +150,10 @@ export function InteractiveCanvasShell({
   duration,
   acts,
   beats,
+  checkpoints,
+  stageLabCta,
+  welcomeOverlay,
+  onDismissWelcome,
   initialTimeSec,
   initialPaused,
   initialLabTabId,
@@ -116,13 +173,36 @@ export function InteractiveCanvasShell({
   onNextChapter,
   onOpenHandbook,
 }: InteractiveCanvasShellProps) {
-  const [playing, setPlaying] = useState(!initialPaused);
+  const theaterEntry = useTheaterEntry();
+  const resolvedWelcome: CanvasWelcomeOverlay | null =
+    welcomeOverlay === null
+      ? null
+      : welcomeOverlay
+        ? welcomeOverlay
+        : theaterEntry.showWelcomeCurtain
+          ? {
+              title: `${chapterCode} · ${chapterTitle}`,
+              subtitle: '用实录动画与交互实验，一步步拆解真实工程现象与决策依据。',
+              bullets: acts.slice(0, 3).map((a) => `${a.badge} · ${a.label}`),
+              ctaLabel: '开始观看本集 →',
+            }
+          : null;
+
+  const [playing, setPlaying] = useState(!initialPaused && !resolvedWelcome);
   const [speed, setSpeed] = useState<0.75 | 1 | 1.5>(1);
   const [currentTime, setCurrentTime] = useState(() =>
     typeof initialTimeSec === 'number' && initialTimeSec >= 0 && initialTimeSec <= duration
       ? initialTimeSec
       : 0,
   );
+
+  // Predict-Observe-Explain checkpoint state
+  const [checkpointPicks, setCheckpointPicks] = useState<Record<string, string>>({});
+  const [activeCheckpointId, setActiveCheckpointId] = useState<string | null>(null);
+  const checkpointPicksRef = useRef<Record<string, string>>({});
+  checkpointPicksRef.current = checkpointPicks;
+  const checkpointsRef = useRef<CanvasCheckpoint[] | undefined>(checkpoints);
+  checkpointsRef.current = checkpoints;
 
   const defaultTabId = modalTabs[0]?.id ?? 'quiz';
   const [modalOpen, setModalOpen] = useState(Boolean(initialLabTabId));
@@ -148,14 +228,34 @@ export function InteractiveCanvasShell({
   const timeRef = useRef(currentTime);
   timeRef.current = currentTime;
 
+  const hasWelcome = Boolean(resolvedWelcome);
+
+  const prevSlugTimeRef = useRef({ chapterSlug, initialTimeSec });
   useEffect(() => {
-    setCurrentTime(
-      typeof initialTimeSec === 'number' && initialTimeSec >= 0 && initialTimeSec <= duration
-        ? initialTimeSec
-        : 0,
-    );
-    setPlaying(!initialPaused);
-  }, [chapterSlug, initialTimeSec, initialPaused, duration]);
+    const slugOrTimeChanged =
+      prevSlugTimeRef.current.chapterSlug !== chapterSlug ||
+      prevSlugTimeRef.current.initialTimeSec !== initialTimeSec;
+    prevSlugTimeRef.current = { chapterSlug, initialTimeSec };
+    if (slugOrTimeChanged) {
+      setCurrentTime(
+        typeof initialTimeSec === 'number' && initialTimeSec >= 0 && initialTimeSec <= duration
+          ? initialTimeSec
+          : 0,
+      );
+    }
+    setPlaying(!initialPaused && !hasWelcome);
+  }, [chapterSlug, initialTimeSec, initialPaused, duration, hasWelcome]);
+
+  useEffect(() => {
+    setCheckpointPicks({});
+    setActiveCheckpointId(null);
+  }, [chapterSlug]);
+
+  useEffect(() => {
+    if (hasWelcome) {
+      setPlaying(false);
+    }
+  }, [hasWelcome]);
 
   useEffect(() => {
     if (initialLabTabId) {
@@ -183,13 +283,30 @@ export function InteractiveCanvasShell({
 
   // Playback RAF loop
   useEffect(() => {
-    if (!playing || modalOpen) return;
+    if (!playing || modalOpen || hasWelcome || activeCheckpointId) return;
     let rafId = 0;
     let lastTs = performance.now();
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - lastTs) / 1000);
       lastTs = now;
-      const next = Math.min(duration, timeRef.current + dt * speed);
+      const prevTime = timeRef.current;
+      const next = Math.min(duration, prevTime + dt * speed);
+
+      // Pause at unanswered Predict-Observe-Explain checkpoint when crossing its timestamp
+      const cpList = checkpointsRef.current;
+      if (next > prevTime && cpList && cpList.length > 0) {
+        const hit = cpList.find(
+          (cp) => !checkpointPicksRef.current[cp.id] && prevTime < cp.at && next >= cp.at,
+        );
+        if (hit) {
+          timeRef.current = hit.at;
+          setCurrentTime(hit.at);
+          setPlaying(false);
+          setActiveCheckpointId(hit.id);
+          return;
+        }
+      }
+
       setCurrentTime(next);
       if (!readMarkedRef.current && next >= duration * 0.85) {
         readMarkedRef.current = true;
@@ -203,7 +320,7 @@ export function InteractiveCanvasShell({
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, speed, modalOpen, duration, chapterSlug, onMarkChapterRead]);
+  }, [playing, speed, modalOpen, hasWelcome, activeCheckpointId, duration, chapterSlug, onMarkChapterRead]);
 
   // Smooth 950ms transition when the user toggles any on-canvas variable control
   useEffect(() => {
@@ -240,9 +357,35 @@ export function InteractiveCanvasShell({
     [activeAct, defaultTabId],
   );
 
+  const activeCheckpoint = useMemo(() => {
+    if (!activeCheckpointId || !checkpoints) return null;
+    return checkpoints.find((cp) => cp.id === activeCheckpointId) ?? null;
+  }, [activeCheckpointId, checkpoints]);
+
+  const activeCheckpointPick = activeCheckpoint ? checkpointPicks[activeCheckpoint.id] : undefined;
+  const activeCheckpointOption =
+    activeCheckpoint && activeCheckpointPick && activeCheckpointPick !== '__skipped__'
+      ? activeCheckpoint.options.find((opt) => opt.id === activeCheckpointPick) ?? null
+      : null;
+
+  const continueFromCheckpoint = useCallback(() => {
+    setActiveCheckpointId(null);
+    const nextT = Math.min(duration, timeRef.current + 0.15);
+    timeRef.current = nextT;
+    setCurrentTime(nextT);
+    setPlaying(true);
+  }, [duration]);
+
+  const handleDismissWelcome = useCallback(() => {
+    onDismissWelcome?.();
+    theaterEntry.startTheater();
+    setPlaying(true);
+  }, [onDismissWelcome, theaterEntry]);
+
   const seek = useCallback(
     (sec: number) => {
       const clamped = Math.max(0, Math.min(duration, sec));
+      setActiveCheckpointId(null);
       setCurrentTime(clamped);
     },
     [duration],
@@ -283,8 +426,15 @@ export function InteractiveCanvasShell({
         return;
       }
       if (modalOpen) return;
+      if (hasWelcome) return;
       if (e.code === 'Space') {
         e.preventDefault();
+        if (activeCheckpoint) {
+          if (activeCheckpointPick && activeCheckpointPick !== '__skipped__') {
+            continueFromCheckpoint();
+          }
+          return;
+        }
         if (playing) {
           setPlaying(false);
         } else {
@@ -304,7 +454,17 @@ export function InteractiveCanvasShell({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modalOpen, playing, duration, seek, openModal]);
+  }, [
+    modalOpen,
+    hasWelcome,
+    activeCheckpoint,
+    activeCheckpointPick,
+    continueFromCheckpoint,
+    playing,
+    duration,
+    seek,
+    openModal,
+  ]);
 
   const handleSelectQuizOption = (qId: string, optIdx: number) => {
     const nextAnswers = { ...quizAnswers, [qId]: optIdx };
@@ -324,6 +484,12 @@ export function InteractiveCanvasShell({
   };
 
   const caption = getCaption(currentTime);
+  const activeLabCta =
+    !activeCheckpoint && !resolvedWelcome ? (stageLabCta?.(currentTime) ?? null) : null;
+  const renderedControls =
+    !activeCheckpoint && !resolvedWelcome && renderControls
+      ? renderControls(currentTime, overrideProg, helpers)
+      : null;
 
   const beatList = useMemo(
     () => (beats && beats.length > 0 ? [...beats].sort((a, b) => a.t - b.t) : []),
@@ -429,15 +595,6 @@ export function InteractiveCanvasShell({
                   )}
                 </button>
 
-                <button
-                  type="button"
-                  onClick={onOpenHandbook}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 text-[12px] font-medium transition-colors cursor-pointer"
-                >
-                  <BookOpen className="w-3.5 h-3.5 text-stone-500" />
-                  手册
-                </button>
-
                 {onNextChapter && (
                   <button
                     type="button"
@@ -464,10 +621,170 @@ export function InteractiveCanvasShell({
               {renderStage(currentTime, overrideProg, helpers)}
             </main>
 
-            {/* Floating On-Canvas Variable Control Pill */}
-            {renderControls && (
-              <div className="absolute bottom-[94px] left-1/2 -translate-x-1/2 z-20 flex items-center justify-center max-w-[1160px]">
-                {renderControls(currentTime, overrideProg, helpers)}
+            {/* Floating On-Canvas Variable Control Pill + Contextual Stage Lab CTA */}
+            {(renderedControls || activeLabCta) && (
+              <div className="absolute bottom-[94px] left-1/2 -translate-x-1/2 z-20 flex flex-nowrap items-center justify-center gap-2 max-w-[1160px]">
+                {renderedControls}
+                {activeLabCta && (
+                  <button
+                    type="button"
+                    onClick={() => openModal(activeLabCta.tabId)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-300/90 bg-amber-50/95 hover:bg-amber-100 px-3.5 py-1.5 text-[12px] font-bold text-amber-950 shadow-sm backdrop-blur transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <FlaskConical className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                    <span>{activeLabCta.label}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Predict-Observe-Explain Checkpoint Overlay */}
+            {activeCheckpoint && !resolvedWelcome && (
+              <div className="absolute inset-x-10 bottom-[104px] z-30 flex justify-center">
+                <div className="max-w-2xl w-full rounded-2xl border border-stone-200/95 bg-white/97 backdrop-blur-sm shadow-xl px-5 py-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-200 text-amber-900 font-mono text-[11px] font-bold shrink-0">
+                        <Sparkles className="w-3 h-3 text-amber-600" />
+                        停顿猜一猜
+                      </span>
+                      <span className="text-[12px] font-medium text-stone-500 truncate">
+                        {activeCheckpoint.eyebrow}
+                      </span>
+                    </div>
+                    {!activeCheckpointOption && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCheckpointPicks((prev) => ({
+                            ...prev,
+                            [activeCheckpoint.id]: '__skipped__',
+                          }));
+                          continueFromCheckpoint();
+                        }}
+                        className="text-[11.5px] font-medium text-stone-400 hover:text-stone-700 transition-colors shrink-0 cursor-pointer"
+                      >
+                        跳过，直接看结果
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="text-[15px] font-bold leading-snug text-stone-900">
+                    {activeCheckpoint.question}
+                  </p>
+
+                  <div
+                    className={`grid gap-2 ${
+                      activeCheckpoint.options.length === 2 ? 'sm:grid-cols-2' : 'grid-cols-1'
+                    }`}
+                  >
+                    {activeCheckpoint.options.map((opt) => {
+                      const picked = activeCheckpointPick === opt.id;
+                      const isLocked = Boolean(activeCheckpointOption);
+                      const isRight = picked && Boolean(opt.isExpected);
+                      const isWrong = picked && !opt.isExpected;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setCheckpointPicks((prev) => ({
+                              ...prev,
+                              [activeCheckpoint.id]: opt.id,
+                            }))
+                          }
+                          className={`text-left px-3.5 py-2.5 rounded-xl border text-[13px] leading-snug transition-colors cursor-pointer ${
+                            isRight
+                              ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-semibold'
+                              : isWrong
+                                ? 'bg-amber-50 border-amber-400 text-amber-950 font-semibold'
+                                : isLocked
+                                  ? 'bg-stone-50 border-stone-200 text-stone-500'
+                                  : 'bg-white hover:bg-stone-50 border-stone-200 hover:border-stone-300 text-stone-800'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {activeCheckpointOption && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                      <div
+                        className={`flex-1 rounded-xl border px-3.5 py-2 text-[12.5px] leading-relaxed ${
+                          activeCheckpointOption.isExpected
+                            ? 'bg-emerald-50/85 border-emerald-200 text-emerald-900'
+                            : 'bg-amber-50/90 border-amber-200 text-amber-950'
+                        }`}
+                      >
+                        <span className="font-bold mr-1">
+                          {activeCheckpointOption.isExpected ? '猜中方向：' : '提示：'}
+                        </span>
+                        {activeCheckpointOption.feedback}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={continueFromCheckpoint}
+                        className="inline-flex shrink-0 items-center justify-center gap-1 px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-[12.5px] font-bold transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        继续看揭晓 →
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Theater Welcome Curtain */}
+            {resolvedWelcome && !modalOpen && (
+              <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#FBFAF7]/92 backdrop-blur-sm px-10">
+                <div className="max-w-2xl w-full rounded-3xl border border-stone-200/90 bg-white px-10 py-9 shadow-xl text-center space-y-5">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-stone-100 border border-stone-200 text-stone-700 font-mono text-[11.5px] font-bold">
+                    <span>{chapterCode}</span>
+                    <span className="text-stone-300">·</span>
+                    <span>互动实录剧场</span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <h2 className="text-[30px] font-extrabold tracking-tight text-stone-900 leading-tight">
+                      {resolvedWelcome.title}
+                    </h2>
+                    <p className="text-[15px] leading-relaxed text-stone-600 max-w-xl mx-auto">
+                      {resolvedWelcome.subtitle}
+                    </p>
+                  </div>
+
+                  {resolvedWelcome.bullets.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                      {resolvedWelcome.bullets.map((b) => (
+                        <span
+                          key={b}
+                          className="px-3 py-1 rounded-lg bg-amber-50/80 border border-amber-200/80 text-[12.5px] font-medium text-amber-950"
+                        >
+                          {b}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="pt-2 flex flex-col items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleDismissWelcome}
+                      className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-[14.5px] font-bold shadow-sm transition-colors cursor-pointer"
+                    >
+                      {resolvedWelcome.ctaLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenHandbook}
+                      className="text-[12.5px] font-medium text-stone-500 hover:text-stone-900 underline underline-offset-4 transition-colors cursor-pointer"
+                    >
+                      改用参考手册阅读
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -495,6 +812,10 @@ export function InteractiveCanvasShell({
         <button
           type="button"
           onClick={() => {
+            if (hasWelcome) {
+              handleDismissWelcome();
+              return;
+            }
             if (playing) {
               setPlaying(false);
             } else {

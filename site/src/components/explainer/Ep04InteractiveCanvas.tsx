@@ -24,12 +24,12 @@ import { assetUrl } from '../../lib/assets.ts';
 import { VISION_EVAL_METRICS, WORKFLOW_METRICS } from '../../data/derivedMetrics.ts';
 import visionEvalData from '../../fixtures/05-vision-eval.json';
 import { markLabExplored } from '../../lib/progress.ts';
+import { EP04_SCRIPT } from '../../data/scripts/ep04.ts';
 import {
   InteractiveCanvasShell,
-  type CanvasAct,
-  type CanvasBeat,
-  type CanvasCaption,
+  type CanvasCheckpoint,
   type CanvasModalTab,
+  type CanvasStageLabCta,
 } from './InteractiveCanvasShell.tsx';
 import {
   ActTransitionLayer,
@@ -38,66 +38,43 @@ import {
 } from './ExplainerPrimitives.tsx';
 import { easeInOutCubic, easeOutCubic, lerp, seg } from './motion.ts';
 
-export const EP04_DURATION = 148.0;
+export const EP04_DURATION = EP04_SCRIPT.duration;
 
-const EP04_ACTS: CanvasAct[] = [
+const EP04_CHECKPOINTS: CanvasCheckpoint[] = [
   {
-    id: 'vision-eval',
-    label: '01 批量看图评测',
-    badge: '实验 01',
-    start: 0,
-    end: 48.0,
-    jumpTime: 0.2,
-    modalTabId: 'vision',
-  },
-  {
-    id: 'code-visual',
-    label: '02 代码驱动可视化',
-    badge: '实验 02',
-    start: 48.0,
-    end: 86.0,
-    jumpTime: 48.5,
-    modalTabId: 'visual',
-  },
-  {
-    id: 'workflow',
-    label: '03 确定性 Workflow',
-    badge: '实验 03',
-    start: 86.0,
-    end: 128.0,
-    jumpTime: 86.5,
-    modalTabId: 'workflow',
-  },
-  {
-    id: 'summary',
-    label: '04 选型矩阵与下集预告',
-    badge: '小结',
-    start: 128.0,
-    end: 148.0,
-    jumpTime: 128.5,
-    modalTabId: 'quiz',
+    id: 'ep04-v1-score',
+    at: EP04_SCRIPT.beatMap['act1-v1'].start,
+    eyebrow: '停顿猜一猜 · 实验 01 预测',
+    question: 'v1 提示词已经列出了 5 个英文分类名称，你猜在严格 JSON.parse 验分下 15 张图能过几张？',
+    options: [
+      { id: 'A', label: 'A. 12～14 张差不多全过', feedback: '肉眼抽查容易这样以为，但下游程序只认纯 JSON 字符串，一个多余包裹就会整批报错。' },
+      { id: 'B', label: 'B. 6～9 张对一半', feedback: '比想象中更惨：模型习惯贴心地套上 Markdown 代码块，严格解析直接拦下绝大多数输出。' },
+      { id: 'C', label: 'C. 不到 3 张，几乎全挂', isExpected: true, feedback: '直觉太准了！v1 实测只有 2/15 过关，其余 13 张都因为多余的 ```json 包裹被硬判分直接打回。' },
+    ],
   },
 ];
 
-const EP04_BEATS: CanvasBeat[] = [
-  { t: 0, label: '01 · 为什么先搭 Eval' },
-  { t: 5.5, label: '01 · 评测三件套' },
-  { t: 11.0, label: '01 · 预测结果悬念' },
-  { t: 16.0, label: '01 · 试跑提示词 v1' },
-  { t: 28.0, label: '01 · 补全约束测 v2' },
-  { t: 40.0, label: '01 · 成绩与原因复盘' },
-  { t: 48.0, label: '02 · 画图痛点提问' },
-  { t: 52.0, label: '02 · 两种代码画法' },
-  { t: 56.0, label: '02 · 稳定性与缓存' },
-  { t: 60.0, label: '02 · 整页重写痛点' },
-  { t: 72.0, label: '02 · 固定骨架+JSON' },
-  { t: 86.0, label: '03 · 流程可靠性提问' },
-  { t: 91.0, label: '03 · 三节点状态机' },
-  { t: 95.5, label: '03 · 关注拦截与收敛' },
-  { t: 100.0, label: '03 · 首轮实现与校验' },
-  { t: 113.0, label: '03 · 打回重写过关' },
-  { t: 128.0, label: '04 · 选型与下集预告' },
-];
+function getEp04StageLabCta(t: number): CanvasStageLabCta | null {
+  if (
+    t >= EP04_SCRIPT.beatMap['act1-verdict'].start &&
+    t < EP04_SCRIPT.actMap['vision-eval'].end
+  ) {
+    return { label: '打开 15 张截图完整 Eval 面板 →', tabId: 'vision' };
+  }
+  if (
+    t >= EP04_SCRIPT.beatMap['act2-pattern'].start &&
+    t < EP04_SCRIPT.actMap['code-visual'].end
+  ) {
+    return { label: '亲手拖动代码画布滑块体验 →', tabId: 'visual' };
+  }
+  if (
+    t >= EP04_SCRIPT.beatMap['act3-round2'].start &&
+    t < EP04_SCRIPT.actMap['workflow'].end
+  ) {
+    return { label: '查看 parseBudget 状态机全轨迹 →', tabId: 'workflow' };
+  }
+  return null;
+}
 
 const EP04_MODAL_TABS: CanvasModalTab[] = [
   { id: 'vision', label: '15 张图批量看图评测板' },
@@ -170,116 +147,6 @@ type Act2Phase = 'setup' | 'anti-pattern' | 'pattern';
 type Act2ControlMode = 'anti-pattern' | 'pattern';
 type Act3Phase = 'setup' | 'round1-reject' | 'round2-pass';
 
-function getCaptionEp04(t: number): CanvasCaption {
-  // Act 1 (0 - 48.0s)
-  if (t < 5.5) {
-    return {
-      tag: '实验 01 · 痛点',
-      main: '承接 EP 03：这次任务不再是改一个 Bug，而是批量审核 15 张截屏——最容易踩的坑就是肉眼翻一两张“觉得不错”就直接上线。',
-    };
-  }
-  if (t < 11.0) {
-    return {
-      tag: '实验 01 · 搭台',
-      main: '先搭微型 Eval 三件套：固定 15 张脱敏测试图，提前标好 5 类标签与 has_secret 真值，再用严格 JSON.parse() 当裁判，只换提示词。',
-    };
-  }
-  if (t < 16.0) {
-    return {
-      tag: '实验 01 · 悬念',
-      main: '看似已经写了英文分类的提示词 v1，跑起来到底会栽在哪？补全硬约束后的 v2，又能拿几分、省多少钱？',
-    };
-  }
-  if (t < 28.0) {
-    return {
-      tag: '实验 01 · v1 实测',
-      main: `v1 逐帧扫过 15 张图：模型其实看懂了画面，却给 13 张都包了 \`\`\`json 代码块，被严格 JSON.parse 拒收，只拿到 ${VISION_EVAL_METRICS.v1.score}/${VISION_EVAL_METRICS.v1.total}。`,
-    };
-  }
-  if (t < 40.0) {
-    return {
-      tag: '实验 01 · v2 重测',
-      main: '补上 3 行硬约束（禁代码块、other 兜底、明文密钥边界）后重测 v2，15 张图全部变绿过关，#03 含密钥截图也准确标出！',
-    };
-  }
-  if (t < 48.0) {
-    return {
-      tag: '实验 01 · 复盘',
-      main: `成绩揭晓：通过率从 ${VISION_EVAL_METRICS.v1.score}/${VISION_EVAL_METRICS.v1.total} 拉满到 ${VISION_EVAL_METRICS.v2.score}/${VISION_EVAL_METRICS.v2.total}，总价反从 $${VISION_EVAL_METRICS.v1.costUsd.toFixed(4)} 降到 $${VISION_EVAL_METRICS.v2.costUsd.toFixed(4)}，因为纯 JSON 更短且吃到了前缀缓存。`,
-    };
-  }
-
-  // Act 2 (48.0 - 86.0s)
-  if (t < 52.0) {
-    return {
-      tag: '实验 02 · 提问',
-      main: '刚刚让模型“看图吐 JSON”；反过来要它“画精确带滑块的原理图”，生图模型字会画糊，那让代码模型每次重画整张网页行不行？',
-    };
-  }
-  if (t < 56.0) {
-    return {
-      tag: '实验 02 · 对比',
-      main: '把两种做法摆上对比台：方式 A 每次小改都让大模型把 HTML+CSS+JS 从头重写；方式 B 先写死确定性前端骨架，模型只输出中间变化的 JSON 数值。',
-    };
-  }
-  if (t < 60.0) {
-    return {
-      tag: '实验 02 · 指标',
-      main: '接下来盯紧两个结果：前端预览会不会出现布局漂移与截断，以及服务端前缀缓存（Prefix Cache）命中率究竟能差多少。',
-    };
-  }
-  if (t < 72.0) {
-    return {
-      tag: '实验 02 · 方式 A',
-      main: '方式 A 的痛点：改一个滑块就要重吐整份页面代码，输出慢还易漂移，更把服务端 Prefix Cache 打穿到 25%，每次近似从头重算。',
-    };
-  }
-  if (t < 86.0) {
-    return {
-      tag: '实验 02 · 方式 B',
-      main: '换成方式 B（固定代码骨架 + JSON 数据）：系统前缀保持不变，缓存命中率稳步升到 85%，坐标与文字像素级精确、秒级改图。',
-    };
-  }
-
-  // Act 3 (86.0 - 128.0s)
-  if (t < 91.0) {
-    return {
-      tag: '实验 03 · 提问',
-      main: '再进一步：遇到“步骤固定、绝对不能靠一次碰运气”的金额解析流水线，怎么用工程代码给大模型上紧箍咒？',
-    };
-  }
-  if (t < 95.5) {
-    return {
-      tag: '实验 03 · 骨架',
-      main: '先用不到 100 行 TypeScript 搭 3 节点确定性状态机：Node 1 出规格、Node 2 写 parseBudget 代码、Node 3 跑独立审查，不通过就强制打回。',
-    };
-  }
-  if (t < 100.0) {
-    return {
-      tag: '实验 03 · 悬念',
-      main: '这就来看真实运行实录：重点盯紧它在第 #4 步截获了什么隐藏漏洞，又如何带着整改清单收敛到第 #6 步。',
-    };
-  }
-  if (t < 113.0) {
-    return {
-      tag: '实验 03 · 首轮打回',
-      main: '首轮跑到第 #4 步立刻被拦下：Node 3 抓出宽松正则放行 "$1,,000"、且 NaN 会抛 TypeError 的漏洞，返回 approved: false 打回重写！',
-    };
-  }
-  if (t < 128.0) {
-    return {
-      tag: '实验 03 · 二轮验收',
-      main: `状态机把 issues[] 退回 Node 2 定向重写，第 #6 步顺利拿到 approved: true 过关；全轨迹累计 ${WORKFLOW_METRICS.totalTokens.toLocaleString()} tokens（$${WORKFLOW_METRICS.totalCostUsd.toFixed(4)}）。`,
-    };
-  }
-
-  // Act 4 (128.0 - 148.0s)
-  return {
-    tag: '小结 · 进 EP 05',
-    main: '上层套路全懂了，但为什么中文问同一句话账单能差近一倍？EP 02 前缀缓存打 1 折在显卡里究竟复用了什么？进 EP 05 掀开底层黑盒！',
-  };
-}
-
 export interface Ep04InteractiveCanvasProps {
   initialTimeSec?: number;
   initialPaused?: boolean;
@@ -334,12 +201,14 @@ export function Ep04InteractiveCanvas({
       chapterTitle="多模态评测、代码可视化与确定性 Workflow"
       chapterSlug="05-extensions"
       duration={EP04_DURATION}
-      acts={EP04_ACTS}
-      beats={EP04_BEATS}
+      acts={EP04_SCRIPT.acts}
+      beats={EP04_SCRIPT.beats}
+      checkpoints={EP04_CHECKPOINTS}
+      stageLabCta={getEp04StageLabCta}
       initialTimeSec={initialTimeSec}
       initialPaused={initialPaused}
       initialLabTabId={initialLabTabId}
-      getCaption={(t) => getCaptionEp04(resolveEffectiveCaptionTime(t))}
+      getCaption={(t) => EP04_SCRIPT.getCaption(resolveEffectiveCaptionTime(t))}
       hasOverride={hasOverride}
       onClearOverrides={clearOverrides}
       overrideResetTrigger={overrideTrigger}
@@ -653,6 +522,7 @@ export function Ep04InteractiveCanvas({
                   eyebrow="ACT 01 · 批量看图 EVAL 搭建"
                   heading="不能靠肉眼翻一两张“觉得不错”就上线，先搭一个微型 Eval"
                   accent="amber"
+                  variant="detective"
                   steps={[
                     {
                       title: 'STEP 01 · 先看容易踩的坑',
@@ -968,6 +838,7 @@ export function Ep04InteractiveCanvas({
                   eyebrow="ACT 02 · 代码画图与缓存分层"
                   heading="直接用生图模型字会画糊；让代码模型每次重画整张网页呢？"
                   accent="blue"
+                  variant="compare"
                   steps={[
                     {
                       title: 'STEP 01 · 提出画图痛点',
@@ -1181,6 +1052,7 @@ export function Ep04InteractiveCanvas({
                   eyebrow="ACT 03 · 确定性 WORKFLOW"
                   heading="步骤固定、绝不能靠一次碰运气的任务，怎么用代码管住模型？"
                   accent="emerald"
+                  variant="detective"
                   steps={[
                     {
                       title: 'STEP 01 · 不能靠单次碰运气',

@@ -1,0 +1,185 @@
+import { VISION_EVAL_METRICS, WORKFLOW_METRICS } from '../derivedMetrics.ts';
+import { compileEpisodeScript } from './engine.ts';
+
+export const EP04_SCRIPT = compileEpisodeScript(
+  {
+    code: 'EP 04',
+    slug: '05-extensions',
+    title: 'EP 04：多模态 Eval、代码画图与 Workflow',
+  },
+  [
+    {
+      id: 'vision-eval',
+      label: '01 批量看图评测',
+      badge: '实验 01',
+      modalTabId: 'vision',
+      jumpOffset: 0.2,
+    },
+    {
+      id: 'code-visual',
+      label: '02 代码驱动可视化',
+      badge: '实验 02',
+      modalTabId: 'visual',
+      jumpOffset: 0.5,
+    },
+    {
+      id: 'workflow',
+      label: '03 确定性 Workflow',
+      badge: '实验 03',
+      modalTabId: 'workflow',
+      jumpOffset: 0.5,
+    },
+    {
+      id: 'summary',
+      label: '04 选型矩阵与下集预告',
+      badge: '小结',
+      modalTabId: 'quiz',
+      jumpOffset: 0.5,
+    },
+  ],
+  [
+    // Act 1: vision-eval (0.0 - 48.0s)
+    {
+      id: 'act1-pain',
+      actId: 'vision-eval',
+      label: '01 · 为什么先搭 Eval',
+      tag: '实验 01 · 痛点',
+      text: '承接 EP 03：这次任务不再是改一个 Bug，而是批量审核 15 张截屏——最容易踩的坑就是肉眼翻一两张“觉得不错”就直接上线，必须先建 Eval（自动化评测集）。',
+      durationSec: 5.5,
+    },
+    {
+      id: 'act1-setup',
+      actId: 'vision-eval',
+      label: '01 · 评测三件套',
+      tag: '实验 01 · 搭台',
+      text: '先搭微型 Eval 三件套：固定 15 张脱敏测试图，提前标好 5 类标签与 has_secret 真值，再用严格 JSON.parse() 当裁判，只换提示词。',
+      durationSec: 5.5,
+    },
+    {
+      id: 'act1-hook',
+      actId: 'vision-eval',
+      label: '01 · 预测结果悬念',
+      tag: '实验 01 · 悬念',
+      text: '看似已经写了英文分类的提示词 v1，跑起来到底会栽在哪？补全硬约束后的 v2，又能拿几分、省多少钱？',
+      durationSec: 5.0,
+    },
+    {
+      id: 'act1-v1',
+      actId: 'vision-eval',
+      label: '01 · 试跑提示词 v1',
+      tag: '实验 01 · v1 实测',
+      text: `v1 逐帧扫过 15 张图：模型其实看懂了画面，却给 13 张都包了 \`\`\`json 代码块，被严格 JSON.parse 拒收，只拿到 ${VISION_EVAL_METRICS.v1.score}/${VISION_EVAL_METRICS.v1.total}。`,
+      durationSec: 12.0,
+    },
+    {
+      id: 'act1-v2',
+      actId: 'vision-eval',
+      label: '01 · 补全约束测 v2',
+      tag: '实验 01 · v2 重测',
+      text: '补上 3 行硬约束（禁代码块、other 兜底、明文密钥边界）后重测 v2，15 张图全部变绿过关，#03 含密钥截图也准确标出！',
+      durationSec: 12.0,
+    },
+    {
+      id: 'act1-verdict',
+      actId: 'vision-eval',
+      label: '01 · 成绩与原因复盘',
+      tag: '实验 01 · 复盘',
+      text: `成绩揭晓：通过率从 ${VISION_EVAL_METRICS.v1.score}/${VISION_EVAL_METRICS.v1.total} 拉满到 ${VISION_EVAL_METRICS.v2.score}/${VISION_EVAL_METRICS.v2.total}，总价反从 $${VISION_EVAL_METRICS.v1.costUsd.toFixed(4)} 降到 $${VISION_EVAL_METRICS.v2.costUsd.toFixed(4)}，因为纯 JSON 更短且吃到了前缀缓存。`,
+      durationSec: 8.0,
+    },
+
+    // Act 2: code-visual (48.0 - 86.0s)
+    {
+      id: 'act2-pain',
+      actId: 'code-visual',
+      label: '02 · 画图痛点提问',
+      tag: '实验 02 · 提问',
+      text: '刚刚让模型“看图吐 JSON”；反过来要它“画精确带滑块的原理图”，生图模型字会画糊，那让代码模型每次重画整张页面行不行？',
+      durationSec: 4.0,
+    },
+    {
+      id: 'act2-compare',
+      actId: 'code-visual',
+      label: '02 · 两种代码画法',
+      tag: '实验 02 · 对比',
+      text: '把两种做法摆上对比台：方式 A 每次小改都让大模型把 HTML+CSS+JS 从头重写；方式 B 先写死确定性前端骨架，模型只输出中间变化的 JSON 数值。',
+      durationSec: 4.0,
+    },
+    {
+      id: 'act2-metrics',
+      actId: 'code-visual',
+      label: '02 · 稳定性与缓存',
+      tag: '实验 02 · 指标',
+      text: '接下来盯紧两个结果：前端预览会不会出现布局漂移与截断，以及服务端前缀缓存（Prefix Cache）命中率究竟能差多少。',
+      durationSec: 4.0,
+    },
+    {
+      id: 'act2-anti',
+      actId: 'code-visual',
+      label: '02 · 整页重写痛点',
+      tag: '实验 02 · 方式 A',
+      text: '方式 A 的痛点：改一个滑块就要重吐整份页面代码，输出慢还易漂移，更把服务端 Prefix Cache 打穿到 25%，每次近似从头重算。',
+      durationSec: 12.0,
+    },
+    {
+      id: 'act2-pattern',
+      actId: 'code-visual',
+      label: '02 · 固定骨架+JSON',
+      tag: '实验 02 · 方式 B',
+      text: '换成方式 B（固定代码骨架 + JSON 数据）：系统前缀保持不变，缓存命中率稳步升到 85%，坐标与文字像素级精确、秒级改图。',
+      durationSec: 14.0,
+    },
+
+    // Act 3: workflow (86.0 - 128.0s)
+    {
+      id: 'act3-pain',
+      actId: 'workflow',
+      label: '03 · 流程可靠性提问',
+      tag: '实验 03 · 提问',
+      text: '再进一步：遇到“步骤固定、绝对不能靠一次碰运气”的金额解析流水线，怎么用确定性 Workflow（固定步骤的状态机流水线）给大模型上紧箍咒？',
+      durationSec: 5.0,
+    },
+    {
+      id: 'act3-setup',
+      actId: 'workflow',
+      label: '03 · 三节点状态机',
+      tag: '实验 03 · 骨架',
+      text: '先用不到 100 行 TypeScript 搭 3 节点确定性状态机：Node 1 出规格、Node 2 写 parseBudget 代码、Node 3 跑独立审查，不通过就强制打回。',
+      durationSec: 4.5,
+    },
+    {
+      id: 'act3-hook',
+      actId: 'workflow',
+      label: '03 · 关注拦截与收敛',
+      tag: '实验 03 · 悬念',
+      text: '这就来看真实运行实录：重点盯紧它在第 #4 步截获了什么隐藏漏洞，又如何带着整改清单收敛到第 #6 步。',
+      durationSec: 4.5,
+    },
+    {
+      id: 'act3-round1',
+      actId: 'workflow',
+      label: '03 · 首轮实现与校验',
+      tag: '实验 03 · 首轮打回',
+      text: '首轮跑到第 #4 步立刻被拦下：Node 3 抓出宽松正则放行 "$1,,000"、且 NaN 会抛 TypeError 的漏洞，返回 approved: false 打回重写！',
+      durationSec: 13.0,
+    },
+    {
+      id: 'act3-round2',
+      actId: 'workflow',
+      label: '03 · 打回重写过关',
+      tag: '实验 03 · 二轮验收',
+      text: `状态机把问题清单退回 Node 2 定向重写，第 #6 步顺利拿到 approved: true 过关；全轨迹累计 ${WORKFLOW_METRICS.totalTokens.toLocaleString()} tokens（$${WORKFLOW_METRICS.totalCostUsd.toFixed(4)}）。`,
+      durationSec: 15.0,
+    },
+
+    // Act 4: summary (128.0 - 148.0s)
+    {
+      id: 'act4-summary',
+      actId: 'summary',
+      label: '04 · 选型与下集预告',
+      tag: '小结 · 进 EP 05',
+      text: '上层套路全懂了，但为什么中文问同一句话账单能差近一倍？EP 02 前缀缓存打 1 折在显卡里究竟复用了什么？进 EP 05 掀开底层黑盒！',
+      durationSec: 20.0,
+    },
+  ],
+);

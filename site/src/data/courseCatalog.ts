@@ -1,3 +1,12 @@
+import {
+  EP01_SCRIPT,
+  EP02_SCRIPT,
+  EP03_SCRIPT,
+  EP04_SCRIPT,
+  EP05_SCRIPT,
+  EP06_SCRIPT,
+} from './scripts/index.ts';
+
 export interface EpisodeChapterMeta {
   id: string;
   start: number;
@@ -45,8 +54,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
     chapters: [
       {
         id: 'live',
-        start: 0,
-        end: 44.0,
+        start: EP01_SCRIPT.actMap.compare.start,
+        end: EP01_SCRIPT.actMap.compare.end,
         label: '01 人工复制 vs Agent 闭环',
         labId: 'opencode',
         summary:
@@ -58,8 +67,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'harness',
-        start: 44.0,
-        end: 78.0,
+        start: EP01_SCRIPT.actMap.loop.start,
+        end: EP01_SCRIPT.actMap.loop.end,
         label: '02 while 循环骨架',
         labId: 'opencode',
         summary:
@@ -70,8 +79,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'mystery',
-        start: 78.0,
-        end: 122.0,
+        start: EP01_SCRIPT.actMap['cost-map'].start,
+        end: EP01_SCRIPT.actMap['cost-map'].end,
         label: '03 成本差异与 6 集路线',
         labId: 'cost',
         summary:
@@ -82,8 +91,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'map',
-        start: 122.0,
-        end: 140.0,
+        start: EP01_SCRIPT.actMap.summary.start,
+        end: EP01_SCRIPT.actMap.summary.end,
         label: '04 本集小结',
         labId: 'map',
         summary:
@@ -135,8 +144,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
     chapters: [
       {
         id: 'ledger',
-        start: 0,
-        end: 42.0,
+        start: EP02_SCRIPT.actMap.resend.start,
+        end: EP02_SCRIPT.actMap.resend.end,
         label: '01 多轮重发',
         labId: 'cost',
         summary:
@@ -148,8 +157,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'dilution',
-        start: 42.0,
-        end: 88.0,
+        start: EP02_SCRIPT.actMap.noise.start,
+        end: EP02_SCRIPT.actMap.noise.end,
         label: '02 噪声与推理',
         labId: 'noise',
         summary:
@@ -160,8 +169,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'cache',
-        start: 88.0,
-        end: 140.0,
+        start: EP02_SCRIPT.actMap.cache.start,
+        end: EP02_SCRIPT.actMap.cache.end,
         label: '03 前缀缓存',
         labId: 'cache',
         summary:
@@ -172,8 +181,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'end',
-        start: 140.0,
-        end: 156.0,
+        start: EP02_SCRIPT.actMap.summary.start,
+        end: EP02_SCRIPT.actMap.summary.end,
         label: '04 本集小结',
         labId: 'quiz',
         summary:
@@ -225,8 +234,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
     chapters: [
       {
         id: 'guard',
-        start: 0,
-        end: 46.0,
+        start: EP03_SCRIPT.actMap['mini-guard'].start,
+        end: EP03_SCRIPT.actMap['mini-guard'].end,
         label: '01 输出截断护栏',
         labId: 'mini',
         summary:
@@ -237,8 +246,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'mcp',
-        start: 46.0,
-        end: 90.0,
+        start: EP03_SCRIPT.actMap['harness-diff'].start,
+        end: EP03_SCRIPT.actMap['harness-diff'].end,
         label: '02 Harness 开销与局部补丁',
         labId: 'harness',
         summary:
@@ -249,8 +258,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'ladder',
-        start: 90.0,
-        end: 132.0,
+        start: EP03_SCRIPT.actMap['tools-search'].start,
+        end: EP03_SCRIPT.actMap['tools-search'].end,
         label: '03 工具阶梯与检索边界',
         labId: 'search',
         summary:
@@ -261,8 +270,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'gui',
-        start: 132.0,
-        end: 172.0,
+        start: EP03_SCRIPT.actMap['security-cu'].start,
+        end: EP03_SCRIPT.actMap['security-cu'].end,
         label: '04 安全边界与 GUI 误点',
         labId: 'cu',
         summary:
@@ -314,8 +323,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
     chapters: [
       {
         id: 'eval',
-        start: 0,
-        end: 48.0,
+        start: EP04_SCRIPT.actMap['vision-eval'].start,
+        end: EP04_SCRIPT.actMap['vision-eval'].end,
         label: '01 批量看图评测',
         labId: 'vision',
         summary:
@@ -326,8 +335,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'codevis',
-        start: 48.0,
-        end: 86.0,
+        start: EP04_SCRIPT.actMap['code-visual'].start,
+        end: EP04_SCRIPT.actMap['code-visual'].end,
         label: '02 代码驱动可视化',
         labId: 'visual',
         summary:
@@ -338,8 +347,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'workflow',
-        start: 86.0,
-        end: 128.0,
+        start: EP04_SCRIPT.actMap.workflow.start,
+        end: EP04_SCRIPT.actMap.workflow.end,
         label: '03 确定性 Workflow',
         labId: 'workflow',
         summary:
@@ -350,8 +359,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'end',
-        start: 128.0,
-        end: 148.0,
+        start: EP04_SCRIPT.actMap.summary.start,
+        end: EP04_SCRIPT.actMap.summary.end,
         label: '04 本集小结',
         labId: 'quiz',
         summary:
@@ -402,8 +411,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
     chapters: [
       {
         id: 'bpe',
-        start: 0,
-        end: 42.0,
+        start: EP05_SCRIPT.actMap.tokenizer.start,
+        end: EP05_SCRIPT.actMap.tokenizer.end,
         label: '01 词表与 Token 倍率',
         labId: 'tok',
         summary:
@@ -414,8 +423,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'oom',
-        start: 42.0,
-        end: 84.0,
+        start: EP05_SCRIPT.actMap['kv-oom'].start,
+        end: EP05_SCRIPT.actMap['kv-oom'].end,
         label: '02 显存与 KV Cache 爆表',
         labId: 'moe',
         summary:
@@ -426,8 +435,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'gpu',
-        start: 84.0,
-        end: 116.0,
+        start: EP05_SCRIPT.actMap['tps-moe'].start,
+        end: EP05_SCRIPT.actMap['tps-moe'].end,
         label: '03 带宽瓶颈与 MoE 激活',
         labId: 'moe',
         summary:
@@ -438,8 +447,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'blind',
-        start: 116.0,
-        end: 176.0,
+        start: EP05_SCRIPT.actMap['effort-blind'].start,
+        end: EP05_SCRIPT.actMap['effort-blind'].end,
         label: '04 Reasoning 与盲测揭晓',
         labId: 'blind',
         summary:
@@ -491,8 +500,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
     chapters: [
       {
         id: 'race',
-        start: 0,
-        end: 46.0,
+        start: EP06_SCRIPT.actMap['spec-gate'].start,
+        end: EP06_SCRIPT.actMap['spec-gate'].end,
         label: '01 揭晓 63× 与 SPEC 切片',
         labId: 'race',
         summary:
@@ -503,8 +512,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'verify',
-        start: 46.0,
-        end: 86.0,
+        start: EP06_SCRIPT.actMap['prob-diff'].start,
+        end: EP06_SCRIPT.actMap['prob-diff'].end,
         label: '02 概率衰减与 Diff 找错',
         labId: 'verify',
         summary:
@@ -515,8 +524,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'starter',
-        start: 86.0,
-        end: 118.0,
+        start: EP06_SCRIPT.actMap['agents-diff'].start,
+        end: EP06_SCRIPT.actMap['agents-diff'].end,
         label: '03 AGENTS.md 与 30s 审查',
         labId: 'starter',
         summary:
@@ -527,8 +536,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'tier',
-        start: 118.0,
-        end: 146.0,
+        start: EP06_SCRIPT.actMap['tier-cost'].start,
+        end: EP06_SCRIPT.actMap['tier-cost'].end,
         label: '04 实战模型路由清单',
         labId: 'race',
         summary:
@@ -539,8 +548,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'finale',
-        start: 146.0,
-        end: 170.0,
+        start: EP06_SCRIPT.actMap['starter-finale'].start,
+        end: EP06_SCRIPT.actMap['starter-finale'].end,
         label: '05 3 选 1 实战与收官',
         labId: 'missions',
         summary:

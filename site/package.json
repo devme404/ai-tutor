@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "verify": "node scripts/verify-site.mjs",
+    "export-script": "node --experimental-strip-types scripts/export-voiceover.mjs",
     "build": "tsc --noEmit && vite build",
     "check": "npm run verify && npm run build",
     "preview": "vite preview"

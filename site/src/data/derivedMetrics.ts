@@ -1,11 +1,11 @@
-import blindTestData from '../fixtures/01-blind-test.json';
-import tokenizerData from '../fixtures/01-tokenizer-moe.json';
-import opencodeTraceData from '../fixtures/03-harness-opencode.json';
-import piTraceData from '../fixtures/03-harness-pi.json';
-import specSuccessData from '../fixtures/04-spec-success.json';
-import vibeDisasterData from '../fixtures/04-vibe-disaster.json';
-import visionEvalData from '../fixtures/05-vision-eval.json';
-import workflowTraceData from '../fixtures/05-workflow-trace.json';
+import blindTestData from '../fixtures/01-blind-test.json' with { type: 'json' };
+import tokenizerData from '../fixtures/01-tokenizer-moe.json' with { type: 'json' };
+import opencodeTraceData from '../fixtures/03-harness-opencode.json' with { type: 'json' };
+import piTraceData from '../fixtures/03-harness-pi.json' with { type: 'json' };
+import specSuccessData from '../fixtures/04-spec-success.json' with { type: 'json' };
+import vibeDisasterData from '../fixtures/04-vibe-disaster.json' with { type: 'json' };
+import visionEvalData from '../fixtures/05-vision-eval.json' with { type: 'json' };
+import workflowTraceData from '../fixtures/05-workflow-trace.json' with { type: 'json' };
 
 const zhSample = tokenizerData.samples.find((s) => s.id === 'zh-spec') ?? tokenizerData.samples[1];
 const dsCount = zhSample.tokenizers.deepseek_flash_measured.token_count;

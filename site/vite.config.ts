@@ -60,6 +60,9 @@ export default defineConfig({
             }
             return 'course-explainers-part2';
           }
+          if (id.includes('/src/data/scripts/')) {
+            return 'course-scripts';
+          }
           if (id.includes('/src/content/')) {
             return 'course-content';
           }

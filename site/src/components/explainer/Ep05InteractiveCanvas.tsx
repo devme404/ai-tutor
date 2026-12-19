@@ -17,6 +17,7 @@ import { LlmEvolutionTimeline } from '../LlmEvolutionTimeline.tsx';
 import { TokenizerMoeCalc } from '../TokenizerMoeCalc.tsx';
 import { EffortQuantStage } from '../stages/ExtraStages.tsx';
 import { BLIND_Q4_METRICS, ZH_TOKENIZER_COUNTS } from '../../data/derivedMetrics.ts';
+import { EP05_SCRIPT } from '../../data/scripts/ep05.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import {
   ActTransitionLayer,
@@ -25,81 +26,41 @@ import {
 } from './ExplainerPrimitives.tsx';
 import {
   InteractiveCanvasShell,
-  type CanvasAct,
-  type CanvasBeat,
   type CanvasCaption,
+  type CanvasCheckpoint,
   type CanvasModalTab,
 } from './InteractiveCanvasShell.tsx';
 import { easeOutCubic, lerp, seg } from './motion.ts';
 
-export const EP05_DURATION = 176.0;
+export const EP05_DURATION = EP05_SCRIPT.duration;
 
-const EP05_ACTS: CanvasAct[] = [
-  {
-    id: 'tokenizer',
-    label: '01 词表与 Token 倍率',
-    badge: '实验 01',
-    start: 0,
-    end: 42.0,
-    jumpTime: 0.2,
-    modalTabId: 'tok',
-  },
-  {
-    id: 'kv-oom',
-    label: '02 显存与 KV Cache 爆表',
-    badge: '实验 02',
-    start: 42.0,
-    end: 84.0,
-    jumpTime: 42.5,
-    modalTabId: 'moe',
-  },
-  {
-    id: 'tps-moe',
-    label: '03 带宽瓶颈与 MoE 激活',
-    badge: '实验 03',
-    start: 84.0,
-    end: 116.0,
-    jumpTime: 84.5,
-    modalTabId: 'moe',
-  },
-  {
-    id: 'effort-blind',
-    label: '04 真实盲测与配额截断',
-    badge: '实验 04',
-    start: 116.0,
-    end: 176.0,
-    jumpTime: 116.5,
-    modalTabId: 'blind',
-  },
-];
+export const EP05_BEATS = EP05_SCRIPT.beats;
 
-export const EP05_BEATS: CanvasBeat[] = [
-  { t: 0, label: '实验 1 · 为什么先查词表' },
-  { t: 5.0, label: '实验 1 · 固定 69 字中文样本' },
-  { t: 9.5, label: '实验 1 · 观察切分指标' },
-  { t: 14.0, label: '实验 1 · DeepSeek 词表实测' },
-  { t: 21.0, label: '实验 1 · o200k_base 对比' },
-  { t: 27.5, label: '实验 1 · cl100k_base 对比' },
-  { t: 34.0, label: '实验 1 · 结论与显存桥接' },
-  { t: 42.0, label: '实验 2 · 为什么长对话会爆显存' },
-  { t: 46.0, label: '实验 2 · 24GB 显卡台面搭建' },
-  { t: 50.0, label: '实验 2 · 观察 KV Cache 与红线' },
-  { t: 54.0, label: '实验 2 · 4K 短上下文运行' },
-  { t: 64.0, label: '实验 2 · 32K 与 128K 加压越线' },
-  { t: 74.0, label: '实验 2 · 回扣 EP 02 前缀缓存' },
-  { t: 84.0, label: '实验 3 · 吐字快慢卡在显存带宽' },
-  { t: 88.0, label: '实验 3 · 三种架构对照方案' },
-  { t: 91.5, label: '实验 3 · 观察单字搬运重量' },
-  { t: 95.0, label: '实验 3 · 32B 全精度 (FP16)' },
-  { t: 102.0, label: '实验 3 · 32B 4-bit 量化' },
-  { t: 109.0, label: '实验 3 · 671B 稀疏 MoE' },
-  { t: 116.0, label: '实验 4 · 输出端的隐藏思考暗账' },
-  { t: 121.0, label: '实验 4 · 公平盲测台面搭建' },
-  { t: 125.5, label: '实验 4 · 盲测与配额截断看点' },
-  { t: 130.0, label: '实验 4 · 匿名盲测作答' },
-  { t: 144.0, label: '实验 4 · 翻牌揭晓型号与账单' },
-  { t: 158.0, label: '实验 4 · 配额收紧消耗演示' },
-  { t: 167.0, label: '实验 4 · 额度耗尽与 EP 06 衔接' },
+const EP05_CHECKPOINTS: CanvasCheckpoint[] = [
+  {
+    id: 'ep05-blind-q4-vote',
+    at: EP05_SCRIPT.beatMap['act4-reveal'].start,
+    eyebrow: '停顿猜一猜 · Q4 真实盲测投票',
+    question: '只看字数与作答序列（A 4,280 字 / B 149 字 / C 902 字），你把票投给谁「答对且最省」？',
+    options: [
+      {
+        id: 'A',
+        label: 'A. 候选 A（长篇 4,280 字）',
+        isExpected: true,
+        feedback: '眼神毒辣！它虽然被排版提示诱导写啰嗦了，但结论正确、耗时最短（29.6s）且费用最低（$0.0090）。',
+      },
+      {
+        id: 'B',
+        label: 'B. 候选 B（极简 149 字）',
+        feedback: '你和大多数人一样被“看起来利落”骗了！揭晓后它是 Pro(low)，不仅耗时最慢（93.1s），还算错了 3:Y 的顺序。',
+      },
+      {
+        id: 'C',
+        label: 'C. 候选 C（适中 902 字）',
+        feedback: '答案确实对又精炼，但它其实是 Flash(high)，后台默默烧了 12,031 个隐藏思考 Token，费用反超成三者最贵（$0.0138）。',
+      },
+    ],
+  },
 ];
 
 const EP05_MODAL_TABS: CanvasModalTab[] = [
@@ -270,174 +231,7 @@ const ARCH_PRESETS: Record<
 };
 
 export function getCaptionEp05(t: number): CanvasCaption {
-  // Act 1: 0 - 42.0s
-  if (t < 5.0) {
-    return {
-      main: '前面算了那么多 Token 账单，可模型底层根本不认识汉字，它只认切分后的整数编号——这第一关就决定了账单起点。',
-      tag: '实验 1 · 为什么先查词表',
-    };
-  }
-  if (t < 9.5) {
-    return {
-      main: `看实验设计：在 01-tokenizer-moe.json 里固定同一句 ${ZH_TOKENIZER_COUNTS.charCount} 字中文工程需求，一字不改，依次送进三套代表性分词器。`,
-      tag: '实验 1 · 固定 69 字样本',
-    };
-  }
-  if (t < 14.0) {
-    return {
-      main: '观察指标只有一个：同一段中文到底会被拆成多少个 Token 碎片？接下来从第一套词表开始逐一实测。',
-      tag: '实验 1 · 观察切分指标',
-    };
-  }
-  if (t < 21.0) {
-    return {
-      main: `实测 DeepSeek 词表：中文高频工程词合并充分，${ZH_TOKENIZER_COUNTS.charCount} 字中文仅被切分为 ${ZH_TOKENIZER_COUNTS.deepseek} 个 Token。`,
-      tag: `DeepSeek · ${ZH_TOKENIZER_COUNTS.deepseek} tokens`,
-    };
-  }
-  if (t < 27.5) {
-    return {
-      main: `切换 GPT-4o (o200k_base)：多语言大词表切分为 ${ZH_TOKENIZER_COUNTS.o200k} 个 Token，比 DeepSeek 基准多出 +${ZH_TOKENIZER_COUNTS.o200kVsDeepseekPct}%。`,
-      tag: `o200k_base · ${ZH_TOKENIZER_COUNTS.o200k} tokens`,
-    };
-  }
-  if (t < 34.0) {
-    return {
-      main: `换上旧代 cl100k_base：大量汉字退化成 UTF-8 字节碎片，直接膨胀到 ${ZH_TOKENIZER_COUNTS.cl100k} 个 Token（+${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%）。`,
-      tag: `cl100k_base · ${ZH_TOKENIZER_COUNTS.cl100k} tokens`,
-    };
-  }
-  if (t < 42.0) {
-    return {
-      main: `汇总对比：同一句 69 字中文在旧词表下成本起点几乎翻倍；而当上万个 Token 送进显卡时，显存里到底装了什么？`,
-      tag: `词表汇总 · 差 +${ZH_TOKENIZER_COUNTS.cl100kVsDeepseekPct}%`,
-    };
-  }
-
-  // Act 2: 42.0 - 84.0s
-  if (t < 46.0) {
-    return {
-      main: '当 32K、128K 上下文送进显卡时，为什么单张 24GB 显卡会突然崩溃，而 EP 02 前缀缓存又是靠什么打 1 折的？',
-      tag: '实验 2 · 为什么会爆显存',
-    };
-  }
-  if (t < 50.0) {
-    return {
-      main: '先搭好硬件台面：一张 24GB 消费级显卡先装进一套 32B Q4 模型固定权重（占死 18.0 GB），灶台上只剩 6.0 GB 空位。',
-      tag: '实验 2 · 24GB 显卡台面',
-    };
-  }
-  if (t < 54.0) {
-    return {
-      main: '接下来把上下文依次拉到 4K、32K、128K，紧盯动态膨胀的 KV Cache 何时冲破 24 GB 单卡红线。',
-      tag: '实验 2 · 观察 KV 与红线',
-    };
-  }
-  if (t < 64.0) {
-    return {
-      main: '4K 短上下文平稳运行：18.0 GB 固定权重加上 1.0 GB KV Cache 合计 19.0 GB，距离 24 GB 红线还有 5.0 GB 余量。',
-      tag: '4K · 19.0 GB 安全',
-    };
-  }
-  if (t < 69.0) {
-    return {
-      main: '上下文拉到 32K：KV Cache 线性涨到 8.0 GB，总显存 26.0 GB 直接冲破 24 GB 警戒线，触发 OOM 崩溃！',
-      tag: '32K · 26.0 GB OOM',
-    };
-  }
-  if (t < 74.0) {
-    return {
-      main: '拉到 128K 超长上下文：KV Cache 暴涨到 32.0 GB，总需求高达 50.0 GB，超出 24 GB 单卡足足 26.0 GB。',
-      tag: '128K · 50.0 GB OOM',
-    };
-  }
-  if (t < 84.0) {
-    return {
-      main: 'EP 02 前缀缓存打 1 折的物理真身，正是复用云端保留下来的这层 KV 中间矩阵，省掉整段 Prefill 重算。',
-      tag: '回扣 EP 02 · Prefix Cache',
-    };
-  }
-
-  // Act 3: 84.0 - 116.0s
-  if (t < 88.0) {
-    return {
-      main: '装得下之后，为什么有的大模型每秒吐 60 字，有的却卡成幻灯片？答案卡在“显存带宽”这条传菜通道。',
-      tag: '实验 3 · 显存带宽瓶颈',
-    };
-  }
-  if (t < 91.5) {
-    return {
-      main: '生成阶段每吐 1 个字都要重读全部激活权重；我们同台对比 32B FP16、32B Q4 量化与 671B 稀疏 MoE 三种方案。',
-      tag: '实验 3 · 三种架构方案',
-    };
-  }
-  if (t < 95.0) {
-    return {
-      main: '重点只看一个指标：每吐 1 个字，显卡要从显存里搬运多少 GB 权重？接下来逐一揭晓三张架构卡。',
-      tag: '实验 3 · 观察单字搬运量',
-    };
-  }
-  if (t < 102.0) {
-    return {
-      main: '32B 全精度 (FP16)：权重约 64.0 GB，不仅 24GB 单卡装不下，每吐 1 个字还要搬运整套 64 GB 参数。',
-      tag: '32B FP16 · 64.0 GB/token',
-    };
-  }
-  if (t < 109.0) {
-    return {
-      main: '32B 4-bit 量化：把单字读取权重压到 18.0 GB，能装进 24 GB 单卡，同时吐字速度近似提升 3.5 倍。',
-      tag: '32B Q4 · 18.0 GB/token',
-    };
-  }
-  if (t < 116.0) {
-    return {
-      main: '671B 稀疏 MoE：总权重虽高达 ~377.4 GB，但每吐 1 个字只唤醒 37B（~20.8 GB），所以依然能飞快吐字。',
-      tag: '671B MoE · 仅激活 37B',
-    };
-  }
-
-  // Act 4: 116.0 - 176.0s
-  if (t < 121.0) {
-    return {
-      main: '输入词表与生成带宽都看清了，但输出端还有一笔很多新手根本看不见的暗账——模型答题前写的“隐藏思考草稿”。',
-      tag: '实验 4 · 后台思考暗账',
-    };
-  }
-  if (t < 125.5) {
-    return {
-      main: '我们搭一场公平盲测：同一道 Node V8 事件循环代码题，匿名给出 A / B / C 三个候选，先把型号、草稿与价签全锁死。',
-      tag: '实验 4 · 公平盲测台面',
-    };
-  }
-  if (t < 130.0) {
-    return {
-      main: '等会先只看输出字数与顺序答案猜猜谁对谁省，再看翻牌揭晓，最后看把输出配额卡死在 350 会发生什么！',
-      tag: '实验 4 · 盲测与截断看点',
-    };
-  }
-  if (t < 144.0) {
-    return {
-      main: '匿名盲测进行中：候选 A 输出 4,280 字（结尾 6→3:Y），候选 B 仅 149 字（结尾 3:Y→6），候选 C 902 字——猜谁答对且最省？',
-      tag: '匿名盲测 · 型号账单锁定中',
-    };
-  }
-  if (t < 158.0) {
-    const { A, B, C } = BLIND_Q4_METRICS.bySlot;
-    return {
-      main: `翻牌揭晓（1→2→4→5→6→3:Y）：Slot B Pro 仅 ${B.charCount} 字却答错且最慢；Slot A Flash(low) 答对最省（$${A.costUsd.toFixed(4)}）；Slot C high 烧 ${C.reasoningTokens.toLocaleString()} 思考 Token 反超到 $${C.costUsd.toFixed(4)}。`,
-      tag: '盲测揭晓 · 1→2→4→5→6→3:Y',
-    };
-  }
-  if (t < 167.0) {
-    return {
-      main: '既然隐藏思考草稿也要吃输出配额，现在把 max_tokens 卡死在 350 并开启 High Reasoning，看额度怎么被瞬间吃光…',
-      tag: '配额收紧 · max_tokens = 350',
-    };
-  }
-  return {
-    main: '隐藏思考先吃满 348 / 350 额度触发 finish_reason: "length"，可见正文 content: "" 完全为空——下一集回终端做出真项目！',
-    tag: '额度耗尽 · 正文完全为空',
-  };
+  return EP05_SCRIPT.getCaption(t);
 }
 
 export interface Ep05InteractiveCanvasProps {
@@ -474,19 +268,36 @@ export function Ep05InteractiveCanvas({
   };
 
   const resolveCaption = (t: number): CanvasCaption => {
-    if (tokChoice !== 'auto' && t < 42.0) {
-      return getCaptionEp05(tokChoice === 'deepseek' ? 15.0 : tokChoice === 'o200k' ? 22.0 : 28.5);
+    const { beatMap, actMap } = EP05_SCRIPT;
+    let effectiveT = t;
+    if (tokChoice !== 'auto' && t < actMap.tokenizer.end) {
+      effectiveT =
+        tokChoice === 'deepseek'
+          ? beatMap['act1-deepseek'].start + 0.5
+          : tokChoice === 'o200k'
+            ? beatMap['act1-o200k'].start + 0.5
+            : beatMap['act1-cl100k'].start + 0.5;
+    } else if (kvLevel !== 'auto' && t >= actMap['kv-oom'].start && t < actMap['kv-oom'].end) {
+      effectiveT =
+        kvLevel === '4k'
+          ? beatMap['act2-4k'].start + 0.5
+          : beatMap['act2-oom'].start + 0.5;
+    } else if (archChoice !== 'auto' && t >= actMap['tps-moe'].start && t < actMap['tps-moe'].end) {
+      effectiveT =
+        archChoice === 'fp16'
+          ? beatMap['act3-fp16'].start + 0.5
+          : archChoice === 'q4'
+            ? beatMap['act3-q4'].start + 0.5
+            : beatMap['act3-moe'].start + 0.5;
+    } else if (blindMode !== 'auto' && t >= actMap['effort-blind'].start) {
+      effectiveT =
+        blindMode === 'blind'
+          ? beatMap['act4-blind'].start + 0.5
+          : blindMode === 'revealed'
+            ? beatMap['act4-reveal'].start + 0.5
+            : beatMap['act4-finale'].start + 0.5;
     }
-    if (kvLevel !== 'auto' && t >= 42.0 && t < 84.0) {
-      return getCaptionEp05(kvLevel === '4k' ? 55.0 : kvLevel === '32k' ? 65.0 : 70.0);
-    }
-    if (archChoice !== 'auto' && t >= 84.0 && t < 116.0) {
-      return getCaptionEp05(archChoice === 'fp16' ? 96.0 : archChoice === 'q4' ? 103.0 : 110.0);
-    }
-    if (blindMode !== 'auto' && t >= 116.0) {
-      return getCaptionEp05(blindMode === 'blind' ? 131.0 : blindMode === 'revealed' ? 145.0 : 168.0);
-    }
-    return getCaptionEp05(t);
+    return EP05_SCRIPT.getCaption(effectiveT);
   };
 
   return (
@@ -495,8 +306,22 @@ export function Ep05InteractiveCanvas({
       chapterTitle="模型底座：分词、KV Cache 显存、MoE 与推理预算"
       chapterSlug="01-llm-basics"
       duration={EP05_DURATION}
-      acts={EP05_ACTS}
-      beats={EP05_BEATS}
+      acts={EP05_SCRIPT.acts}
+      beats={EP05_SCRIPT.beats}
+      checkpoints={EP05_CHECKPOINTS}
+      stageLabCta={(t) => {
+        const { beatMap, actMap } = EP05_SCRIPT;
+        if (t >= beatMap['act1-verdict'].start && t < actMap.tokenizer.end) {
+          return { label: '打开分词器实验室自己输入汉字试切 →', tabId: 'tok' };
+        }
+        if (t >= beatMap['act2-callback'].start && t < actMap['kv-oom'].end) {
+          return { label: '拖动上下文滑块测 24GB 显存极限 →', tabId: 'moe' };
+        }
+        if (t >= beatMap['act4-reveal'].start && t < beatMap['act4-trunc'].start) {
+          return { label: '去盲测剩余 3 道真实考题 (Q1–Q3) →', tabId: 'blind' };
+        }
+        return null;
+      }}
       initialTimeSec={initialTimeSec}
       initialPaused={initialPaused}
       initialLabTabId={initialLabTabId}
@@ -505,7 +330,7 @@ export function Ep05InteractiveCanvas({
       onClearOverrides={clearOverrides}
       overrideResetTrigger={overrideTrigger}
       modalTitle="EP 05 · 模型底层与推理预算实验室"
-      modalSubtitle="核对 01-tokenizer-moe.json 词表数据、KV 显存公式与 01-blind-test.json 真实响应"
+      modalSubtitle="核对真实词表采样数据、KV 显存公式与 Q4 盲测真实响应"
       modalTabs={EP05_MODAL_TABS}
       onMarkChapterRead={onMarkChapterRead}
       onNextChapter={onNextChapter}
@@ -891,6 +716,7 @@ export function Ep05InteractiveCanvas({
                   eyebrow="EXPERIMENT 05-A · SETUP"
                   heading="先看懂词表怎么切分汉字，再比三套主流分词器的账单起点"
                   accent="amber"
+                  variant="scale"
                   steps={[
                     {
                       title: 'STEP 01 · 承接前 4 集',
@@ -901,7 +727,7 @@ export function Ep05InteractiveCanvas({
                     {
                       title: 'STEP 02 · 实验设计',
                       subtitle: '控制输入一字不改',
-                      body: '在 01-tokenizer-moe.json 里固定同一句 69 字中文工程需求，一字不改；接着分别送进三套代表性分词器（DeepSeek 词表、o200k_base、旧代 cl100k_base）。',
+                      body: '在真实样本记录里固定同一句 69 字中文工程需求，一字不改；接着分别送进三套代表性分词器（DeepSeek 词表、o200k_base、旧代 cl100k_base）。',
                       bullets: ['固定文本：69 字中文需求 (zh-spec)', '三套词表同台切分对照'],
                     },
                     {
@@ -918,7 +744,7 @@ export function Ep05InteractiveCanvas({
                 <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
                   <div>
                     <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                      EXPERIMENT 05-A · 01-TOKENIZER-MOE.JSON (同一段 {ZH_TOKENIZER_COUNTS.charCount} 汉字中文规格)
+                      EXPERIMENT 05-A · 真实词表实录 (同一段 {ZH_TOKENIZER_COUNTS.charCount} 汉字中文规格)
                     </div>
                     <h2 className="text-[23px] font-bold text-stone-900 mt-0.5">
                       模型按 Token 计费，不按汉字字数计费：词表效率直接决定基础倍率
@@ -1118,6 +944,7 @@ export function Ep05InteractiveCanvas({
                   eyebrow="EXPERIMENT 05-B · SETUP"
                   heading="先定好 24GB 显卡台面，再看上下文拉长时谁先撑爆显存"
                   accent="blue"
+                  variant="scale"
                   steps={[
                     {
                       title: 'STEP 01 · 提出问题',
@@ -1293,6 +1120,7 @@ export function Ep05InteractiveCanvas({
                   eyebrow="EXPERIMENT 05-C · SETUP"
                   heading="先看清显存带宽这道传菜通道，再对比三种架构的搬运成本"
                   accent="emerald"
+                  variant="scale"
                   steps={[
                     {
                       title: 'STEP 01 · 速度瓶颈',
@@ -1448,6 +1276,7 @@ export function Ep05InteractiveCanvas({
                   eyebrow="EXPERIMENT 05-D · SETUP"
                   heading="先搭一场零剧透的真实盲测，再看收紧输出配额会发生什么"
                   accent="rose"
+                  variant="detective"
                   steps={[
                     {
                       title: 'STEP 01 · 隐形暗账',
@@ -1478,8 +1307,8 @@ export function Ep05InteractiveCanvas({
                       {activeBlindMode === 'trunc'
                         ? 'EXPERIMENT 05-D · MAX_TOKENS = 350 配额收紧截断演示'
                         : blindRevealed
-                          ? 'EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 V8 微任务实测 1→2→4→5→6→3:Y) & REASONING 预算'
-                          : 'EXPERIMENT 05-D · 01-BLIND-TEST.JSON (Q4 NODE V8 微任务盲测 · 型号与答案已锁定)'}
+                          ? 'EXPERIMENT 05-D · 真实盲测实录 (Q4 V8 微任务实测 1→2→4→5→6→3:Y) & REASONING 预算'
+                          : 'EXPERIMENT 05-D · 真实盲测实录 (Q4 NODE V8 微任务盲测 · 型号与答案已锁定)'}
                     </div>
                     <h2 className="text-[22px] font-bold text-stone-900 mt-0.5">
                       {activeBlindMode === 'trunc'

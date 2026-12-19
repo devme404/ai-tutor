@@ -1,4 +1,4 @@
-import { ArrowRight, FileCode2 } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useMemo } from 'react';
 import cacheFixture from '../../fixtures/02-cache-hit.json';
 import noiseFixture from '../../fixtures/02-context-noise.json';
@@ -50,16 +50,12 @@ export function Act1StatelessCanvas({
   tier,
   manualTurn,
   overrideProg,
-  onChangeTurn,
-  onChangeTier,
 }: {
   t: number;
   activeTurn: number;
   tier: 'flash' | 'frontier';
   manualTurn: number | null;
   overrideProg: number;
-  onChangeTurn: (n: number) => void;
-  onChangeTier: (tier: 'flash' | 'frontier') => void;
 }) {
   const B = 5000;
   const DELTA = 1500;
@@ -125,6 +121,7 @@ export function Act1StatelessCanvas({
             end={12.0}
             stepTimes={[0, 4.5, 9.0]}
             accent="blue"
+            variant="scale"
             bridgeFrom="承接 EP 01 · while 循环每轮重发 messages[]"
             eyebrow="实验 01 · 无状态账本拆解"
             heading="为什么同一段对话聊得越久，每一轮的单次开销越重？"
@@ -361,52 +358,6 @@ export function Act1StatelessCanvas({
               </div>
             </div>
           </div>
-
-          <div className="pointer-events-none absolute inset-x-0 bottom-[94px] z-30 flex justify-center">
-            <div className="pointer-events-auto inline-flex items-center gap-3 rounded-full border border-stone-300 bg-white/95 px-4 py-1.5 text-xs font-bold shadow-md backdrop-blur-xs">
-              <span className="text-stone-500">手动调节变量：</span>
-              <div className="inline-flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => onChangeTurn(activeTurn - 1)}
-                  className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-slate-700 hover:bg-stone-100 cursor-pointer"
-                >
-                  −1 轮
-                </button>
-                <span className="w-16 text-center font-mono font-extrabold text-slate-900">
-                  Turn {activeTurn}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onChangeTurn(activeTurn + 1)}
-                  className="rounded-full border border-blue-300 bg-blue-50 px-2.5 py-0.5 text-blue-700 hover:bg-blue-100 cursor-pointer"
-                >
-                  +1 轮
-                </button>
-              </div>
-              <span className="h-3.5 w-px bg-stone-200" />
-              <div className="inline-flex rounded-full bg-stone-100 p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => onChangeTier('flash')}
-                  className={`rounded-full px-2.5 py-0.5 transition cursor-pointer ${
-                    tier === 'flash' ? 'bg-white text-slate-900 shadow-2xs' : 'text-stone-500'
-                  }`}
-                >
-                  DeepSeek ($0.27/$1.10)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeTier('frontier')}
-                  className={`rounded-full px-2.5 py-0.5 transition cursor-pointer ${
-                    tier === 'frontier' ? 'bg-white text-slate-900 shadow-2xs' : 'text-stone-500'
-                  }`}
-                >
-                  旗舰尺度 ($3/$15)
-                </button>
-              </div>
-            </div>
-          </div>
         </div>
       )}
     </div>
@@ -421,15 +372,11 @@ export function Act2NoiseCanvas({
   group,
   manualNoise,
   overrideProg,
-  onSelectGroup,
-  onOpenRaw,
 }: {
   t: number;
   group: 'clean' | 'noisy';
   manualNoise: 'clean' | 'noisy' | null;
   overrideProg: number;
-  onSelectGroup: (g: 'clean' | 'noisy') => void;
-  onOpenRaw: () => void;
 }) {
   const actOpacity = fadeWindow(t, 41.55, 42.05, 87.55, 88.05);
   if (actOpacity <= 0.005) return null;
@@ -493,6 +440,7 @@ export function Act2NoiseCanvas({
             end={56.0}
             stepTimes={[42.0, 47.0, 51.5]}
             accent="rose"
+            variant="detective"
             bridgeFrom="承接上一幕 · 重发只是字数按等差级数变多"
             eyebrow="实验 02 · 控制变量实录 (02-context-noise.json)"
             heading="如果历史里混进了上百行报错和无关警告，模型会怎么想？"
@@ -731,43 +679,6 @@ export function Act2NoiseCanvas({
                 : '注意力分配总和恒为 100%，无关噪声会把有效信息分到的权重挤薄，迫使模型花费更多计算量去排除干扰。'}
             </div>
           </div>
-
-          <div className="pointer-events-none absolute inset-x-0 bottom-[94px] z-30 flex justify-center">
-            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white/95 px-4 py-1.5 text-xs font-bold shadow-md backdrop-blur-xs">
-              <span className="text-stone-500">切换对照组：</span>
-              <button
-                type="button"
-                onClick={() => onSelectGroup('clean')}
-                className={`rounded-full px-3 py-0.5 transition cursor-pointer ${
-                  !isNoisy
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
-                }`}
-              >
-                Clean 干净对照
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectGroup('noisy')}
-                className={`rounded-full px-3 py-0.5 transition cursor-pointer ${
-                  isNoisy
-                    ? 'bg-rose-600 text-white'
-                    : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
-                }`}
-              >
-                Noisy 混入 90 条日志
-              </button>
-              <span className="h-3.5 w-px bg-stone-200" />
-              <button
-                type="button"
-                onClick={onOpenRaw}
-                className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-slate-700 hover:border-blue-300 hover:text-blue-700 cursor-pointer"
-              >
-                <FileCode2 className="h-3 w-3" />
-                完整原文
-              </button>
-            </div>
-          </div>
         </div>
       )}
     </div>
@@ -784,8 +695,6 @@ export function Act3PrefixCacheCanvas({
   simMode,
   manual20Mode,
   overrideProg,
-  onSelectScheme,
-  onSelectSimMode,
 }: {
   t: number;
   scheme: 'B' | 'A';
@@ -793,8 +702,6 @@ export function Act3PrefixCacheCanvas({
   simMode: 'stable' | 'once' | 'dynamic';
   manual20Mode: 'stable' | 'once' | 'dynamic' | null;
   overrideProg: number;
-  onSelectScheme: (s: 'B' | 'A') => void;
-  onSelectSimMode: (m: 'stable' | 'once' | 'dynamic') => void;
 }) {
   const actOpacity = fadeWindow(t, 87.55, 88.05, 139.55, 140.05);
   if (actOpacity <= 0.005) return null;
@@ -842,6 +749,7 @@ export function Act3PrefixCacheCanvas({
             end={102.0}
             stepTimes={[88.0, 93.0, 97.5]}
             accent="emerald"
+            variant="scale"
             bridgeFrom="承接上一幕 · 清理噪音后，规范文档依然每轮重发"
             eyebrow="实验 03 · Prompt Cache 控制变量实录 (02-cache-hit.json)"
             heading="云端能不能记住前面算过的静态内容，不再重复花钱？"
@@ -1087,34 +995,6 @@ export function Act3PrefixCacheCanvas({
               </div>
             </div>
           </div>
-
-          <div className="pointer-events-none absolute inset-x-0 bottom-[94px] z-30 flex justify-center">
-            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white/95 px-4 py-1.5 text-xs font-bold shadow-md backdrop-blur-xs">
-              <span className="text-stone-500">切换第 1 行位置：</span>
-              <button
-                type="button"
-                onClick={() => onSelectScheme('B')}
-                className={`rounded-full px-3 py-0.5 transition cursor-pointer ${
-                  isB
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
-                }`}
-              >
-                方案 B：静态前置
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectScheme('A')}
-                className={`rounded-full px-3 py-0.5 transition cursor-pointer ${
-                  !isB
-                    ? 'bg-rose-600 text-white'
-                    : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
-                }`}
-              >
-                方案 A：头部加时间戳
-              </button>
-            </div>
-          </div>
         </div>
       )}
 
@@ -1267,32 +1147,6 @@ export function Act3PrefixCacheCanvas({
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{item.desc}</p>
               </div>
             ))}
-          </div>
-
-          <div className="pointer-events-none absolute inset-x-0 bottom-[94px] z-30 flex justify-center">
-            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white/95 px-4 py-1.5 text-xs font-bold shadow-md backdrop-blur-xs">
-              <span className="text-stone-500">高亮曲线：</span>
-              {(
-                [
-                  ['stable', '全程静态不变'],
-                  ['once', '仅第 5 轮改一次'],
-                  ['dynamic', '第 5 轮起每轮重排'],
-                ] as const
-              ).map(([m, label]) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => onSelectSimMode(m)}
-                  className={`rounded-full px-3 py-0.5 transition cursor-pointer ${
-                    simMode === m
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
           </div>
         </div>
       )}
