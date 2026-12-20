@@ -1,11 +1,10 @@
 import { RECORDED_AT, callDeepSeek, writeFixture } from '../lib/deepseek.ts';
 
 async function main() {
-  console.log('Running Exp 06B: Web Search & Docs Fetch token comparison...');
+  console.log('Running Exp 06B: Web Search & Docs Fetch token comparison (note-cli)...');
 
-  // Real up-to-date API change: Node.js 22.6+/24+/26 native TypeScript support & DeepSeek V4.1 reasoning_effort
   const query =
-    '我正在用 Node.js 24/26 直接运行一个包含 `interface User { id: number }` 和 `enum Role { Admin, User }` 的 .ts 文件（不安装 tsx / ts-node）。不加任何 flag 时直接运行 `node app.ts` 会怎样？如果要支持 `enum`，需要加什么官方 CLI flag？请精准回答（150字内）。';
+    '我正在把 note-cli 的核心文件升级成原生 TypeScript（search.ts，包含 `interface NoteEntry { file: string; tags: string[] }` 和 `enum SortOrder { Asc, Desc }`），想用 Node.js 24/26 直接运行（不安装 tsx / ts-node）。不加任何 flag 直接跑 `node search.ts` 会怎样？要支持 `enum` 需要加什么官方 CLI flag？请精准回答（150字内）。';
 
   console.log('  1/2 Running WITHOUT search/docs...');
   const noSearch = await callDeepSeek({
@@ -16,7 +15,6 @@ async function main() {
     messages: [{ role: 'user', content: query }],
   });
 
-  // Fetch official Node.js TypeScript documentation (or fallback to verified official Node 24/26 docs extract if offline/redirected)
   let rawHtmlBytes = 0;
   let docExtract = '';
   const docsUrl = 'https://nodejs.org/api/typescript.html';
@@ -24,7 +22,6 @@ async function main() {
     const resp = await fetch(docsUrl);
     const html = await resp.text();
     rawHtmlBytes = Buffer.byteLength(html, 'utf8');
-    // Extract clean text around strip-types and experimental-transform-types
     const textOnly = html
       .replace(/<script[\s\S]*?<\/script>/gi, ' ')
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')

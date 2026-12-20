@@ -1,6 +1,7 @@
 {
-  "recorded_at": "2026-12-18",
+  "recorded_at": "2026-12-19",
   "cors_browser_direct_supported": false,
+  "snapshot_disclaimer": "以下主流阵营与工具定位为 2026-12-19 的参考快照（非实时精确报价）；本站全部实录实验指标统一以 DeepSeek 官方 API 录制快照为准。",
   "api_gateway": {
     "provider": "DeepSeek Official API",
     "base_url": "https://api.deepseek.com",
@@ -37,20 +38,129 @@
       "strengths": "强推理与复杂架构/边界 Bug 定位，适合作为难例与高可靠推理主力。"
     }
   ],
+  "closed_source_camps": [
+    {
+      "id": "openai",
+      "vendor": "OpenAI",
+      "family": "GPT 系列",
+      "flagship": "GPT-6.3 Astra",
+      "workhorse": "GPT-6.2 Sol / Luna",
+      "context_label": "1M 级",
+      "modalities": "文本 / 图像 / 原生音视频",
+      "price_tier": "旗舰量级参考：$3–$15 输入 · $15–$60 输出 (/1M)",
+      "billing_modes": "ChatGPT 订阅（含 Codex 生态） + 按量 API",
+      "positioning": "综合能力与 Agentic Coding 标杆；Astra 面向原生音视频与长程自主任务，Sol/Luna 覆盖日常高频与轻量低成本调用。"
+    },
+    {
+      "id": "anthropic",
+      "vendor": "Anthropic",
+      "family": "Claude 系列",
+      "flagship": "Claude Opus 5.5",
+      "workhorse": "Claude Fable 5.2",
+      "context_label": "1M",
+      "modalities": "文本 / 图像",
+      "price_tier": "旗舰量级参考：$3–$15 输入 · $15–$75 输出 (/1M)",
+      "billing_modes": "Claude 订阅（含 Claude Code） + 按量 API",
+      "positioning": "复杂多文件重构、代码调试与指令遵循极其稳定，与原厂 Claude Code 深度联合调优；配合显式 cache_control 可显著压低多轮前缀费用。"
+    },
+    {
+      "id": "google",
+      "vendor": "Google",
+      "family": "Gemini 系列",
+      "flagship": "Gemini 4 Neon",
+      "workhorse": "Gemini 4 Carbon / Helium",
+      "context_label": "1M+",
+      "modalities": "文本 / 图像 / 长音频 / 长视频",
+      "price_tier": "中高档分层：旗舰对标前沿，Helium 主打低成本高速",
+      "billing_modes": "Google AI 订阅 + Vertex/Gemini API",
+      "positioning": "超长原生多模态上下文优势突出（长 PDF、音视频直接入模）；Carbon/Helium 面向低延迟、低冗余输出的高吞吐工作流。"
+    }
+  ],
+  "open_weight_camps": [
+    {
+      "id": "deepseek",
+      "vendor": "DeepSeek",
+      "family": "DeepSeek-V4 系列",
+      "is_benchmark": true,
+      "flagship": "DeepSeek-V4-Pro",
+      "workhorse": "DeepSeek-V4.1-Flash",
+      "context_label": "1M",
+      "modalities": "文本 / 图像（Flash）",
+      "price_tier": "实录参考：Flash $0.27 / $0.028 缓存 / $1.10 · Pro $0.55 / $2.19 (/1M)",
+      "billing_modes": "开放权重（可私有部署） + 官方高性价比 API",
+      "positioning": "本站全部实录基准。稀疏 MoE 架构 + 低 KV Cache 开销，以闭源旗舰几十分之一的 API 成本提供强编码与多档推理能力。"
+    },
+    {
+      "id": "qwen",
+      "vendor": "Alibaba Qwen",
+      "family": "通义千问 Qwen4 系列",
+      "is_benchmark": false,
+      "flagship": "Qwen4-Max",
+      "workhorse": "Qwen4-35B-A3B 等中小尺寸权重",
+      "context_label": "1M",
+      "modalities": "文本 / 原生视觉",
+      "price_tier": "云端分层计费 · 开源小尺寸可本地显卡运行",
+      "billing_modes": "开放权重（宽松协议） + 云端 API",
+      "positioning": "中英文与代码能力均衡。Qwen4-Max 为 2.4T 总参 / ~71B 激活超大规模 MoE，中小尺寸权重适合个人本地显卡与企业内网私有化部署。"
+    }
+  ],
+  "tool_spectrum": [
+    {
+      "level": "01",
+      "kind": "网页 / 桌面对话",
+      "examples": "ChatGPT / Claude.ai / Gemini / DeepSeek Web",
+      "autonomy": "人工搬运（无本地权限）",
+      "model_binding": "平台内置切换",
+      "best_for": "零门槛问答、概念学习、文案构思、贴小段代码咨询",
+      "limitation": "碰不到你电脑里的文件和终端，报错与修改全靠人肉复制粘贴。"
+    },
+    {
+      "level": "02",
+      "kind": "原厂终端 Agent",
+      "examples": "Claude Code、OpenAI Codex CLI",
+      "autonomy": "高自主（本地终端 + 沙盒循环）",
+      "model_binding": "与原厂模型深度联合调优",
+      "best_for": "大型仓库跨文件重构、Plan Mode 规划、Sub-agents 并行排查、重度工程交付",
+      "limitation": "通常绑定单一厂商模型或订阅生态；高频重跑易触达滑动窗口限额。"
+    },
+    {
+      "level": "03",
+      "kind": "开源模型无关 Harness",
+      "examples": "OpenCode（全功能）、Pi（极简内核）",
+      "autonomy": "高自主且透明可控",
+      "model_binding": "模型无关（75+ API / 本地 Ollama）",
+      "best_for": "自由切换低价或本地模型、审计系统前缀与 Token 账单、按需编写自定义扩展",
+      "limitation": "首次配置 API Key 与模型路由需花几分钟；需自行克制不要挂满闲置 MCP。"
+    }
+  ],
   "harnesses": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "原厂",
+      "style": "原厂终端 Agent",
+      "notes": "Anthropic 官方出品，终端优先，1M 上下文、Plan Mode、Sub-agents、MCP 与 deny-first 权限体系，重型多文件重构标杆。"
+    },
+    {
+      "id": "codex-cli",
+      "name": "OpenAI Codex CLI",
+      "version": "原厂",
+      "style": "原厂终端 + 云沙盒",
+      "notes": "Rust 高性能内核，本地终端开发与云端并行沙盒结合，深度集成 ChatGPT 订阅生态。"
+    },
     {
       "id": "opencode",
       "name": "OpenCode",
       "version": "v2.5.1",
-      "style": "全功能套件",
-      "notes": "内置完整工具集、LSP、多会话与权限交互，开箱即用。"
+      "style": "开源全功能套件",
+      "notes": "MIT 开源、模型无关（支持 75+ 服务商与本地 Ollama），内置完整工具集、LSP 与权限交互，开箱即用。"
     },
     {
       "id": "pi",
       "name": "Pi",
       "version": "v1.10.0",
-      "style": "极简内核 + Skills",
-      "notes": "关闭多余扩展时首轮系统前缀仅 1,660t（总耗比 OpenCode 省 53%）；但若全局挂载大量未用 MCP/插件则会触发明显“前缀税”。"
+      "style": "开源极简内核 + Skills",
+      "notes": "默认仅 4 个核心工具（read/write/edit/bash）与极轻前缀（note-cli 实录首轮仅 1,661t，总耗比 OpenCode 省 57%），支持 TypeScript 按需扩展。"
     }
   ]
 }

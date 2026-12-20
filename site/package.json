@@ -9,6 +9,7 @@
     "export-script": "node --experimental-strip-types scripts/export-voiceover.mjs",
     "build": "tsc --noEmit && vite build",
     "check": "npm run verify && npm run build",
+    "smoke": "node scripts/smoke-browser.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

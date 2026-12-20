@@ -1,5 +1,6 @@
 import { Ep01InteractiveCanvas } from './explainer/Ep01InteractiveCanvas.tsx';
 import { Ep02InteractiveCanvas } from './explainer/Ep02InteractiveCanvas.tsx';
+import { Ep02PrinciplesCanvas } from './explainer/Ep02PrinciplesCanvas.tsx';
 import { Ep03InteractiveCanvas } from './explainer/Ep03InteractiveCanvas.tsx';
 import { Ep04InteractiveCanvas } from './explainer/Ep04InteractiveCanvas.tsx';
 import { Ep05InteractiveCanvas } from './explainer/Ep05InteractiveCanvas.tsx';
@@ -32,51 +33,60 @@ export function GuidedTheater({
     onOpenHandbook,
   };
 
-  if (activeSlug === '00-setup') {
+  if (activeSlug === '01-landscape') {
     return (
       <Ep01InteractiveCanvas
         {...commonProps}
-        onNextChapter={() => onNavigate('02-context-cache')}
+        onNextChapter={() => onNavigate('02-principles')}
         onJumpChapter={(slug) => onNavigate(slug)}
       />
     );
   }
-  if (activeSlug === '02-context-cache') {
+  if (activeSlug === '02-principles') {
     return (
-      <Ep02InteractiveCanvas
+      <Ep02PrinciplesCanvas
         {...commonProps}
-        onNextChapter={() => onNavigate('03-agent-harness')}
+        onNextChapter={() => onNavigate('03-models-eval')}
       />
     );
   }
-  if (activeSlug === '03-agent-harness') {
-    return (
-      <Ep03InteractiveCanvas
-        {...commonProps}
-        onNextChapter={() => onNavigate('05-extensions')}
-      />
-    );
-  }
-  if (activeSlug === '05-extensions') {
-    return (
-      <Ep04InteractiveCanvas
-        {...commonProps}
-        onNextChapter={() => onNavigate('01-llm-basics')}
-      />
-    );
-  }
-  if (activeSlug === '01-llm-basics') {
+  if (activeSlug === '03-models-eval') {
     return (
       <Ep05InteractiveCanvas
         {...commonProps}
-        onNextChapter={() => onNavigate('04-build-with-agent')}
+        onNextChapter={() => onNavigate('04-context-cache')}
+      />
+    );
+  }
+  if (activeSlug === '04-context-cache') {
+    return (
+      <Ep02InteractiveCanvas
+        {...commonProps}
+        onNextChapter={() => onNavigate('05-agent-harness')}
+      />
+    );
+  }
+  if (activeSlug === '05-agent-harness') {
+    return (
+      <Ep03InteractiveCanvas
+        {...commonProps}
+        onNextChapter={() => onNavigate('06-build-project')}
+      />
+    );
+  }
+  if (activeSlug === '06-build-project') {
+    return (
+      <Ep06InteractiveCanvas
+        {...commonProps}
+        onNextChapter={() => onNavigate('07-extensions')}
+        onJumpChapter={(slug) => onNavigate(slug)}
       />
     );
   }
   return (
-    <Ep06InteractiveCanvas
+    <Ep04InteractiveCanvas
       {...commonProps}
-      onJumpChapter={(slug) => onNavigate(slug)}
+      onNextChapter={() => onNavigate('01-landscape')}
     />
   );
 }

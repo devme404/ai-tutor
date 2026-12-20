@@ -143,6 +143,17 @@ export function loadQuizDoneSlugs(): Record<string, boolean> {
   }
 }
 
+export function markQuizDoneSlug(slug: string): Record<string, boolean> {
+  const prev = loadQuizDoneSlugs();
+  const next = { ...prev, [slug]: true };
+  try {
+    localStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage restrictions
+  }
+  return next;
+}
+
 export function InteractiveCanvasShell({
   chapterCode,
   chapterTitle,
@@ -174,22 +185,30 @@ export function InteractiveCanvasShell({
   onOpenHandbook,
 }: InteractiveCanvasShellProps) {
   const theaterEntry = useTheaterEntry();
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+
+  useEffect(() => {
+    setWelcomeDismissed(false);
+  }, [chapterSlug]);
+
+  const shouldShowWelcome = !welcomeDismissed && theaterEntry.showWelcomeCurtain;
   const resolvedWelcome: CanvasWelcomeOverlay | null =
-    welcomeOverlay === null
+    !shouldShowWelcome || welcomeOverlay === null
       ? null
       : welcomeOverlay
         ? welcomeOverlay
-        : theaterEntry.showWelcomeCurtain
-          ? {
-              title: `${chapterCode} · ${chapterTitle}`,
-              subtitle: '用实录动画与交互实验，一步步拆解真实工程现象与决策依据。',
-              bullets: acts.slice(0, 3).map((a) => `${a.badge} · ${a.label}`),
-              ctaLabel: '开始观看本集 →',
-            }
-          : null;
+        : {
+            title: `${chapterCode} · ${chapterTitle}`,
+            subtitle: '用直观动画与真实实验，一步步建立 AI 底层直觉与工具选型能力。',
+            bullets: acts.slice(0, 3).map((a) => `${a.badge} · ${a.label}`),
+            ctaLabel: '开始观看本集 →',
+          };
 
   const [playing, setPlaying] = useState(!initialPaused && !resolvedWelcome);
   const [speed, setSpeed] = useState<0.75 | 1 | 1.5>(1);
+  const [pausePerBeat, setPausePerBeat] = useState(false);
+  const pausePerBeatRef = useRef(pausePerBeat);
+  pausePerBeatRef.current = pausePerBeat;
   const [currentTime, setCurrentTime] = useState(() =>
     typeof initialTimeSec === 'number' && initialTimeSec >= 0 && initialTimeSec <= duration
       ? initialTimeSec
@@ -242,8 +261,8 @@ export function InteractiveCanvasShell({
           ? initialTimeSec
           : 0,
       );
+      setPlaying(!initialPaused && !hasWelcome);
     }
-    setPlaying(!initialPaused && !hasWelcome);
   }, [chapterSlug, initialTimeSec, initialPaused, duration, hasWelcome]);
 
   useEffect(() => {
@@ -303,6 +322,19 @@ export function InteractiveCanvasShell({
           setCurrentTime(hit.at);
           setPlaying(false);
           setActiveCheckpointId(hit.id);
+          return;
+        }
+      }
+
+      // Optional beat-by-beat pause mode so readers can digest silently at their own pace
+      if (pausePerBeatRef.current && next > prevTime && beatListRef.current.length > 0) {
+        const nextBeat = beatListRef.current.find(
+          (b) => prevTime < b.t - 0.02 && next >= b.t - 0.02,
+        );
+        if (nextBeat) {
+          timeRef.current = nextBeat.t;
+          setCurrentTime(nextBeat.t);
+          setPlaying(false);
           return;
         }
       }
@@ -377,6 +409,7 @@ export function InteractiveCanvasShell({
   }, [duration]);
 
   const handleDismissWelcome = useCallback(() => {
+    setWelcomeDismissed(true);
     onDismissWelcome?.();
     theaterEntry.startTheater();
     setPlaying(true);
@@ -443,10 +476,18 @@ export function InteractiveCanvasShell({
         }
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        seek(timeRef.current + 3);
+        if (!e.shiftKey && beatListRef.current.length > 0) {
+          stepBeatRef.current(1);
+        } else {
+          seek(timeRef.current + 3);
+        }
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        seek(timeRef.current - 3);
+        if (!e.shiftKey && beatListRef.current.length > 0) {
+          stepBeatRef.current(-1);
+        } else {
+          seek(timeRef.current - 3);
+        }
       } else if (e.key.toLowerCase() === 'l') {
         e.preventDefault();
         openModal();
@@ -472,13 +513,7 @@ export function InteractiveCanvasShell({
     const allAnswered = quizItems.length > 0 && quizItems.every((q) => nextAnswers[q.id] !== undefined);
     const allCorrect = allAnswered && quizItems.every((q) => nextAnswers[q.id] === q.correctIdx);
     if (allCorrect) {
-      try {
-        const nextMap = { ...quizDoneMap, [chapterSlug]: true };
-        localStorage.setItem(QUIZ_STORAGE_KEY, JSON.stringify(nextMap));
-        setQuizDoneMap(nextMap);
-      } catch {
-        // ignore storage restrictions
-      }
+      setQuizDoneMap(markQuizDoneSlug(chapterSlug));
       onMarkChapterRead(chapterSlug);
     }
   };
@@ -495,6 +530,8 @@ export function InteractiveCanvasShell({
     () => (beats && beats.length > 0 ? [...beats].sort((a, b) => a.t - b.t) : []),
     [beats],
   );
+  const beatListRef = useRef<CanvasBeat[]>(beatList);
+  beatListRef.current = beatList;
   const currentBeatIdx = useMemo(() => {
     if (beatList.length === 0) return -1;
     let idx = 0;
@@ -522,6 +559,8 @@ export function InteractiveCanvasShell({
       seek(beatList[targetIdx].t);
     }
   };
+  const stepBeatRef = useRef(handleStepBeat);
+  stepBeatRef.current = handleStepBeat;
 
   return (
     <div className="flex flex-col h-[calc(100dvh-56px)] min-h-[560px] bg-stone-100 select-none">
@@ -778,7 +817,11 @@ export function InteractiveCanvasShell({
                     </button>
                     <button
                       type="button"
-                      onClick={onOpenHandbook}
+                      onClick={() => {
+                        setWelcomeDismissed(true);
+                        theaterEntry.startTheater();
+                        onOpenHandbook();
+                      }}
                       className="text-[12.5px] font-medium text-stone-500 hover:text-stone-900 underline underline-offset-4 transition-colors cursor-pointer"
                     >
                       改用参考手册阅读
@@ -788,16 +831,16 @@ export function InteractiveCanvasShell({
               </div>
             )}
 
-            {/* Two-Line Spoken-Style Lower-Third Narration Bar */}
+            {/* Spoken-Style Lower-Third Narration Bar */}
             {caption !== null && (
-              <footer className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[1140px] w-fit">
-                <div className="inline-flex items-center gap-3 px-4 py-2 rounded-2xl bg-white/95 backdrop-blur border border-stone-200/90 shadow-sm text-[14.5px] leading-snug text-stone-800 font-medium text-left">
+              <footer className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[1160px] w-fit">
+                <div className="inline-flex items-center gap-3 px-4 py-2 rounded-2xl bg-white/95 backdrop-blur border border-stone-200/90 shadow-sm text-[14px] leading-snug text-stone-800 font-medium text-left">
                   {typeof caption !== 'string' && caption.tag && (
                     <span className="shrink-0 rounded-lg bg-stone-900 px-2.5 py-1 font-mono text-[11px] font-bold text-amber-300">
                       {caption.tag}
                     </span>
                   )}
-                  <span className="line-clamp-2">
+                  <span className="line-clamp-3">
                     {typeof caption === 'string' ? caption : caption.main}
                   </span>
                 </div>
@@ -876,6 +919,22 @@ export function InteractiveCanvasShell({
             </button>
           ))}
         </div>
+
+        {/* Auto-advance vs Pause-per-beat toggle */}
+        {beatList.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setPausePerBeat((v) => !v)}
+            title="开启后每播完一拍会自动停顿，方便无声阅读（按空格或 → 继续）"
+            className={`hidden sm:inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              pausePerBeat
+                ? 'border-amber-300 bg-amber-50 text-amber-900'
+                : 'border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100'
+            }`}
+          >
+            {pausePerBeat ? '逐拍停顿' : '连续播放'}
+          </button>
+        )}
 
         {/* Act Pills */}
         <div className="hidden md:flex items-center gap-1.5 shrink-0">

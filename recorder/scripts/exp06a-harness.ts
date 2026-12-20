@@ -10,18 +10,18 @@ function createArenaProject(dir: string) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.join(dir, 'src', 'models'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'src', 'services'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'src', 'routes'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'src', 'commands'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'tests'), { recursive: true });
 
   fs.writeFileSync(
     path.join(dir, 'package.json'),
     JSON.stringify(
       {
-        name: 'harness-arena-auth',
+        name: 'note-cli',
         version: '1.0.0',
         type: 'module',
         scripts: {
-          test: 'node --test tests/auth.test.mjs',
+          test: 'node --test tests/search.test.mjs',
         },
       },
       null,
@@ -31,105 +31,113 @@ function createArenaProject(dir: string) {
   );
 
   fs.writeFileSync(
-    path.join(dir, 'src', 'models', 'user.mjs'),
-    `export function createUserRecord(email, role = 'student') {
+    path.join(dir, 'src', 'models', 'note.mjs'),
+    `export function createNoteRecord(file, tags = [], body = '') {
   return {
-    id: 'u_' + email.split('@')[0],
-    email: email.trim().toLowerCase(),
-    role,
-    active: true,
+    file,
+    tags: tags.map((t) => t.toLowerCase()),
+    body,
   };
 }
 `,
     'utf8',
   );
 
-  // Refactored signature now returns { ok: boolean, reason?: string, userId?: string }
+  // Refactored signature now returns { ok: true, files } or { ok: false, reason }
   fs.writeFileSync(
-    path.join(dir, 'src', 'services', 'auth.mjs'),
-    `import { createUserRecord } from '../models/user.mjs';
+    path.join(dir, 'src', 'services', 'scanner.mjs'),
+    `import { createNoteRecord } from '../models/note.mjs';
 
-const USERS = new Map([
-  ['alice@cs.edu', { ...createUserRecord('alice@cs.edu', 'ta'), passwordHash: 'hash_123' }],
-  ['bob@cs.edu', { ...createUserRecord('bob@cs.edu', 'student'), passwordHash: 'hash_456' }],
+const DIRECTORIES = new Map([
+  [
+    'notes',
+    [
+      createNoteRecord('notes/01-cache.md', ['#llm', '#cache'], 'Prefix matching skips prefill.'),
+      createNoteRecord('notes/02-agent.md', ['#agent', '#harness'], 'Guardrails keep context clean.'),
+    ],
+  ],
+  ['empty', []],
 ]);
 
-export function verifyCredentials(email, passwordHash) {
-  const key = email.trim().toLowerCase();
-  const user = USERS.get(key);
-  if (!user) return { ok: false, reason: 'USER_NOT_FOUND' };
-  if (user.passwordHash !== passwordHash) return { ok: false, reason: 'BAD_PASSWORD' };
-  return { ok: true, userId: user.id, role: user.role };
+export function scanNotesDir(dirName) {
+  const key = String(dirName ?? '').trim();
+  if (!DIRECTORIES.has(key)) return { ok: false, reason: 'DIR_NOT_FOUND' };
+  const files = DIRECTORIES.get(key);
+  if (files.length === 0) return { ok: false, reason: 'EMPTY_DIR' };
+  return { ok: true, files };
 }
 `,
     'utf8',
   );
 
   fs.writeFileSync(
-    path.join(dir, 'src', 'services', 'session.mjs'),
-    `export function issueSessionToken({ userId, role, ttlSec = 3600 }) {
-  if (!userId) {
-    throw new Error('Cannot issue token without userId');
+    path.join(dir, 'src', 'services', 'formatter.mjs'),
+    `export function formatSearchMatches({ files, query }) {
+  if (!Array.isArray(files)) {
+    throw new Error('Cannot format matches without files array');
   }
+  const q = String(query ?? '').trim().toLowerCase();
+  const matched = files.filter(
+    (note) => !q || note.body.toLowerCase().includes(q) || note.file.toLowerCase().includes(q),
+  );
   return {
-    token: \`tok_\${userId}_\${role}_\${ttlSec}\`,
-    expiresIn: ttlSec,
+    total: matched.length,
+    matches: matched.map((m) => m.file),
   };
 }
 `,
     'utf8',
   );
 
-  // Cross-file bug: login.mjs still treats verifyCredentials() as returning boolean instead of { ok, userId, role }
+  // Cross-file bug: search.mjs still checks `if (!scanned)` (always falsy for { ok: false, reason })
   fs.writeFileSync(
-    path.join(dir, 'src', 'routes', 'login.mjs'),
-    `import { verifyCredentials } from '../services/auth.mjs';
-import { issueSessionToken } from '../services/session.mjs';
+    path.join(dir, 'src', 'commands', 'search.mjs'),
+    `import { scanNotesDir } from '../services/scanner.mjs';
+import { formatSearchMatches } from '../services/formatter.mjs';
 
-export function handleLogin(body) {
-  const { email, passwordHash } = body ?? {};
-  if (!email || !passwordHash) {
-    return { status: 400, error: 'MISSING_FIELDS' };
+export function runSearchCommand({ dir, query } = {}) {
+  if (!dir) {
+    return { ok: false, error: 'MISSING_DIR' };
   }
-  const authed = verifyCredentials(email, passwordHash);
-  if (!authed) {
-    return { status: 401, error: 'INVALID_CREDENTIALS' };
+  const scanned = scanNotesDir(dir);
+  if (!scanned) {
+    return { ok: false, error: 'SCAN_FAILED' };
   }
-  const session = issueSessionToken({ userId: authed.userId, role: authed.role });
-  return { status: 200, ...session };
+  const formatted = formatSearchMatches({ files: scanned.files, query });
+  return { ok: true, ...formatted };
 }
 `,
     'utf8',
   );
 
   fs.writeFileSync(
-    path.join(dir, 'tests', 'auth.test.mjs'),
+    path.join(dir, 'tests', 'search.test.mjs'),
     `import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleLogin } from '../src/routes/login.mjs';
+import { runSearchCommand } from '../src/commands/search.mjs';
 
-test('valid student login returns 200 and session token', () => {
-  const res = handleLogin({ email: 'alice@cs.edu', passwordHash: 'hash_123' });
-  assert.equal(res.status, 200);
-  assert.match(res.token, /^tok_u_alice_ta_/);
+test('valid notes directory returns matching files', () => {
+  const res = runSearchCommand({ dir: 'notes', query: 'prefix' });
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.matches, ['notes/01-cache.md']);
 });
 
-test('wrong password returns 401 instead of 200 or throwing', () => {
-  const res = handleLogin({ email: 'alice@cs.edu', passwordHash: 'wrong' });
-  assert.equal(res.status, 401);
-  assert.equal(res.error, 'BAD_PASSWORD');
+test('missing directory returns DIR_NOT_FOUND instead of throwing', () => {
+  const res = runSearchCommand({ dir: 'nonexistent', query: 'llm' });
+  assert.equal(res.ok, false);
+  assert.equal(res.error, 'DIR_NOT_FOUND');
 });
 
-test('unknown user returns 401 USER_NOT_FOUND', () => {
-  const res = handleLogin({ email: 'nobody@cs.edu', passwordHash: 'hash_123' });
-  assert.equal(res.status, 401);
-  assert.equal(res.error, 'USER_NOT_FOUND');
+test('empty directory returns EMPTY_DIR instead of throwing', () => {
+  const res = runSearchCommand({ dir: 'empty', query: 'llm' });
+  assert.equal(res.ok, false);
+  assert.equal(res.error, 'EMPTY_DIR');
 });
 `,
     'utf8',
   );
 
-  execSync('git init -q && git add -A && git -c commit.gpgsign=false commit -qm "init arena bug"', {
+  execSync('git init -q && git add -A && git -c commit.gpgsign=false commit -qm "init note-cli arena bug"', {
     cwd: dir,
   });
 }
@@ -144,9 +152,9 @@ function runTestPass(dir: string): boolean {
 }
 
 async function main() {
-  console.log('Running Exp 06A: OpenCode vs Pi Harness Arena...');
+  console.log('Running Exp 06A: OpenCode vs Pi Harness Arena (note-cli)...');
   const prompt =
-    'Run `npm test` to inspect the failing tests in this project, find and fix the cross-file bug with minimal changes, and re-run `npm test` until all tests pass. Keep your final summary concise.';
+    'Run `npm test` to inspect the failing tests in note-cli, find and fix the cross-file bug with minimal changes, and re-run `npm test` until all tests pass. Keep your final summary concise.';
 
   const apiKey = loadApiKey();
   const spawnEnv = { ...process.env, DEEPSEEK_API_KEY: apiKey };
@@ -170,7 +178,7 @@ async function main() {
   console.log(`  OpenCode exit=${ocRun.status}, testsPass=${ocPass}`);
   const ocDoc = normalizeOpenCodeJsonl(ocRun.stdout || '', {
     id: '03-harness-opencode',
-    title: 'OpenCode (deepseek/deepseek-flash) 跨文件修 Bug 轨迹',
+    title: 'OpenCode (deepseek/deepseek-flash) 修复 note-cli 跨文件 Bug 轨迹',
     subtitle: '全功能套件 Harness：内置完整工具集、LSP 与权限系统，观察其检索与轮次消耗',
     kind: 'harness',
     model: 'deepseek-flash',
@@ -178,7 +186,7 @@ async function main() {
     userPrompt: prompt,
     outcome: ocPass ? 'success' : 'failed',
     outcomeSummary: ocPass
-      ? 'OpenCode 成功修复跨文件签名 Bug 并通过全部 3 项单元测试'
+      ? 'OpenCode 成功修复 note-cli 跨文件签名 Bug 并通过全部 3 项单元测试'
       : `OpenCode 未能通过测试 (exit=${ocRun.status})`,
   });
   writeFixture('03-harness-opencode.json', ocDoc);
@@ -218,7 +226,7 @@ async function main() {
   console.log(`  Pi exit=${piRun.status}, testsPass=${piPass}`);
   const piDoc = normalizePiJsonl(piRun.stdout || '', {
     id: '03-harness-pi',
-    title: 'Pi (deepseek/deepseek-flash · 无扩展纯净模式) 跨文件修 Bug 轨迹',
+    title: 'Pi (deepseek/deepseek-flash · 无扩展纯净模式) 修复 note-cli 跨文件 Bug 轨迹',
     subtitle: '极简内核 Harness（关闭额外 MCP/扩展后）：工具定义紧凑、首轮输入精简，对比真实检索与总账单',
     kind: 'harness',
     model: 'deepseek-flash',
@@ -226,7 +234,7 @@ async function main() {
     userPrompt: prompt,
     outcome: piPass ? 'success' : 'failed',
     outcomeSummary: piPass
-      ? 'Pi 成功修复跨文件签名 Bug 并通过全部 3 项单元测试'
+      ? 'Pi 成功修复 note-cli 跨文件签名 Bug 并通过全部 3 项单元测试'
       : `Pi 未能通过测试 (exit=${piRun.status})`,
   });
   writeFixture('03-harness-pi.json', piDoc);

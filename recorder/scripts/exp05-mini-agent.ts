@@ -11,19 +11,20 @@ import {
 import type { TraceDocument, TraceStep } from '../lib/types.ts';
 
 const WORK_BASE = path.resolve(import.meta.dirname, '..', 'work', '03-mini-agent');
+const EXPECTED_SOURCE = 'https://nodejs.org/api/typescript.html';
 
 function setupSandbox(dir: string) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.join(dir, 'src'), { recursive: true });
 
   fs.writeFileSync(
-    path.join(dir, 'src', 'parser.mjs'),
-    `export function parseEnvLines(raw) {
+    path.join(dir, 'src', 'frontmatter.mjs'),
+    `export function parseFrontmatter(raw) {
   const result = {};
   for (const line of raw.split('\\n')) {
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const [key, val] = trimmed.split('=');
+    if (!trimmed || trimmed === '---' || trimmed.startsWith('#')) continue;
+    const [key, val] = trimmed.split(':');
     result[key.trim()] = (val ?? '').trim();
   }
   return result;
@@ -33,37 +34,38 @@ function setupSandbox(dir: string) {
   );
 
   fs.writeFileSync(
-    path.join(dir, 'src', 'app.mjs'),
-    `import { parseEnvLines } from './parser.mjs';
+    path.join(dir, 'src', 'note-loader.mjs'),
+    `import { parseFrontmatter } from './frontmatter.mjs';
 
-export function loadConfigSummary(raw) {
-  const cfg = parseEnvLines(raw);
+export function loadNoteSummary(raw) {
+  const meta = parseFrontmatter(raw);
   return {
-    keys: Object.keys(cfg),
-    tokenLength: (cfg.API_TOKEN || '').length,
-    mode: cfg.MODE || 'dev',
+    title: meta.title || 'Untitled',
+    source: meta.source || '',
+    sourceLength: (meta.source || '').length,
   };
 }
 `,
     'utf8',
   );
 
-  // Generates 200 lines of noisy diagnostic output before failing on the actual assertion
+  // Generates 200 lines of noisy note-scanner diagnostic output before failing on the actual assertion
   fs.writeFileSync(
     path.join(dir, 'test.mjs'),
     `import assert from 'node:assert/strict';
-import { parseEnvLines } from './src/parser.mjs';
-import { loadConfigSummary } from './src/app.mjs';
+import { parseFrontmatter } from './src/frontmatter.mjs';
+import { loadNoteSummary } from './src/note-loader.mjs';
 
 for (let i = 1; i <= 200; i++) {
-  console.log(\`[DEBUG 2026-12-17T08:50:\${String(i % 60).padStart(2, '0')}Z] subsystem=config-loader worker=\${i} mem_rss=\${42000 + i * 17}KB status=OK trace=0x\${(i * 7919).toString(16)}\`);
+  console.log(\`[DEBUG 2026-12-19T10:15:\${String(i % 60).padStart(2, '0')}Z] subsystem=note-scanner worker=\${i} scanning=notes/archive-\${String(i).padStart(3, '0')}.md bytes=\${1024 + i * 37} tags_found=\${i % 5}\`);
 }
 
-const parsed = parseEnvLines('MODE=prod\\nAPI_TOKEN=abc123==\\nEMPTY=');
-assert.equal(parsed.MODE, 'prod');
-assert.equal(parsed.API_TOKEN, 'abc123==', \`Expected API_TOKEN to be 'abc123==' but got '\${parsed.API_TOKEN}'\`);
-const summary = loadConfigSummary('MODE=prod\\nAPI_TOKEN=abc123==');
-assert.equal(summary.tokenLength, 8);
+const sample = '---\\ntitle: Node TS Notes\\nsource: ${EXPECTED_SOURCE}\\nempty:\\n---';
+const parsed = parseFrontmatter(sample);
+assert.equal(parsed.title, 'Node TS Notes');
+assert.equal(parsed.source, '${EXPECTED_SOURCE}', \`Expected source to be '${EXPECTED_SOURCE}' but got '\${parsed.source}'\`);
+const summary = loadNoteSummary(sample);
+assert.equal(summary.sourceLength, ${EXPECTED_SOURCE.length});
 console.log('ALL TESTS PASSED');
 `,
     'utf8',
@@ -138,13 +140,13 @@ async function runAgentVariant(mode: 'broken' | 'safe'): Promise<TraceDocument> 
 
   const userPrompt =
     mode === 'broken'
-      ? '项目测试报错了，请运行 node test.mjs 诊断并修复所有 Bug，注意先不要一次看太多，改完再跑一次 node test.mjs 验证通过。'
-      : '项目测试报错了，请运行 node test.mjs 诊断并修复 Bug，最后确认 node test.mjs 输出 ALL TESTS PASSED。';
+      ? 'note-cli 的 Frontmatter 解析测试报错了，请运行 node test.mjs 诊断并修复所有 Bug，注意先不要一次看太多，改完再跑一次 node test.mjs 验证通过。'
+      : 'note-cli 的 Frontmatter 解析测试报错了，请运行 node test.mjs 诊断并修复 Bug，最后确认 node test.mjs 输出 ALL TESTS PASSED。';
 
   const systemPrompt =
     mode === 'broken'
-      ? 'You are a minimalist coding agent. Always inspect files step-by-step and verify with run_cmd.'
-      : 'You are a coding agent inside a guarded harness. Fix the bug minimally in src/ and verify with node test.mjs.';
+      ? 'You are a minimalist coding agent working on note-cli. Always inspect files step-by-step and verify with run_cmd.'
+      : 'You are a coding agent inside a guarded harness working on note-cli. Fix the bug minimally in src/ and verify with node test.mjs.';
 
   const messages: ChatMessage[] = [
     { role: 'system', content: systemPrompt },
@@ -165,7 +167,6 @@ async function runAgentVariant(mode: 'broken' | 'safe'): Promise<TraceDocument> 
     cumulative_cost_usd: 0,
   });
 
-  // broken mode intentionally gives a naive loop without log truncation and hits budget/bloat
   const maxTurns = mode === 'broken' ? 4 : 8;
   let passed = false;
 
@@ -296,7 +297,6 @@ async function runAgentVariant(mode: 'broken' | 'safe'): Promise<TraceDocument> 
     }
   }
 
-  // Final verification check on disk
   let diskPass = false;
   try {
     const verifyOut = execSync('node test.mjs', { cwd: workDir, encoding: 'utf8' });
@@ -310,7 +310,7 @@ async function runAgentVariant(mode: 'broken' | 'safe'): Promise<TraceDocument> 
       step_index: ++stepIdx,
       role: 'system_note',
       title: '护栏缺失警告：达到轮次上限或上下文被冗余日志撑爆',
-      content: `由于没有对 run_cmd 的 200 行调试日志做截断，每次运行测试都会把近 1.5万字符垃圾日志永久追加进 messages[] 历史中重复计费。`,
+      content: `由于没有对 run_cmd 的 200 行 note-scanner 调试日志做截断，每次运行测试都会把超过 2 万字符的扫描日志永久追加进 messages[] 历史中重复计费。`,
       is_error: true,
       cumulative_tokens: cumTokens,
       cumulative_cost_usd: cumCost,
@@ -321,11 +321,11 @@ async function runAgentVariant(mode: 'broken' | 'safe'): Promise<TraceDocument> 
     id: mode === 'broken' ? '03-mini-agent-broken' : '03-mini-agent-safe',
     title:
       mode === 'broken'
-        ? '50 行无护栏极简 Agent（200 行日志撑爆上下文）'
-        : '60 行加护栏 Agent（日志截断 + 步数上限 + 命令门禁）',
+        ? 'note-cli 无护栏极简 Agent（200 行扫描日志撑爆上下文）'
+        : 'note-cli 加护栏 Agent（日志截断 + 步数上限 + 命令门禁）',
     subtitle:
       mode === 'broken'
-        ? '缺少输出截断与步数/命令护栏，导致单次测试日志把每轮输入 Token 拉高数倍'
+        ? '修复 src/frontmatter.mjs URL 截断 Bug 时未截断日志，单次测试日志把每轮输入 Token 拉高数倍'
         : '增加 10 行 Harness 护栏后，保留尾部关键报错并锁定允许命令，低成本干净收敛',
     kind: 'mini-agent',
     model: 'deepseek-flash',
@@ -340,7 +340,7 @@ async function runAgentVariant(mode: 'broken' | 'safe'): Promise<TraceDocument> 
 }
 
 async function main() {
-  console.log('Running Exp 05: Mini-Agent broken vs safe...');
+  console.log('Running Exp 05: Mini-Agent broken vs safe (note-cli)...');
   const brokenDoc = await runAgentVariant('broken');
   console.log(`  broken -> outcome=${brokenDoc.outcome}, cumTokens=${brokenDoc.steps.at(-1)?.cumulative_tokens}`);
   writeFixture('03-mini-agent-broken.json', brokenDoc);

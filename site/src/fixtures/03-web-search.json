@@ -1,60 +1,60 @@
 {
-  "recorded_at": "2026-12-17",
+  "recorded_at": "2026-12-19",
   "model": "deepseek-flash",
-  "query": "我正在用 Node.js 24/26 直接运行一个包含 `interface User { id: number }` 和 `enum Role { Admin, User }` 的 .ts 文件（不安装 tsx / ts-node）。不加任何 flag 时直接运行 `node app.ts` 会怎样？如果要支持 `enum`，需要加什么官方 CLI flag？请精准回答（150字内）。",
+  "query": "我正在把 note-cli 的核心文件升级成原生 TypeScript（search.ts，包含 `interface NoteEntry { file: string; tags: string[] }` 和 `enum SortOrder { Asc, Desc }`），想用 Node.js 24/26 直接运行（不安装 tsx / ts-node）。不加任何 flag 直接跑 `node search.ts` 会怎样？要支持 `enum` 需要加什么官方 CLI flag？请精准回答（150字内）。",
   "source_url": "https://nodejs.org/api/typescript.html",
   "without_search": {
     "label": "关闭联网：仅凭模型内部旧权重记忆回答",
-    "output": "Node.js 24/26 默认只做“可擦除”类型剥离：`interface` 会被移除并可运行，但 `enum` 属于不可擦除语法，直接 `node app.ts` 会因 `enum` 报错（不支持该 TS 语法）。\n\n要支持 `enum`，加官方 flag：\n\n```bash\nnode --experimental-transform-types app.ts\n```",
+    "output": "直接 `node search.ts` 会在 `enum SortOrder` 处报错（ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX / 无法擦除 enum），因为默认仅做类型擦除，interface 能跑但 enum 不能。需加官方 flag：`--experimental-transform-types`（可配合 `--no-warnings`）。",
     "raw_usage": {
-      "prompt_tokens": 115,
-      "completion_tokens": 427,
-      "total_tokens": 542,
+      "prompt_tokens": 132,
+      "completion_tokens": 266,
+      "total_tokens": 398,
       "prompt_tokens_details": {
         "cached_tokens": 0
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 343
+        "reasoning_tokens": 189
       },
       "prompt_cache_hit_tokens": 0,
-      "prompt_cache_miss_tokens": 115
+      "prompt_cache_miss_tokens": 132
     },
     "normalized_usage": {
-      "input_tokens": 115,
+      "input_tokens": 132,
       "cached_tokens": 0,
-      "output_tokens": 427,
-      "reasoning_tokens": 343,
-      "cost_usd": 0.000501,
-      "ttft_ms": 222,
-      "total_ms": 3716
+      "output_tokens": 266,
+      "reasoning_tokens": 189,
+      "cost_usd": 0.000328,
+      "ttft_ms": 210,
+      "total_ms": 1289
     }
   },
   "with_cropped_fetch": {
     "label": "开启 Fetch + 裁剪核心正文（只注入关键文档片段）",
     "extracted_chars": 5500,
     "token_increment": 1201,
-    "output": "不加 flag 时，`interface` 会被擦除成空白，但 `enum` 需要生成运行时代码，属于非可擦除语法；因此 `node app.ts` 会报错（这类语法不属于纯可擦除的 TypeScript 语法）。Node 24 可加 `--experimental-transform-types`；该 flag 在 v26.0.0 已被移除，在 Node 26 上无法用内置 flag 支持 enum，只能改用 tsx 等第三方包获得完整 TypeScript 支持。",
+    "output": "`interface` 属可擦除语法，默认可运行；`enum` 需要 JS 代码生成，type stripping 不支持，故直接 `node search.ts` 会失败。Node 24 可用官方 flag `--experimental-transform-types`；但文档注明 Node 26.0.0 已移除该 flag，Node 26 无官方 flag，需第三方包。",
     "raw_usage": {
-      "prompt_tokens": 1316,
-      "completion_tokens": 459,
-      "total_tokens": 1775,
+      "prompt_tokens": 1333,
+      "completion_tokens": 838,
+      "total_tokens": 2171,
       "prompt_tokens_details": {
-        "cached_tokens": 1152
+        "cached_tokens": 0
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 344
+        "reasoning_tokens": 754
       },
-      "prompt_cache_hit_tokens": 1152,
-      "prompt_cache_miss_tokens": 164
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 1333
     },
     "normalized_usage": {
-      "input_tokens": 1316,
-      "cached_tokens": 1152,
-      "output_tokens": 459,
-      "reasoning_tokens": 344,
-      "cost_usd": 0.000581,
-      "ttft_ms": 171,
-      "total_ms": 3256
+      "input_tokens": 1333,
+      "cached_tokens": 0,
+      "output_tokens": 838,
+      "reasoning_tokens": 754,
+      "cost_usd": 0.001282,
+      "ttft_ms": 349,
+      "total_ms": 4024
     }
   },
   "raw_html_noise_warning": {

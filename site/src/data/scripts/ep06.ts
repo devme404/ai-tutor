@@ -6,8 +6,8 @@ const { B: q4B } = BLIND_Q4_METRICS.bySlot;
 export const EP06_SCRIPT = compileEpisodeScript(
   {
     code: 'EP 06',
-    slug: '04-build-with-agent',
-    title: 'EP 06：终极实战 · 在本地终端做出真项目',
+    slug: '06-build-project',
+    title: '本地实战：指挥 Coding Agent 做出真项目',
   },
   [
     {
@@ -51,9 +51,9 @@ export const EP06_SCRIPT = compileEpisodeScript(
     {
       id: 'act1-hook',
       actId: 'spec-gate',
-      label: 'EP 01 悬念回扣',
-      tag: '实验 01 · 悬念回扣',
-      text: '承接 EP 01 留下的总悬念与 EP 05 底层原理——现在终于回到本地终端，我们要当场揭晓那组几十倍差距到底是怎么一步步跑出来的。',
+      label: '回到本地终端',
+      tag: '实验 01 · 流程对比',
+      text: '前面讲完了原理、上下文和 Harness 护栏。这一集回到本地终端，直接对比两种开发流程为什么会差出几十倍消耗。',
       durationSec: 5.5,
     },
     {
@@ -93,7 +93,7 @@ export const EP06_SCRIPT = compileEpisodeScript(
       actId: 'spec-gate',
       label: '账单揭晓与止损',
       tag: '账单揭晓 · 5 轮止损',
-      text: `账单揭晓：同引擎同题目，两组差出 ${VIBE_SPEC_METRICS.tokenRatio.toFixed(1)}×（节省 ${VIBE_SPEC_METRICS.savedTokensPct}% Token）！记住 5 轮止损闸门：同一 Bug 绕过 5 轮仍不收敛，立刻 git checkout 回滚重开。`,
+      text: `账单揭晓：同引擎同题目，两组差出 ${VIBE_SPEC_METRICS.tokenRatio.toFixed(1)}×（节省 ${VIBE_SPEC_METRICS.savedTokensPct}% Token）。记住 5 轮止损闸门：同一 Bug 绕过 5 轮仍不收敛，立刻 git checkout 回滚重开。`,
       durationSec: 10.0,
     },
 
@@ -111,7 +111,7 @@ export const EP06_SCRIPT = compileEpisodeScript(
       actId: 'prob-diff',
       label: '左右双栏实验台',
       tag: '实验 02 · 双栏设置',
-      text: '我们分两部分观察：左侧按每步 82% 成功率连乘推演 10 轮后的总可靠率；右侧给你看一段 10 行真实登录路由修改 Diff，先故意不告诉你问题在哪一行。',
+      text: '我们分两部分观察：左侧按每步 82% 成功率连乘推演 10 轮后的总可靠率；右侧给你看一段 note-cli 中 search.mjs 的 10 行修改 Diff，先故意不告诉你问题在哪一行。',
       durationSec: 4.0,
     },
     {
@@ -135,7 +135,7 @@ export const EP06_SCRIPT = compileEpisodeScript(
       actId: 'prob-diff',
       label: '10 行 Diff 排查',
       tag: '排查 · 10 行 Diff 找错',
-      text: '现在看右侧这段 10 行登录路由 Diff：假设测试已经全部跑绿，但接口语义其实被改坏了——试着点击你觉得可疑的那一行，或等扫描逐行扫完。',
+      text: '现在看右侧这段 search.mjs 的 10 行 Diff：假设测试已经全部跑绿，但接口语义其实被改坏了——试着点击你觉得可疑的那一行，或等扫描逐行扫完。',
       durationSec: 9.0,
     },
     {
@@ -143,7 +143,7 @@ export const EP06_SCRIPT = compileEpisodeScript(
       actId: 'prob-diff',
       label: '核对隐藏陷阱',
       tag: '揭晓 · 假绿灯陷阱',
-      text: '排查揭晓：新增分支在鉴权失败（!authed.ok）时错写成 res.status(200)！如果测试断言偏弱就会亮“假绿灯”（Reward Hacking），扫一遍 Diff 即可拦截。',
+      text: '排查揭晓：新增分支在目录不存在（!scanned.ok）时错写成 return { ok: true, files: [] }。静默吞掉 DIR_NOT_FOUND 报错，弱断言单测会亮“假绿灯”（Reward Hacking），扫一遍 Diff 即可拦截。',
       durationSec: 9.0,
     },
 
@@ -169,7 +169,7 @@ export const EP06_SCRIPT = compileEpisodeScript(
       actId: 'agents-diff',
       label: '30 秒 Diff 三步法',
       tag: '30 秒 Diff 三步法',
-      text: '有了 AGENTS.md 兜底，人类每次只需 30 秒按三步过一遍 Diff：① 先查 package.json 防幻觉包；② 再查 test 文件防削弱断言假绿灯；③ 最后精读鉴权与状态码等核心边界行。',
+      text: '有了 AGENTS.md 兜底，人类每次只需 30 秒按三步过一遍 Diff：① 先查 package.json 防幻觉包；② 再查 test 文件防削弱断言假绿灯；③ 最后精读错误分支与返回值等核心边界行。',
       durationSec: 12.0,
     },
 
@@ -187,7 +187,7 @@ export const EP06_SCRIPT = compileEpisodeScript(
       actId: 'tier-cost',
       label: 'Pro vs Flash 对照',
       tag: '路由 · Pro vs 主力 Flash',
-      text: `反模式是所有任务无脑硬堆 Pro + High Reasoning，单次 $0.011～$0.018，EP 05 盲测里 Slot B Pro(low) 耗时 ${q4B.totalSecStr}s 仍答错；推荐日常 90% 编码交给主力 Flash 配 SPEC 与单测（实测 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}～$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}），高价 Pro 只留给复杂架构与疑难排障。`,
+      text: `反模式是所有任务无脑硬堆 Pro + High Reasoning，单次 $0.011～$0.018，EP 03 盲测里 Slot B Pro(low) 耗时 ${q4B.totalSecStr}s 仍答错；推荐日常 90% 编码交给主力 Flash 配 SPEC 与单测（实测 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}～$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}），高价 Pro 只留给复杂架构与疑难排障。`,
       durationSec: 20.0,
     },
 
@@ -197,15 +197,15 @@ export const EP06_SCRIPT = compileEpisodeScript(
       actId: 'starter-finale',
       label: '终端实战启程',
       tag: '收官 · 终端实战启程',
-      text: '从 EP 01 到 EP 06，全课原理、实验对照与工程护栏已串联完成——现在，终于轮到你在本地终端亲手做出真项目了！',
+      text: '从 EP 01 到 EP 06，原理、实验对照和工程护栏都讲完了。现在轮到你在本地终端亲手做一个小项目。',
       durationSec: 7.0,
     },
     {
       id: 'act5-missions',
       actId: 'starter-finale',
-      label: '3 选 1 与结课收官',
-      tag: '3 选 1 实战 + 复盘',
-      text: '打开 Windows Terminal，用 Node.js 22+ 与 Git 从 3 个真实项目里任选 1 个，用半页 SPEC + 15 行 AGENTS.md 跑通闭环，再用 Starter Kit 与 15 分钟复盘清单完成全课收官！',
+      label: '3 选 1 实战与进 EP 07',
+      tag: '3 选 1 实战 → EP 07',
+      text: '打开 Windows Terminal，用 Node.js 22+ 与 Git 从 3 个真实项目里任选 1 个，用半页 SPEC 和 15 行 AGENTS.md 跑通闭环；完成后可以去 EP 07 看多模态 Eval 和确定性 Workflow。',
       durationSec: 17.0,
     },
   ],

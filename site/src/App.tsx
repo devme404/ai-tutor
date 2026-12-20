@@ -31,7 +31,10 @@ import { shouldAutoOpenModal } from './components/CompareModal.tsx';
 import { CostSimulator } from './components/CostSimulator.tsx';
 import { EcosystemRadar } from './components/EcosystemRadar.tsx';
 import { GuidedTheater } from './components/GuidedTheater.tsx';
-import { TheaterEntryContext } from './components/explainer/InteractiveCanvasShell.tsx';
+import {
+  markQuizDoneSlug,
+  TheaterEntryContext,
+} from './components/explainer/InteractiveCanvasShell.tsx';
 import { LlmEvolutionTimeline } from './components/LlmEvolutionTimeline.tsx';
 import { SceneIndexModal } from './components/SceneIndexModal.tsx';
 import { StarterKitPanel } from './components/StarterKitPanel.tsx';
@@ -52,6 +55,7 @@ import snapshot from './data/ecosystem-snapshot.json';
 import { ALL_LABS, useExploredLabs } from './lib/progress.ts';
 
 import Chapter00 from './content/00_setup.mdx';
+import Chapter01Principles from './content/01_llm_principles.mdx';
 import Chapter01 from './content/01_llm_basics.mdx';
 import Chapter02 from './content/02_context_cache.mdx';
 import Chapter03 from './content/03_agent_harness.mdx';
@@ -59,12 +63,13 @@ import Chapter04 from './content/04_build_with_agent.mdx';
 import Chapter05 from './content/05_extensions.mdx';
 
 const MDX_BY_SLUG: Record<string, typeof Chapter00> = {
-  '00-setup': Chapter00,
-  '02-context-cache': Chapter02,
-  '03-agent-harness': Chapter03,
-  '05-extensions': Chapter05,
-  '01-llm-basics': Chapter01,
-  '04-build-with-agent': Chapter04,
+  '01-landscape': Chapter00,
+  '02-principles': Chapter01Principles,
+  '03-models-eval': Chapter01,
+  '04-context-cache': Chapter02,
+  '05-agent-harness': Chapter03,
+  '06-build-project': Chapter04,
+  '07-extensions': Chapter05,
 };
 
 interface ChapterItem extends EpisodeCatalogItem {
@@ -182,6 +187,8 @@ export function App() {
   const [tocHeadings, setTocHeadings] = useState<TocHeading[]>([]);
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
   const [hasLabWidget, setHasLabWidget] = useState(false);
+  const [handbookQuizAnswers, setHandbookQuizAnswers] = useState<Record<string, number>>({});
+  const [handbookQuizPassed, setHandbookQuizPassed] = useState<Record<string, boolean>>({});
   const articleRef = useRef<HTMLDivElement>(null);
   const labsPopoverRef = useRef<HTMLDivElement>(null);
   const exploredLabs = useExploredLabs();
@@ -379,10 +386,10 @@ export function App() {
               </div>
               <div>
                 <div className="text-sm font-extrabold tracking-tight whitespace-nowrap text-stone-900">
-                  AI 工程周末实战手册
+                  AI 时代入门与实战指南
                 </div>
                 <div className="hidden text-[10px] text-stone-500 2xl:block">
-                  实录快照 {snapshot.recorded_at} · EP 01–05 纯网页 · EP 06 本地实战
+                  看懂底层原理 · 认清主流模型与工具 · 亲手驾驭 Coding Agent · 快照 {snapshot.recorded_at}
                 </div>
               </div>
             </div>
@@ -776,6 +783,104 @@ export function App() {
                     <ActiveComponent />
                   </MDXProvider>
                 </div>
+
+                {/* Inline Handbook Quiz (synced with Theater via markQuizDoneSlug) */}
+                {current.quiz.length > 0 && (
+                  <section className="not-prose mt-10 rounded-2xl border border-stone-200 bg-stone-50/75 p-5 sm:p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3">
+                      <div>
+                        <h3 className="text-sm font-extrabold text-stone-900">
+                          {current.code} · 本章自测（{current.quiz.length} 题）
+                        </h3>
+                        <p className="mt-0.5 text-xs text-stone-500">
+                          全部答对后自动同步至剧场进度并打卡本章已完成。
+                        </p>
+                      </div>
+                      {handbookQuizPassed[current.slug] && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          已通过本章自测
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="space-y-4">
+                      {current.quiz.map((q, qIdx) => {
+                        const selected = handbookQuizAnswers[q.id];
+                        const answered = selected !== undefined;
+                        const isCorrect = selected === q.correctIdx;
+                        return (
+                          <div
+                            key={q.id}
+                            className="rounded-xl border border-stone-200 bg-white p-4 space-y-2.5"
+                          >
+                            <div className="text-xs sm:text-sm font-bold text-stone-900">
+                              {qIdx + 1}. {q.question}
+                            </div>
+                            <div className="grid gap-2">
+                              {q.options.map((opt, optIdx) => {
+                                const picked = selected === optIdx;
+                                const showRight = answered && optIdx === q.correctIdx;
+                                const showWrong = picked && optIdx !== q.correctIdx;
+                                return (
+                                  <button
+                                    key={optIdx}
+                                    type="button"
+                                    onClick={() => {
+                                      const next = { ...handbookQuizAnswers, [q.id]: optIdx };
+                                      setHandbookQuizAnswers(next);
+                                      const allAnswered = current.quiz.every(
+                                        (item) => next[item.id] !== undefined,
+                                      );
+                                      const allRight =
+                                        allAnswered &&
+                                        current.quiz.every(
+                                          (item) => next[item.id] === item.correctIdx,
+                                        );
+                                      if (allRight) {
+                                        markQuizDoneSlug(current.slug);
+                                        setHandbookQuizPassed((prev) => ({
+                                          ...prev,
+                                          [current.slug]: true,
+                                        }));
+                                        markRead(current.slug);
+                                      }
+                                    }}
+                                    className={`rounded-lg border px-3 py-2 text-left text-xs transition cursor-pointer ${
+                                      showRight
+                                        ? 'border-emerald-400 bg-emerald-50 font-semibold text-emerald-950'
+                                        : showWrong
+                                          ? 'border-rose-400 bg-rose-50 text-rose-950'
+                                          : picked
+                                            ? 'border-stone-900 bg-stone-900 text-white'
+                                            : 'border-stone-200 bg-stone-50/70 text-stone-800 hover:bg-stone-100'
+                                    }`}
+                                  >
+                                    {opt}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {answered && (
+                              <div
+                                className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
+                                  isCorrect
+                                    ? 'border-emerald-200 bg-emerald-50/80 text-emerald-900'
+                                    : 'border-amber-200 bg-amber-50 text-amber-950'
+                                }`}
+                              >
+                                <strong className="mr-1">
+                                  {isCorrect ? '回答正确：' : '解析：'}
+                                </strong>
+                                {q.explanation}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
 
                 <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-6">
                   {prevChapter ? (

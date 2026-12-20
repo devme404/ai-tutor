@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { NormalizedUsage } from './types.ts';
 
-// Recorded on 2026-12-17. Reference unit prices (USD per 1M tokens) for cost estimation.
-export const RECORDED_AT = '2026-12-17';
+// Recorded on 2026-12-19. Reference unit prices (USD per 1M tokens) for cost estimation.
+export const RECORDED_AT = '2026-12-19';
 
 export const MODEL_PRICING_PER_M: Record<
   string,

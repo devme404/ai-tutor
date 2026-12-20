@@ -1,49 +1,49 @@
 {
-  "recorded_at": "2026-12-17",
+  "recorded_at": "2026-12-19",
   "model": "deepseek-flash",
   "prediction_prompt": {
     "question": "对比 A 组两轮请求与 B 组两轮请求，点击你认为破坏了 A 组 Prompt 前缀缓存的那一行：",
     "bad_group": "A",
     "bad_line_number": 1,
-    "bad_line_text": "Request Timestamp: 2026-12-17T09:00:01Z | TraceId: req-alpha-101",
-    "explanation": "Prompt Cache 采用严格前缀匹配（Prefix Matching）。A 组把每次变化的时间戳与 TraceId 放在第 1 行，导致后续 3,000+ tokens 全部无法命中缓存；B 组把静态文档固定在最前面、仅在末尾追加新问题，第 2 次请求立即高比例命中缓存。"
+    "bad_line_text": "Request Timestamp: 2026-12-19T15:11:01Z | TraceId: req-note-201",
+    "explanation": "Prompt Cache 采用严格前缀匹配（Prefix Matching）。A 组把每次变化的时间戳与 TraceId 放在第 1 行，导致后续整份 note-cli 规范与 42 篇笔记归档全部无法命中缓存；B 组把静态文档固定在最前面、仅在末尾追加新问题，第 2 次请求立即高比例命中缓存。"
   },
   "prefix_preview_lines": {
     "a_run1_head": [
-      "Request Timestamp: 2026-12-17T09:00:01Z | TraceId: req-alpha-101",
+      "Request Timestamp: 2026-12-19T15:11:01Z | TraceId: req-note-201",
       "",
-      "# NebulaCampus 课程选课与实验评测后端系统架构白皮书（内部版 v2.4）",
+      "# note-cli 项目规范与学习笔记归档（v1.0）",
       "",
-      "本文档仅作为系统上下文输入，包含网关鉴权、课程配额扣减、异步评测队列与审计账本四部分规范。",
+      "本文档包含 note-cli 项目的 SPEC.md 约定、AGENTS.md 协作规则，以及 notes/01..42.md 的结构化学习笔记归档，仅作为项目上下文输入。",
       ""
     ],
     "a_run2_head": [
-      "Request Timestamp: 2026-12-17T09:00:04Z | TraceId: req-alpha-102",
+      "Request Timestamp: 2026-12-19T15:11:04Z | TraceId: req-note-202",
       "",
-      "# NebulaCampus 课程选课与实验评测后端系统架构白皮书（内部版 v2.4）",
+      "# note-cli 项目规范与学习笔记归档（v1.0）",
       "",
-      "本文档仅作为系统上下文输入，包含网关鉴权、课程配额扣减、异步评测队列与审计账本四部分规范。",
+      "本文档包含 note-cli 项目的 SPEC.md 约定、AGENTS.md 协作规则，以及 notes/01..42.md 的结构化学习笔记归档，仅作为项目上下文输入。",
       ""
     ],
     "b_run1_head": [
-      "System Static Context Version: v2.4-stable",
+      "note-cli Project Static Context: v1.0-stable",
       "",
-      "# NebulaCampus 课程选课与实验评测后端系统架构白皮书（内部版 v2.4）",
+      "# note-cli 项目规范与学习笔记归档（v1.0）",
       "",
-      "本文档仅作为系统上下文输入，包含网关鉴权、课程配额扣减、异步评测队列与审计账本四部分规范。",
+      "本文档包含 note-cli 项目的 SPEC.md 约定、AGENTS.md 协作规则，以及 notes/01..42.md 的结构化学习笔记归档，仅作为项目上下文输入。",
       ""
     ],
     "b_run2_head": [
-      "System Static Context Version: v2.4-stable",
+      "note-cli Project Static Context: v1.0-stable",
       "",
-      "# NebulaCampus 课程选课与实验评测后端系统架构白皮书（内部版 v2.4）",
+      "# note-cli 项目规范与学习笔记归档（v1.0）",
       "",
-      "本文档仅作为系统上下文输入，包含网关鉴权、课程配额扣减、异步评测队列与审计账本四部分规范。",
+      "本文档包含 note-cli 项目的 SPEC.md 约定、AGENTS.md 协作规则，以及 notes/01..42.md 的结构化学习笔记归档，仅作为项目上下文输入。",
       ""
     ],
     "b_tail_diff": {
-      "run1_tail": "请根据上述架构文档，简述 S-12 子域的并发抢课重试次数与超时阈值是多少？（50字内）",
-      "run2_tail": "请根据上述架构文档，简述评测沙盒触发外网访问拦截时返回什么错误码？（50字内）"
+      "run1_tail": "请根据上述 note-cli 规范与笔记归档，简述笔记 #12 中记录的检索排序规则与默认返回条数上限是多少？（50字内）",
+      "run2_tail": "请根据上述 note-cli 规范与笔记归档，简述 SPEC.md 约定的 --tags 参数遇到空目录时应返回什么错误码与提示？（50字内）"
     }
   },
   "groups": {
@@ -52,117 +52,117 @@
       "runs": [
         {
           "run": 1,
-          "question": "请根据上述架构文档，简述 S-12 子域的并发抢课重试次数与超时阈值是多少？（50字内）",
-          "answer": "S-12子域并发抢课最多重试3次，超时阈值450ms。",
+          "question": "请根据上述 note-cli 规范与笔记归档，简述笔记 #12 中记录的检索排序规则与默认返回条数上限是多少？（50字内）",
+          "answer": "笔记#12：先按关键词标题命中权重降序，再按mtime倒序；默认上限20条。",
           "raw_usage": {
-            "prompt_tokens": 9172,
-            "completion_tokens": 100,
-            "total_tokens": 9272,
+            "prompt_tokens": 9478,
+            "completion_tokens": 110,
+            "total_tokens": 9588,
             "prompt_tokens_details": {
               "cached_tokens": 0
             },
             "completion_tokens_details": {
-              "reasoning_tokens": 79
+              "reasoning_tokens": 84
             },
             "prompt_cache_hit_tokens": 0,
-            "prompt_cache_miss_tokens": 9172
+            "prompt_cache_miss_tokens": 9478
           },
           "normalized_usage": {
-            "input_tokens": 9172,
+            "input_tokens": 9478,
             "cached_tokens": 0,
-            "output_tokens": 100,
-            "reasoning_tokens": 79,
-            "cost_usd": 0.002586,
-            "ttft_ms": 345,
-            "total_ms": 990
+            "output_tokens": 110,
+            "reasoning_tokens": 84,
+            "cost_usd": 0.00268,
+            "ttft_ms": 1092,
+            "total_ms": 1463
           }
         },
         {
           "run": 2,
-          "question": "请根据上述架构文档，简述评测沙盒触发外网访问拦截时返回什么错误码？（50字内）",
-          "answer": "返回错误码 `E_SANDBOX_DENY_403`。",
+          "question": "请根据上述 note-cli 规范与笔记归档，简述 SPEC.md 约定的 --tags 参数遇到空目录时应返回什么错误码与提示？（50字内）",
+          "answer": "",
           "cache_hit_rate": 0,
           "raw_usage": {
-            "prompt_tokens": 9168,
-            "completion_tokens": 102,
-            "total_tokens": 9270,
+            "prompt_tokens": 9480,
+            "completion_tokens": 512,
+            "total_tokens": 9992,
             "prompt_tokens_details": {
               "cached_tokens": 0
             },
             "completion_tokens_details": {
-              "reasoning_tokens": 85
+              "reasoning_tokens": 512
             },
             "prompt_cache_hit_tokens": 0,
-            "prompt_cache_miss_tokens": 9168
+            "prompt_cache_miss_tokens": 9480
           },
           "normalized_usage": {
-            "input_tokens": 9168,
+            "input_tokens": 9480,
             "cached_tokens": 0,
-            "output_tokens": 102,
-            "reasoning_tokens": 85,
-            "cost_usd": 0.002588,
-            "ttft_ms": 384,
-            "total_ms": 1108
+            "output_tokens": 512,
+            "reasoning_tokens": 512,
+            "cost_usd": 0.003123,
+            "ttft_ms": 462,
+            "total_ms": 1994
           }
         }
       ]
     },
     "group_b_stable_prefix": {
-      "label": "B 组：静态文档前置 + 串行预热（命中缓存）",
+      "label": "B 组：静态规范前置 + 串行预热（命中缓存）",
       "runs": [
         {
           "run": 1,
-          "question": "请根据上述架构文档，简述 S-12 子域的并发抢课重试次数与超时阈值是多少？（50字内）",
-          "answer": "S-12并发抢课最多重试3次，超时阈值450ms。",
+          "question": "请根据上述 note-cli 规范与笔记归档，简述笔记 #12 中记录的检索排序规则与默认返回条数上限是多少？（50字内）",
+          "answer": "笔记#12：先按关键词标题命中权重降序，再按文件修改时间倒序；默认返回上限20条。",
           "raw_usage": {
-            "prompt_tokens": 9157,
-            "completion_tokens": 55,
-            "total_tokens": 9212,
+            "prompt_tokens": 9464,
+            "completion_tokens": 114,
+            "total_tokens": 9578,
             "prompt_tokens_details": {
-              "cached_tokens": 0
+              "cached_tokens": 9216
             },
             "completion_tokens_details": {
-              "reasoning_tokens": 36
+              "reasoning_tokens": 86
             },
-            "prompt_cache_hit_tokens": 0,
-            "prompt_cache_miss_tokens": 9157
+            "prompt_cache_hit_tokens": 9216,
+            "prompt_cache_miss_tokens": 248
           },
           "normalized_usage": {
-            "input_tokens": 9157,
-            "cached_tokens": 0,
-            "output_tokens": 55,
-            "reasoning_tokens": 36,
-            "cost_usd": 0.002533,
-            "ttft_ms": 254,
-            "total_ms": 812
+            "input_tokens": 9464,
+            "cached_tokens": 9216,
+            "output_tokens": 114,
+            "reasoning_tokens": 86,
+            "cost_usd": 0.00045,
+            "ttft_ms": 569,
+            "total_ms": 1067
           }
         },
         {
           "run": 2,
-          "question": "请根据上述架构文档，简述评测沙盒触发外网访问拦截时返回什么错误码？（50字内）",
-          "answer": "返回错误码 E_SANDBOX_DENY_403。",
-          "cache_hit_rate": 0.9789,
+          "question": "请根据上述 note-cli 规范与笔记归档，简述 SPEC.md 约定的 --tags 参数遇到空目录时应返回什么错误码与提示？（50字内）",
+          "answer": "返回错误码 `E_EMPTY_DIR_2`（退出码 2），stderr 提示“未找到任何 Markdown 笔记，请检查目录路径”。",
+          "cache_hit_rate": 0.9736,
           "raw_usage": {
-            "prompt_tokens": 9153,
-            "completion_tokens": 58,
-            "total_tokens": 9211,
+            "prompt_tokens": 9466,
+            "completion_tokens": 209,
+            "total_tokens": 9675,
             "prompt_tokens_details": {
-              "cached_tokens": 8960
+              "cached_tokens": 9216
             },
             "completion_tokens_details": {
-              "reasoning_tokens": 43
+              "reasoning_tokens": 171
             },
-            "prompt_cache_hit_tokens": 8960,
-            "prompt_cache_miss_tokens": 193
+            "prompt_cache_hit_tokens": 9216,
+            "prompt_cache_miss_tokens": 250
           },
           "normalized_usage": {
-            "input_tokens": 9153,
-            "cached_tokens": 8960,
-            "output_tokens": 58,
-            "reasoning_tokens": 43,
-            "cost_usd": 0.000367,
-            "ttft_ms": 742,
-            "total_ms": 991
+            "input_tokens": 9466,
+            "cached_tokens": 9216,
+            "output_tokens": 209,
+            "reasoning_tokens": 171,
+            "cost_usd": 0.000555,
+            "ttft_ms": 485,
+            "total_ms": 1253
           }
         }
       ]

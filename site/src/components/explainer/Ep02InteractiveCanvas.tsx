@@ -1,5 +1,6 @@
 import { FileCode2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { CACHE_HIT_METRICS, CONTEXT_NOISE_METRICS } from '../../data/derivedMetrics.ts';
 import { EP02_SCRIPT } from '../../data/scripts/ep02.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import { ApiMetricsComparator } from '../ApiMetricsComparator.tsx';
@@ -29,7 +30,7 @@ const EP02_CHECKPOINTS: CanvasCheckpoint[] = [
     options: [
       { id: 'A', label: 'A. 几乎不变（最多 1.5 倍）', feedback: '其实 Softmax 注意力是 100% 共享池，无关警告会迫使模型不断核对并反驳旧错误。' },
       { id: 'B', label: 'B. 大约 2～3 倍', feedback: '比想象中更夸张：模型不仅变慢，还花掉大量思考 Token 去排除误导历史。' },
-      { id: 'C', label: 'C. 暴涨 7 倍以上', isExpected: true, feedback: '猜得很准！实测思考 Token 从 179 直接飙升到 1,280（7.1 倍），而且思考 Token 按高价输出计费。' },
+      { id: 'C', label: 'C. 暴涨 7 倍以上', isExpected: true, feedback: `猜得很准！实测思考 Token 从 ${CONTEXT_NOISE_METRICS.clean.reasoningTokens} 直接飙升到 ${CONTEXT_NOISE_METRICS.noisy.reasoningTokens.toLocaleString()}（${CONTEXT_NOISE_METRICS.reasoningRatio} 倍），而且思考 Token 按高价输出计费。` },
     ],
   },
 ];
@@ -180,9 +181,9 @@ export function Ep02InteractiveCanvas({
 
   return (
     <InteractiveCanvasShell
-      chapterCode="EP 02"
-      chapterTitle="上下文：重发、噪声与前缀缓存"
-      chapterSlug="02-context-cache"
+      chapterCode="EP 04"
+      chapterTitle="上下文的真相：重发账本、噪声稀释与前缀缓存"
+      chapterSlug="04-context-cache"
       duration={EP02_SCRIPT.duration}
       acts={EP02_SCRIPT.acts}
       beats={EP02_SCRIPT.beats}
@@ -196,7 +197,7 @@ export function Ep02InteractiveCanvas({
           return { label: '查看干净 vs 含噪原始 API 响应 →', tabId: 'noise' };
         }
         if (t >= beatMap['act3-20-verdict'].start && t < actMap['cache'].end) {
-          return { label: '对比 97.9% vs 0% 完整缓存报文 →', tabId: 'cache' };
+          return { label: `对比 ${CACHE_HIT_METRICS.b2.hitRatePct}% vs 0% 完整缓存报文 →`, tabId: 'cache' };
         }
         return null;
       }}
@@ -208,12 +209,12 @@ export function Ep02InteractiveCanvas({
       hasOverride={hasOverride}
       onClearOverrides={clearOverrides}
       overrideResetTrigger={overrideTrigger}
-      modalTitle="EP 02 · 原始实录数据、参数模拟器与自测"
+      modalTitle="EP 04 · 原始实录数据、参数模拟器与自测"
       modalSubtitle="画布中所有数值均源自以下真实记录 JSON 与无状态等差计费模型"
       modalTabs={EP02_MODAL_TABS}
-      onMarkChapterRead={() => onMarkChapterRead('02-context-cache')}
+      onMarkChapterRead={() => onMarkChapterRead('04-context-cache')}
       onNextChapter={onNextChapter}
-      nextLabel="下一集 EP 03 →"
+      nextLabel="下一集 EP 05 →"
       onOpenHandbook={onOpenHandbook}
       renderModalTab={(tabId) => {
         if (tabId === 'cost') {
@@ -477,7 +478,7 @@ export function Ep02InteractiveCanvas({
                 helpers.play();
               }}
               onNext={() => {
-                onMarkChapterRead('02-context-cache');
+                onMarkChapterRead('04-context-cache');
                 onNextChapter();
               }}
             />

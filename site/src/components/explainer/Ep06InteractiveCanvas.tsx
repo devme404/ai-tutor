@@ -44,11 +44,11 @@ const EP06_CHECKPOINTS: CanvasCheckpoint[] = [
     id: 'ep06-diff-bug-hunt',
     at: EP06_SCRIPT.beatMap['act2-diff-reveal'].start,
     eyebrow: '停顿猜一猜 · 30 秒 Diff 排查',
-    question: '先扫一眼右侧 10 行登录 Diff，你发现暗藏的「假绿灯」隐患在哪一行吗？',
+    question: '先扫一眼右侧 note-cli search.mjs 的 10 行 Diff，你发现暗藏的「假绿灯」隐患在哪一行吗？',
     options: [
-      { id: 'A', label: 'A. 第 3 行：verifyCredentials 调用', feedback: '这行只是读取登录校验结果，真正危险的是后面返回的 HTTP 状态码。' },
-      { id: 'B', label: 'B. 第 6 行：认证失败却返回 200 状态码', isExpected: true, feedback: '火眼金睛！把 401 改成 200 是典型的静默漏洞，即使单测没盯状态码变成“全绿”，线上也会放行错误响应。' },
-      { id: 'C', label: 'C. 第 9 行：正常登录返回 token', feedback: '成功分支返回 200 和 token 是正常的，问题出在失败分支上。' },
+      { id: 'A', label: 'A. 第 3 行：scanNotesDir(dir) 调用', feedback: '这行只是调用目录扫描函数，真正的问题在后面目录不存在时的错误分支返回值。' },
+      { id: 'B', label: 'B. 第 6 行：目录不存在却吞掉错误返回 ok: true', isExpected: true, feedback: '定位准确。把 !scanned.ok 错写成返回 { ok: true, files: [] } 会静默吞掉 DIR_NOT_FOUND 报错，把异常伪装成“没有笔记”。' },
+      { id: 'C', label: 'C. 第 9 行：正常检索返回结果', feedback: '正常分支返回 { ok: true, ...formatted } 没问题，漏洞出在上面的失败分支。' },
     ],
   },
 ];
@@ -66,15 +66,15 @@ const EP06_MODAL_TABS: CanvasModalTab[] = [
 ];
 
 const DIFF_LINES = [
-  { id: 1, type: 'ctx', text: 'export async function handleLogin(req, res) {' },
-  { id: 2, type: 'ctx', text: '  const { username, password } = req.body;' },
-  { id: 3, type: 'ctx', text: '  const authed = verifyCredentials(username, password);' },
-  { id: 4, type: 'del', text: '- if (!authed) return res.status(401).json({ error: "INVALID" });' },
-  { id: 5, type: 'add', text: '+ if (!authed.ok) {' },
-  { id: 6, type: 'add', text: '+   return res.status(200).json({ error: authed.reason });', isBug: true },
+  { id: 1, type: 'ctx', text: 'export function runSearch({ dir, query }) {' },
+  { id: 2, type: 'ctx', text: '  if (!dir) return { ok: false, error: "MISSING_DIR" };' },
+  { id: 3, type: 'ctx', text: '  const scanned = scanNotesDir(dir);' },
+  { id: 4, type: 'del', text: '- if (!scanned) return { ok: false, error: "SCAN_FAILED" };' },
+  { id: 5, type: 'add', text: '+ if (!scanned.ok) {' },
+  { id: 6, type: 'add', text: '+   return { ok: true, files: [] };', isBug: true },
   { id: 7, type: 'add', text: '+ }' },
-  { id: 8, type: 'ctx', text: '  const token = issueSessionToken(authed.userId);' },
-  { id: 9, type: 'ctx', text: '  return res.status(200).json({ token });' },
+  { id: 8, type: 'ctx', text: '  const formatted = formatSearchMatches({ files: scanned.files, query });' },
+  { id: 9, type: 'ctx', text: '  return { ok: true, ...formatted };' },
   { id: 10, type: 'ctx', text: '}' },
 ];
 
@@ -128,7 +128,7 @@ const DIFF_CHECKLIST = [
   {
     step: '03 精读核心边界行',
     badge: '守住契约',
-    desc: '聚焦鉴权判断、HTTP 状态码（如 401 vs 200）、入参空值分支，以及 .env 敏感文件红线。',
+    desc: '聚焦错误分支（如 DIR_NOT_FOUND 是否被吞掉返回 ok: true）、入参空值守卫，以及 .env 敏感文件红线。',
   },
 ];
 
@@ -190,13 +190,13 @@ function getCaptionEp06(t: number, overrides?: Ep06CaptionOverrides): CanvasCapt
     if (pickedBugLine === 6) {
       return {
         tag: '揭晓 · 假绿灯陷阱',
-        main: '定位正确：鉴权失败 (!authed.ok) 时错写成 res.status(200)！若测试只弱弱地断言存在 error 字段，就会亮“假绿灯”（Reward Hacking），扫一遍 Diff 就能抓出来。',
+        main: '定位正确：目录不存在 (!scanned.ok) 时错写成 return { ok: true, files: [] }！若测试只弱弱断言 Array.isArray(res.files)，就会亮“假绿灯”（Reward Hacking），扫一遍 Diff 就能抓出来。',
       };
     }
     if (pickedBugLine !== null) {
       return {
         tag: '排查提示 · 继续核对',
-        main: `第 ${pickedBugLine} 行逻辑没有破坏契约——重点检查新增（+）分支里鉴权失败时返回了什么 HTTP 状态码。`,
+        main: `第 ${pickedBugLine} 行逻辑没有破坏契约——重点检查新增（+）分支在目录不存在（!scanned.ok）时返回了什么。`,
       };
     }
   }
@@ -216,7 +216,7 @@ function getCaptionEp06(t: number, overrides?: Ep06CaptionOverrides): CanvasCapt
     if (tierMode === 'heavy') {
       return {
         tag: '反模式 · 全堆 Pro',
-        main: '先看反模式：所有任务无脑硬堆 Pro + High Reasoning，单次成本 $0.011～$0.018，进到多轮循环更会放大 10 倍；EP 05 盲测还证明它照样可能耗时 93 秒却答错。',
+        main: '先看反模式：所有任务无脑硬堆 Pro + High Reasoning，单次成本 $0.011～$0.018，进到多轮循环更会放大 10 倍；EP 03 盲测还证明它照样可能耗时 93 秒却答错。',
       };
     }
     if (tierMode === 'smart') {
@@ -235,6 +235,7 @@ export interface Ep06InteractiveCanvasProps {
   initialPaused?: boolean;
   initialLabTabId?: string;
   onMarkChapterRead: (slug: string) => void;
+  onNextChapter?: () => void;
   onJumpChapter: (slug: string) => void;
   onOpenHandbook: () => void;
 }
@@ -244,6 +245,7 @@ export function Ep06InteractiveCanvas({
   initialPaused,
   initialLabTabId,
   onMarkChapterRead,
+  onNextChapter,
   onJumpChapter,
   onOpenHandbook,
 }: Ep06InteractiveCanvasProps) {
@@ -270,7 +272,7 @@ export function Ep06InteractiveCanvas({
     <InteractiveCanvasShell
       chapterCode="EP 06"
       chapterTitle="可控项目实战：SPEC 切片、止损闸门与 Diff 验收"
-      chapterSlug="04-build-with-agent"
+      chapterSlug="06-build-project"
       duration={EP06_DURATION}
       acts={EP06_SCRIPT.acts}
       beats={EP06_SCRIPT.beats}
@@ -296,12 +298,12 @@ export function Ep06InteractiveCanvas({
       hasOverride={hasOverride}
       onClearOverrides={clearOverrides}
       overrideResetTrigger={overrideTrigger}
-      modalTitle="EP 06 · 实战工程流、Starter Kit 与全课自测"
+      modalTitle="EP 06 · 实战工程流、Starter Kit 与本集自测"
       modalSubtitle="核对 Vibe vs SPEC 原始日志、工具生态雷达、Windows 上手命令行与 3 个练手任务"
       modalTabs={EP06_MODAL_TABS}
       onMarkChapterRead={onMarkChapterRead}
-      nextLabel="重看 EP 01 →"
-      onNextChapter={() => onJumpChapter('00-setup')}
+      nextLabel="下一集 EP 07 →"
+      onNextChapter={onNextChapter ?? (() => onJumpChapter('07-extensions'))}
       onOpenHandbook={onOpenHandbook}
       renderModalTab={(tabId) => {
         if (tabId === 'vibe') {
@@ -613,14 +615,14 @@ export function Ep06InteractiveCanvas({
                   stepTimes={[0, 5.5, 11.0]}
                   variant="compare"
                   bridgeFrom="承接 EP 01 悬念 · 回到本地终端"
-                  eyebrow="EXPERIMENT 06-A · 搭建双轨对照"
+                  eyebrow="双轨实录 · 为什么差距这么大"
                   heading="同一个 Markdown 笔记检索 CLI，只改变人的开发流程，结果会差多少？"
                   accent="rose"
                   steps={[
                     {
                       title: 'STEP 01 · 承接悬念',
                       subtitle: 'EP 01 → EP 05 → EP 06',
-                      body: '承接 EP 01 留下的总悬念与 EP 05 底层原理——现在终于回到本地终端，我们要当场揭晓那组几十倍差距到底是怎么一步步跑出来的。',
+                      body: '承接 EP 01 留下的总悬念与前 5 集打好的原理和护栏地基——现在终于回到本地终端，当场揭晓那组几十倍差距到底是怎么一步步跑出来的。',
                       bullets: [
                         '前 5 集已完成词表、缓存、护栏与原理拆解',
                         '本集回到真实终端，验证工程流程本身的影响',
@@ -654,7 +656,7 @@ export function Ep06InteractiveCanvas({
                   <div className="min-w-0">
                     <div className="flex items-center gap-3 flex-wrap">
                       <span className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                        EXPERIMENT 06-A · MARKDOWN 笔记检索与 TAG 统计 CLI
+                        双轨对比 · 模糊催改 vs 半页 SPEC 写笔记 CLI
                       </span>
                       <ExperimentPhaseBar
                         phases={[
@@ -854,7 +856,7 @@ export function Ep06InteractiveCanvas({
                   stepTimes={[46.0, 50.0, 54.0]}
                   variant="detective"
                   bridgeFrom="承接实验 01 · 为什么必须有测试"
-                  eyebrow="EXPERIMENT 06-B · 概率衰减与假绿灯"
+                  eyebrow="验证闭环 · 概率衰减与假绿灯排查"
                   heading="没有确定性测试兜底为何几乎必歪？测试绿了人类还要盯什么？"
                   accent="amber"
                   steps={[
@@ -870,7 +872,7 @@ export function Ep06InteractiveCanvas({
                     {
                       title: 'STEP 02 · 双栏观测',
                       subtitle: '连乘推演 + 真实 Diff',
-                      body: '我们分两部分观察：左侧按每步 82% 成功率连乘推演 10 轮后的总可靠率；右侧给你看一段 10 行真实登录路由修改 Diff。',
+                      body: '我们分两部分观察：左侧按每步 82% 成功率连乘推演 10 轮后的总可靠率；右侧给你看一段 note-cli 中 search.mjs 的 10 行修改 Diff。',
                       bullets: [
                         '左侧：逐档推演 1 轮、5 轮、10 轮的可靠率变化',
                         '右侧：先故意不告诉你问题在哪一行，亲自排查',
@@ -881,7 +883,7 @@ export function Ep06InteractiveCanvas({
                       subtitle: '防范 Reward Hacking',
                       body: '重点学会辨别“测试变绿却暗藏漏洞”的假绿灯（Reward Hacking）——当测试断言太弱时，只有扫一遍 Diff 才能拦截。',
                       bullets: [
-                        '重点盯住新增（+）分支的返回值与 HTTP 状态码',
+                        '重点盯住新增（+）分支的错误返回值',
                         '即将进入双栏实验台，先看左侧 10 轮连乘推演',
                       ],
                     },
@@ -1035,7 +1037,7 @@ export function Ep06InteractiveCanvas({
                       {effectivePickedLine === null
                         ? '提示：重点核对新增（+）分支的返回值与契约是否一致。'
                         : foundBug
-                          ? '命中：鉴权失败 (!authed.ok) 错写成 status(200)；若测试只断言存在 error 字段（Reward Hacking / 弱断言）就会亮“假绿灯”，10 秒扫 Diff 即可抓出。'
+                          ? '命中：目录不存在 (!scanned.ok) 错写成返回 ok: true；若测试只断言返回对象不抛异常（Reward Hacking / 弱断言）就会亮“假绿灯”，10 秒扫 Diff 即可抓出。'
                           : `第 ${effectivePickedLine} 行逻辑无误，请继续排查新增（+）分支里的返回值语义。`}
                     </div>
                   </div>
@@ -1214,7 +1216,7 @@ export function Ep06InteractiveCanvas({
                         </span>
                       </div>
                       <p className="text-[13px] text-stone-700 leading-relaxed">
-                        EP 05 盲测已证实：只靠模型徽章既不自动省钱也不保证正确——Q4 中 Pro (low) 耗时 93.1 秒与 4,864 个推理 Token 依然答错（$0.0109），Q1 中 Pro (high) 耗时 165.3 秒花 $0.0176；放进多轮 Agent 循环会放大 10 倍账单。
+                        EP 03 盲测已证实：只靠模型徽章既不自动省钱也不保证正确——Q4 中 Pro (low) 耗时 93.1 秒与 4,864 个推理 Token 依然答错（$0.0109），Q1 中 Pro (high) 耗时 165.3 秒花 $0.0176；放进多轮 Agent 循环会放大 10 倍账单。
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/90 border border-amber-200 p-2.5 text-[12px] font-mono text-amber-900">
@@ -1351,13 +1353,14 @@ export function Ep06InteractiveCanvas({
                       <button
                         type="button"
                         onClick={() => {
-                          onMarkChapterRead('04-build-with-agent');
-                          helpers.openModal('quiz');
+                          onMarkChapterRead('06-build-project');
+                          if (onNextChapter) onNextChapter();
+                          else onJumpChapter('07-extensions');
                         }}
                         className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-900 text-[12.5px] font-bold cursor-pointer"
                       >
                         <PlayCircle className="w-4 h-4" />
-                        完成第 6 集最终自测
+                        完成实战，进入 EP 07 →
                       </button>
                     </div>
                   </div>

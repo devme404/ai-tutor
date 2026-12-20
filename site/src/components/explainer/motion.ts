@@ -6,11 +6,6 @@ export function lerp(a: number, b: number, p: number): number {
   return a + (b - a) * p;
 }
 
-export function invLerp(a: number, b: number, v: number): number {
-  if (Math.abs(b - a) < 1e-9) return 0;
-  return clamp((v - a) / (b - a), 0, 1);
-}
-
 /** Clamped 0..1 linear timeline window helper */
 export function seg(t: number, start: number, end: number): number {
   if (end <= start) return t >= start ? 1 : 0;
@@ -20,11 +15,6 @@ export function seg(t: number, start: number, end: number): number {
 export function easeOutCubic(p: number): number {
   const x = clamp(p);
   return 1 - Math.pow(1 - x, 3);
-}
-
-export function easeOutExpo(p: number): number {
-  const x = clamp(p);
-  return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
 }
 
 export function easeInOutCubic(p: number): number {

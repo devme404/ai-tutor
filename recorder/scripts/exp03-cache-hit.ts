@@ -1,63 +1,76 @@
 import { RECORDED_AT, callDeepSeek, writeFixture } from '../lib/deepseek.ts';
 
-function buildLongArchitectureDoc(): string {
+function buildNoteCliArchiveDoc(): string {
   const sections: string[] = [
-    '# NebulaCampus 课程选课与实验评测后端系统架构白皮书（内部版 v2.4）',
-    '本文档仅作为系统上下文输入，包含网关鉴权、课程配额扣减、异步评测队列与审计账本四部分规范。',
+    '# note-cli 项目规范与学习笔记归档（v1.0）',
+    '本文档包含 note-cli 项目的 SPEC.md 约定、AGENTS.md 协作规则，以及 notes/01..42.md 的结构化学习笔记归档，仅作为项目上下文输入。',
+    '## SPEC.md 核心约定\n' +
+      '1. 运行环境：Node.js 22+ 原生 ESM，零外部 npm 依赖，所有单测统一使用 `node --test tests/search.test.mjs`。\n' +
+      '2. CLI 参数：支持 `--dir <path>`、`--query <keyword>`、`--tags` 与 `--limit <n>`（默认返回条数上限由对应模块规范约定）。\n' +
+      '3. 空目录与错误处理：当 `--tags` 参数遇到空目录时，进程必须返回退出码 `E_EMPTY_DIR_2`（exit code 2），并在 stderr 输出提示 `"未找到任何 Markdown 笔记，请检查目录路径"`。\n' +
+      '4. `#tag` 统一按大小写不敏感方式归一化存储与检索，输出列表默认去重并按出现次数降序排列。',
+    '## AGENTS.md 协作守则\n' +
+      '1. 修改已有源码时优先使用局部 diff 编辑，不要整文件无故覆写或改动无关模块。\n' +
+      '2. 禁止在未获明确确认的情况下向 package.json 添加任何第三方依赖包。\n' +
+      '3. 每次代码改动后必须运行 `node --test` 验证，并且严禁删减或放宽已有断言凑绿灯。\n' +
+      '4. 同一报错连续尝试 5 轮未收敛时，必须立刻回滚并清空上下文重新梳理 SPEC。',
   ];
   for (let i = 1; i <= 42; i++) {
+    const id = String(i).padStart(2, '0');
+    const limit = 10 + (i % 5) * 5;
     sections.push(
-      `## 模块章节 ${i}：服务子域 S-${String(i).padStart(2, '0')} 协议与容错细则\n` +
-        `1. 请求进入 API 网关后必须校验 X-Campus-Trace-Id 与 JWT 签名，过期时间窗口固定为 900 秒，禁止在客户端本地存储中明文缓存刷新令牌。\n` +
-        `2. 当课程子域 S-${i} 发生并发抢课写冲突时，统一采用 PostgreSQL 乐观锁版本号 version = version + 1 重试策略，单次事务最多重试 3 次，超时阈值 450ms。\n` +
-        `3. 评测沙盒 worker-${i} 默认挂载只读代码目录与 256MB tmpfs，任何试图访问宿主机环境变量或外网连接的操作一律返回错误码 E_SANDBOX_DENY_403。\n` +
-        `4. 示例配置片段：\`service_s${i}_timeout_ms=${300 + i * 15}\`, \`max_batch=${16 + (i % 8)}\`, \`audit_topic="campus.audit.v2.s${i}"\`。`,
+      `## notes/${id}-topic.md · 笔记 #${i}：note-cli 模块 #${id} 设计备忘\n` +
+        `tags: #note-cli #module-${id} #context #llm\n` +
+        `1. 检索排序规则：笔记 #${i} 约定先按关键词标题命中权重降序，再按文件修改时间（mtime）倒序排列；默认返回条数上限为 ${limit} 条。\n` +
+        `2. Frontmatter 解析：读取文件头部 \`---\` 区块时必须只按第一个冒号切分键值，防止 \`source: https://...\` 等 URL 字段被截断。\n` +
+        `3. 标签索引策略：扫描 \`notes/\` 子目录时忽略 \`node_modules/\` 与 \`.git/\`，单条笔记内重复出现的 \`#tag\` 只计 1 次。\n` +
+        `4. 回归用例参数：\`fixture_note_${id}_max_bytes=${4096 + i * 128}\`, \`default_limit=${limit}\`, \`index_bucket="notes.v1.m${id}"\`。`,
     );
   }
   return sections.join('\n\n');
 }
 
 async function main() {
-  console.log('Running Exp 03: Prompt Cache Hit A/B experiment...');
-  const longDoc = buildLongArchitectureDoc();
-  const q1 = '请根据上述架构文档，简述 S-12 子域的并发抢课重试次数与超时阈值是多少？（50字内）';
-  const q2 = '请根据上述架构文档，简述评测沙盒触发外网访问拦截时返回什么错误码？（50字内）';
+  console.log('Running Exp 03: Prompt Cache Hit A/B experiment (note-cli)...');
+  const longDoc = buildNoteCliArchiveDoc();
+  const q1 = '请根据上述 note-cli 规范与笔记归档，简述笔记 #12 中记录的检索排序规则与默认返回条数上限是多少？（50字内）';
+  const q2 = '请根据上述 note-cli 规范与笔记归档，简述 SPEC.md 约定的 --tags 参数遇到空目录时应返回什么错误码与提示？（50字内）';
 
   // Group A: broken prefix (timestamp on line 1 changes between runs)
-  const aPrompt1 = `Request Timestamp: 2026-12-17T09:00:01Z | TraceId: req-alpha-101\n\n${longDoc}\n\n问题：${q1}`;
+  const aPrompt1 = `Request Timestamp: 2026-12-19T15:11:01Z | TraceId: req-note-201\n\n${longDoc}\n\n问题：${q1}`;
   console.log('  Running Group A Run 1...');
   const a1 = await callDeepSeek({
     model: 'deepseek-flash',
     reasoning_effort: 'low',
-    max_tokens: 128,
+    max_tokens: 512,
     messages: [{ role: 'user', content: aPrompt1 }],
   });
 
-  const aPrompt2 = `Request Timestamp: 2026-12-17T09:00:04Z | TraceId: req-alpha-102\n\n${longDoc}\n\n问题：${q2}`;
+  const aPrompt2 = `Request Timestamp: 2026-12-19T15:11:04Z | TraceId: req-note-202\n\n${longDoc}\n\n问题：${q2}`;
   console.log('  Running Group A Run 2 (serial, changed line 1)...');
   const a2 = await callDeepSeek({
     model: 'deepseek-flash',
     reasoning_effort: 'low',
-    max_tokens: 128,
+    max_tokens: 512,
     messages: [{ role: 'user', content: aPrompt2 }],
   });
 
   // Group B: stable static prefix + dynamic query at the end, strictly serial
-  const bPrompt1 = `System Static Context Version: v2.4-stable\n\n${longDoc}\n\n问题：${q1}`;
+  const bPrompt1 = `note-cli Project Static Context: v1.0-stable\n\n${longDoc}\n\n问题：${q1}`;
   console.log('  Running Group B Run 1 (warmup)...');
   const b1 = await callDeepSeek({
     model: 'deepseek-flash',
     reasoning_effort: 'low',
-    max_tokens: 128,
+    max_tokens: 512,
     messages: [{ role: 'user', content: bPrompt1 }],
   });
 
-  const bPrompt2 = `System Static Context Version: v2.4-stable\n\n${longDoc}\n\n问题：${q2}`;
+  const bPrompt2 = `note-cli Project Static Context: v1.0-stable\n\n${longDoc}\n\n问题：${q2}`;
   console.log('  Running Group B Run 2 (serial cache hit)...');
   const b2 = await callDeepSeek({
     model: 'deepseek-flash',
     reasoning_effort: 'low',
-    max_tokens: 128,
+    max_tokens: 512,
     messages: [{ role: 'user', content: bPrompt2 }],
   });
 
@@ -81,9 +94,9 @@ async function main() {
       question: '对比 A 组两轮请求与 B 组两轮请求，点击你认为破坏了 A 组 Prompt 前缀缓存的那一行：',
       bad_group: 'A',
       bad_line_number: 1,
-      bad_line_text: 'Request Timestamp: 2026-12-17T09:00:01Z | TraceId: req-alpha-101',
+      bad_line_text: 'Request Timestamp: 2026-12-19T15:11:01Z | TraceId: req-note-201',
       explanation:
-        'Prompt Cache 采用严格前缀匹配（Prefix Matching）。A 组把每次变化的时间戳与 TraceId 放在第 1 行，导致后续 3,000+ tokens 全部无法命中缓存；B 组把静态文档固定在最前面、仅在末尾追加新问题，第 2 次请求立即高比例命中缓存。',
+        'Prompt Cache 采用严格前缀匹配（Prefix Matching）。A 组把每次变化的时间戳与 TraceId 放在第 1 行，导致后续整份 note-cli 规范与 42 篇笔记归档全部无法命中缓存；B 组把静态文档固定在最前面、仅在末尾追加新问题，第 2 次请求立即高比例命中缓存。',
     },
     prefix_preview_lines: {
       a_run1_head: aPrompt1.split('\n').slice(0, 6),
@@ -114,7 +127,7 @@ async function main() {
         ],
       },
       group_b_stable_prefix: {
-        label: 'B 组：静态文档前置 + 串行预热（命中缓存）',
+        label: 'B 组：静态规范前置 + 串行预热（命中缓存）',
         runs: [
           {
             run: 1,

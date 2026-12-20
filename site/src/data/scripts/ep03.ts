@@ -1,11 +1,11 @@
-import { HARNESS_METRICS } from '../derivedMetrics.ts';
+import { HARNESS_METRICS, MINI_AGENT_METRICS, WEB_SEARCH_METRICS } from '../derivedMetrics.ts';
 import { compileEpisodeScript } from './engine.ts';
 
 export const EP03_SCRIPT = compileEpisodeScript(
   {
-    code: 'EP 03',
-    slug: '03-agent-harness',
-    title: 'Harness 工程、工具边界与安全护栏',
+    code: 'EP 05',
+    slug: '05-agent-harness',
+    title: 'Agent 与 Harness：循环、MCP、工具与安全边界',
   },
   [
     {
@@ -42,10 +42,10 @@ export const EP03_SCRIPT = compileEpisodeScript(
     {
       id: 'act1-intro',
       actId: 'mini-guard',
-      label: '实验 01 · 背景引入',
+      label: '实验 01 · 背景与 while 循环',
       tag: '实验 01 · 背景引入',
       durationSec: 5.0,
-      text: '上一集我们看到 90 条无关日志让模型思考暴涨 7.1 倍；可现实里跑一次测试动辄吐出两百行日志，人根本来不及手删，怎么用代码自动拦住？',
+      text: '上一集算清了上下文账本：Agent 靠 4 步 while 循环（打包历史→吐 tool_call→本地执行→追加重发）干活。可跑一次测试吐出两百行日志，怎么用代码自动拦住？',
     },
     {
       id: 'act1-setup',
@@ -69,7 +69,7 @@ export const EP03_SCRIPT = compileEpisodeScript(
       label: '实验 01 · 无护栏裸跑',
       tag: '对照组 · 无护栏裸跑',
       durationSec: 11.0,
-      text: '先看对照组：命令返回的终端标准输出（stdout）足足 22,748 个字符，整段直接塞进了对话历史。第 2、3、4 轮每次重发都得重新计费，4 轮累计就飙到了 30,543 个 Token。',
+      text: `先看对照组：修复 note-cli 的 src/frontmatter.mjs URL 冒号截断 Bug 时，测试命令吐出 ${MINI_AGENT_METRICS.broken.maxLogChars.toLocaleString()} 字符的扫描调试日志，整段直接塞进历史，${MINI_AGENT_METRICS.broken.turns} 轮累计飙到 ${MINI_AGENT_METRICS.broken.totalTokens.toLocaleString()} 个 Token。`,
     },
     {
       id: 'act1-safe',
@@ -77,7 +77,7 @@ export const EP03_SCRIPT = compileEpisodeScript(
       label: '实验 01 · 注入 10 行护栏',
       tag: '实验组 · 10 行护栏',
       durationSec: 11.0,
-      text: '现在加上这 10 行护栏：只要超过 25 行，就只留前 5 行和后 20 行报错堆栈，再锁死工作目录。单次输出一下压到 1,292 个字符，模型第 1 轮就看清了第 11 行的报错，轻装跑完 7 轮。',
+      text: '现在加上这 10 行护栏：超过 25 行只留头 5 行和尾 20 行报错堆栈，再锁死工作目录。模型立刻看清 URL 截断报错，轻装跑完 7 轮。',
     },
     {
       id: 'act1-verdict',
@@ -85,7 +85,7 @@ export const EP03_SCRIPT = compileEpisodeScript(
       label: '实验 01 · 对比揭晓',
       tag: '实验 01 · 对比揭晓',
       durationSec: 9.0,
-      text: '答案揭晓：加护栏虽然跑了 7 轮，总计却只有 11,524 个 Token，花费 $0.001692，比 4 轮裸跑省下 62%！决定账单的不是多写几句提示词，而是这 10 行护栏代码。',
+      text: `答案揭晓：加护栏组总计只有 ${MINI_AGENT_METRICS.safe.totalTokens.toLocaleString()} 个 Token，花费 $${MINI_AGENT_METRICS.safe.totalCostUsd.toFixed(6)}，比裸跑省下 ${MINI_AGENT_METRICS.savedTokensPct}%！决定账单的不是多写提示词，而是这 10 行护栏代码。`,
     },
 
     // Act 2: harness-diff (46.0 -> 90.0s)
@@ -95,7 +95,7 @@ export const EP03_SCRIPT = compileEpisodeScript(
       label: '实验 02 · 为何对比 Harness',
       tag: '实验 02 · 为何对比',
       durationSec: 4.5,
-      text: '自己写 10 行护栏就能省 62%，那市面上成熟的开源 Harness（也就是包在模型外层的本地宿主程序），比如纯净的 Pi 和全功能 OpenCode，同条件比又差在哪儿？',
+      text: '主流 Harness 有原厂绑定的 Claude Code / Codex CLI，也有开源的 Pi 和 OpenCode。同一条件比起来，极简内核和全功能套件到底差在哪？',
     },
     {
       id: 'act2-controls',
@@ -103,7 +103,7 @@ export const EP03_SCRIPT = compileEpisodeScript(
       label: '实验 02 · 锁死题面与引擎',
       tag: '实验 02 · 锁死条件',
       durationSec: 4.5,
-      text: '先锁死题面和引擎：同一份登录 Bug 仓库、同一个 deepseek-flash 模型，并专门关掉 Pi 的多余外部插件排除干扰。',
+      text: '先锁死题面和引擎：同一份 note-cli 跨文件 Bug 仓库（scanner.mjs → search.mjs）、同一个 deepseek-flash 模型，并关掉 Pi 的多余外部插件排除干扰。',
     },
     {
       id: 'act2-metrics',
@@ -111,7 +111,7 @@ export const EP03_SCRIPT = compileEpisodeScript(
       label: '实验 02 · 观察维度',
       tag: '实验 02 · 观察维度',
       durationSec: 4.0,
-      text: '接下来重点看三件事：第一轮起跑时的前缀大小、14 步实测的真实总账单，再看看它们怎么用局部编辑省下高价输出 Token。',
+      text: '接下来重点看三件事：第一轮起跑时的前缀大小、跑完测试的真实总账单，再看看它们怎么用局部编辑省下高价输出 Token。',
     },
     {
       id: 'act2-baseline',
@@ -119,15 +119,15 @@ export const EP03_SCRIPT = compileEpisodeScript(
       label: '实验 02 · 首轮起点',
       tag: 'Turn 1 · 首轮起跑线',
       durationSec: 7.0,
-      text: `先看起跑线：纯净的 Pi 首轮输入只有 ${HARNESS_METRICS.pi.firstInputTokens.toLocaleString()} 个 Token，内置全套工具的 OpenCode 一上来就是 ${HARNESS_METRICS.opencode.firstInputTokens.toLocaleString()} 个，整整 ${HARNESS_METRICS.firstInputRatio} 倍，两边正在同步推进 14 步循环。`,
+      text: `先看起跑线：纯净的 Pi 首轮输入只有 ${HARNESS_METRICS.pi.firstInputTokens.toLocaleString()} 个 Token，内置全套工具的 OpenCode 一上来就是 ${HARNESS_METRICS.opencode.firstInputTokens.toLocaleString()} 个，整整 ${HARNESS_METRICS.firstInputRatio} 倍，两边正在同步跑测试和修代码。`,
     },
     {
       id: 'act2-verdict',
       actId: 'harness-diff',
-      label: '实验 02 · 14 步实测对比',
-      tag: '14 步实测 · 缓存与税',
+      label: '实验 02 · 实测账单对比',
+      tag: '实测对比 · 缓存与税',
       durationSec: 9.0,
-      text: `14 步两边都 3/3 通过测试：Pi 总共消耗 ${HARNESS_METRICS.pi.totalTokens.toLocaleString()} 个 Token，省下 ${HARNESS_METRICS.piSavedTokensPct}%；OpenCode 靠前缀稳定高命中缓存，总费压在 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}。可要是全局挂满闲置的 MCP（也就是外部工具扩展协议），首轮前缀税动不动就超过 15k。`,
+      text: `两边都 3/3 通过测试：Pi 跑了 ${HARNESS_METRICS.pi.steps} 步，总共消耗 ${HARNESS_METRICS.pi.totalTokens.toLocaleString()} 个 Token，省下 ${HARNESS_METRICS.piSavedTokensPct}%；OpenCode 靠前缀稳定高命中缓存，总费压在 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}。但如果全局挂满用不到的 MCP 扩展，首轮前缀动不动就超过 15k。`,
     },
     {
       id: 'act2-diff',
@@ -169,7 +169,7 @@ export const EP03_SCRIPT = compileEpisodeScript(
       label: '实验 03 · 无检索盲答',
       tag: '对比 1 · 无检索盲答',
       durationSec: 9.0,
-      text: '先看无检索基线，输入只有 115 个 Token：模型全靠旧训练记忆回答，误称还需要那个旧参数，可它其实已在 v26.0.0 被移除了——输入虽省，结论却错了。',
+      text: `先看无检索基线，输入只有 ${WEB_SEARCH_METRICS.noSearchInput} 个 Token：模型全靠旧训练记忆回答，误称还需要那个旧参数，可它其实已在 v26.0.0 被移除了——输入虽省，结论却错了。`,
     },
     {
       id: 'act3-raw',
@@ -177,7 +177,7 @@ export const EP03_SCRIPT = compileEpisodeScript(
       label: '实验 03 · 塞整页 HTML',
       tag: '对比 2 · 塞整页 HTML',
       durationSec: 10.0,
-      text: '再看反例：如果把 36,702 字节的整页原始 HTML 硬塞进上下文，导航栏、样式类名和脚本标签会把单轮输入直接放大近百倍，飙到 11,469 个 Token。',
+      text: `再看反例：如果把 ${WEB_SEARCH_METRICS.rawHtmlBytes.toLocaleString()} 字节的整页原始 HTML 硬塞进上下文，导航栏、样式类名和脚本标签会把单轮输入飙到 ${WEB_SEARCH_METRICS.estRawTokens.toLocaleString()} 个 Token。`,
     },
     {
       id: 'act3-cropped',
@@ -185,7 +185,7 @@ export const EP03_SCRIPT = compileEpisodeScript(
       label: '实验 03 · 裁剪去噪正文',
       tag: '对比 3 · 裁剪去噪正文',
       durationSec: 10.0,
-      text: '剥离标签只留核心正文后，输入只有 1,316 个 Token，只多了 1,201 个，多花 $0.000080，用整页 HTML 大约九分之一的消耗，就准确核对了 Node v26 的真实变更。',
+      text: `剥离标签只留核心正文后，输入只有 ${WEB_SEARCH_METRICS.withDocsInput.toLocaleString()} 个 Token（仅增加 +${WEB_SEARCH_METRICS.tokenDelta.toLocaleString()}），只用整页 HTML 约 1/${WEB_SEARCH_METRICS.compressionRatio} 的消耗，就准确核对了 Node v26 升级 note-cli TS 的真实变更。`,
     },
 
     // Act 4: security-cu (132.0 -> 172.0s)
@@ -233,9 +233,9 @@ export const EP03_SCRIPT = compileEpisodeScript(
       id: 'act4-redlines',
       actId: 'security-cu',
       label: '实验 04 · 三道安全红线',
-      tag: 'EP 03 · 三道安全红线',
+      tag: 'EP 05 · 三道安全红线',
       durationSec: 9.0,
-      text: '记住这三道工程底线：长输出必须截断、抓回来的网页数据绝不能升格为系统指令、高危操作和突发系统弹窗必须留出人工确认闸门。下一集，咱们去看多模态视觉和可控编排！',
+      text: '记住这三道工程底线：长输出必须截断、网页数据绝不能升格为系统指令、高危操作与系统弹窗必须人工确认。下一集 EP 06，终于轮到你在本地终端亲手做出真项目！',
     },
   ],
 );

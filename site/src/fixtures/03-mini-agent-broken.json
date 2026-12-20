@@ -1,19 +1,19 @@
 {
   "id": "03-mini-agent-broken",
-  "title": "50 行无护栏极简 Agent（200 行日志撑爆上下文）",
-  "subtitle": "缺少输出截断与步数/命令护栏，导致单次测试日志把每轮输入 Token 拉高数倍",
+  "title": "note-cli 无护栏极简 Agent（200 行扫描日志撑爆上下文）",
+  "subtitle": "修复 src/frontmatter.mjs URL 截断 Bug 时未截断日志，单次测试日志把每轮输入 Token 拉高数倍",
   "kind": "mini-agent",
   "model": "deepseek-flash",
   "harness": "mini-agent-broken",
   "outcome": "success",
-  "outcome_summary": "第 4 轮后测试通过，累计消耗 30543 tokens（$0.003735）",
-  "recorded_at": "2026-12-17",
+  "outcome_summary": "第 4 轮后测试通过，累计消耗 32030 tokens（$0.004037）",
+  "recorded_at": "2026-12-19",
   "steps": [
     {
       "step_index": 1,
       "role": "user",
       "title": "初始任务指令",
-      "content": "项目测试报错了，请运行 node test.mjs 诊断并修复所有 Bug，注意先不要一次看太多，改完再跑一次 node test.mjs 验证通过。",
+      "content": "note-cli 的 Frontmatter 解析测试报错了，请运行 node test.mjs 诊断并修复所有 Bug，注意先不要一次看太多，改完再跑一次 node test.mjs 验证通过。",
       "cumulative_tokens": 0,
       "cumulative_cost_usd": 0
     },
@@ -21,126 +21,192 @@
       "step_index": 2,
       "role": "tool_call",
       "title": "调用 run_cmd",
-      "content": "{\n  \"command\": \"node test.mjs\"\n}",
+      "content": "{\n  \"command\": \"ls -la\"\n}",
       "tool_name": "run_cmd",
       "tool_args": {
-        "command": "node test.mjs"
+        "command": "ls -la"
       },
       "usage_delta": {
-        "input_tokens": 465,
+        "input_tokens": 479,
         "cached_tokens": 0,
-        "output_tokens": 50,
-        "reasoning_tokens": 8,
-        "cost_usd": 0.000181,
-        "ttft_ms": 430,
-        "total_ms": 555
+        "output_tokens": 149,
+        "reasoning_tokens": 76,
+        "cost_usd": 0.000293,
+        "ttft_ms": 714,
+        "total_ms": 1152
       },
-      "cumulative_tokens": 515,
-      "cumulative_cost_usd": 0.000181
+      "cumulative_tokens": 628,
+      "cumulative_cost_usd": 0.000293
     },
     {
       "step_index": 3,
       "role": "tool_result",
-      "title": "run_cmd 返回 (22748 字符进入上下文)",
-      "content": "[DEBUG 2026-12-17T08:50:01Z] subsystem=config-loader worker=1 mem_rss=42017KB status=OK trace=0x1eef\n[DEBUG 2026-12-17T08:50:02Z] subsystem=config-loader worker=2 mem_rss=42034KB status=OK trace=0x3dde\n[DEBUG 2026-12-17T08:50:03Z] subsystem=config-loader worker=3 mem_rss=42051KB status=OK trace=0x5ccd\n[DEBUG 2026-12-17T08:50:04Z] subsystem=config-loader worker=4 mem_rss=42068KB status=OK trace=0x7bbc\n[DEBUG 2026-12-17T08:50:05Z] subsystem=config-loader worker=5 mem_rss=42085KB status=OK trace=0x9aab\n[DEBUG 2026-12-17T08:50:06Z] subsystem=config-loader worker=6 mem_rss=42102KB status=OK trace=0xb99a\n[DEBUG 2026-12-17T08:50:07Z] subsystem=config-loader worker=7 mem_rss=42119KB status=OK trace=0xd889\n[DEBUG 2026-12-17T08:50:08Z] subsystem=config-loader worker=8 mem_rss=42136KB status=OK trace=0xf778\n[DEBUG 2026-12-17T08:50:09Z] subsystem=config-loader worker=9 mem_rss=42153KB status=OK trace=0x11667\n[DEBUG 2026-12-17T08:50:10Z] subsystem=config-loader worker=10 mem_rss=42170KB status=OK trace=0x13556\n[DEBUG 2026-12-17T08:50:11Z] subsystem=config-loader worker=11 mem_rss=42187KB status=OK trace=0x15445\n[DEBUG 2026-12-17T08:50:12Z] subsystem=config-loader worker=12 mem_rss=42204KB status=OK trace=0x17334\n[DEBUG 2026-12-17T08:50:13Z] subsystem=config-loader worker=13 mem_rss=42221KB status=OK trace=0x19223\n[DEBUG 2026-12-17T08:50:14Z] subsystem=config-loader worker=14 mem_rss=42238KB status=OK trace=0x1b112\n[DEBUG 2026-12-17T08:50:15Z] subsystem=config-loader worker=15 mem_rss=42255KB status=OK trace=0x1d001\n[DEBUG 2026-12-17T08:50:16Z] subsystem=config-loader worker=16 mem_rss=42272KB status=OK trace=0x1eef0\n[DEBUG 2026-12-17T08:50:17Z] subsystem=config-loader worker=17 mem_rss=42289KB status=OK trace=0x20ddf\n[DEBUG 2026-12-17T08:50:18Z] subsystem=config-loader worker=18 mem_rss=42306KB status=OK trace=0x22cce\n[DEBUG 2026-12-17T08:50:19Z] subsystem=config-loader worker=19 mem_rss=42323KB status=OK trace=0x24bbd\n[DEBUG 2026-12-17T08:50:20Z] subsystem=config-loader worker=20 mem_rss=42340KB status=OK trace=0x26aac\n[DEBUG 2026-12-17T08:50:21Z] subsystem=config-loader worker=21 mem_rss=42357KB status=OK trace=0x2899b\n[DEBUG 2026-12-17T08:50:22Z] subsystem=config-loader w\n... [完整 22748 字符全部被塞入 messages[]！此处仅前端折叠显示]",
+      "title": "run_cmd 返回 (194 字符进入上下文)",
+      "content": "total 4\ndrwxr-xr-x 1 devme devme  22 Dec 19 23:09 .\ndrwxr-xr-x 1 devme devme  12 Dec 19 23:09 ..\ndrwxr-xr-x 1 devme devme  60 Dec 19 23:09 src\n-rw-r--r-- 1 devme devme 875 Dec 19 23:09 test.mjs\n",
       "tool_name": "run_cmd",
-      "is_error": true,
-      "cumulative_tokens": 515,
-      "cumulative_cost_usd": 0.000181
+      "is_error": false,
+      "cumulative_tokens": 628,
+      "cumulative_cost_usd": 0.000293
     },
     {
       "step_index": 4,
       "role": "tool_call",
       "title": "调用 run_cmd",
-      "content": "{\n  \"command\": \"ls -la && echo \\\"---\\\" && cat test.mjs\"\n}",
+      "content": "{\n  \"command\": \"node test.mjs\"\n}",
       "tool_name": "run_cmd",
       "tool_args": {
-        "command": "ls -la && echo \"---\" && cat test.mjs"
+        "command": "node test.mjs"
       },
-      "usage_delta": {
-        "input_tokens": 9504,
-        "cached_tokens": 512,
-        "output_tokens": 68,
-        "reasoning_tokens": 17,
-        "cost_usd": 0.002517,
-        "ttft_ms": 246,
-        "total_ms": 463
-      },
-      "cumulative_tokens": 10087,
-      "cumulative_cost_usd": 0.002698
+      "cumulative_tokens": 628,
+      "cumulative_cost_usd": 0.000293
     },
     {
       "step_index": 5,
       "role": "tool_result",
-      "title": "run_cmd 返回 (923 字符进入上下文)",
-      "content": "total 4\ndrwxr-xr-x 1 devme devme  22 Dec 17 09:09 .\ndrwxr-xr-x 1 devme devme  12 Dec 17 09:09 ..\ndrwxr-xr-x 1 devme devme  34 Dec 17 09:09 src\n-rw-r--r-- 1 devme devme 725 Dec 17 09:09 test.mjs\n---\nimport assert from 'node:assert/strict';\nimport { parseEnvLines } from './src/parser.mjs';\nimport { loadConfigSummary } from './src/app.mjs';\n\nfor (let i = 1; i <= 200; i++) {\n  console.log(`[DEBUG 2026-12-17T08:50:${String(i % 60).padStart(2, '0')}Z] subsystem=config-loader worker=${i} mem_rss=${42000 + i * 17}KB status=OK trace=0x${(i * 7919).toString(16)}`);\n}\n\nconst parsed = parseEnvLines('MODE=prod\\nAPI_TOKEN=abc123==\\nEMPTY=');\nassert.equal(parsed.MODE, 'prod');\nassert.equal(parsed.API_TOKEN, 'abc123==', `Expected API_TOKEN to be 'abc123==' but got '${parsed.API_TOKEN}'`);\nconst summary = loadConfigSummary('MODE=prod\\nAPI_TOKEN=abc123==');\nassert.equal(summary.tokenLength, 8);\nconsole.log('ALL TESTS PASSED');\n",
+      "title": "run_cmd 返回 (25454 字符进入上下文)",
+      "content": "[DEBUG 2026-12-19T10:15:01Z] subsystem=note-scanner worker=1 scanning=notes/archive-001.md bytes=1061 tags_found=1\n[DEBUG 2026-12-19T10:15:02Z] subsystem=note-scanner worker=2 scanning=notes/archive-002.md bytes=1098 tags_found=2\n[DEBUG 2026-12-19T10:15:03Z] subsystem=note-scanner worker=3 scanning=notes/archive-003.md bytes=1135 tags_found=3\n[DEBUG 2026-12-19T10:15:04Z] subsystem=note-scanner worker=4 scanning=notes/archive-004.md bytes=1172 tags_found=4\n[DEBUG 2026-12-19T10:15:05Z] subsystem=note-scanner worker=5 scanning=notes/archive-005.md bytes=1209 tags_found=0\n[DEBUG 2026-12-19T10:15:06Z] subsystem=note-scanner worker=6 scanning=notes/archive-006.md bytes=1246 tags_found=1\n[DEBUG 2026-12-19T10:15:07Z] subsystem=note-scanner worker=7 scanning=notes/archive-007.md bytes=1283 tags_found=2\n[DEBUG 2026-12-19T10:15:08Z] subsystem=note-scanner worker=8 scanning=notes/archive-008.md bytes=1320 tags_found=3\n[DEBUG 2026-12-19T10:15:09Z] subsystem=note-scanner worker=9 scanning=notes/archive-009.md bytes=1357 tags_found=4\n[DEBUG 2026-12-19T10:15:10Z] subsystem=note-scanner worker=10 scanning=notes/archive-010.md bytes=1394 tags_found=0\n[DEBUG 2026-12-19T10:15:11Z] subsystem=note-scanner worker=11 scanning=notes/archive-011.md bytes=1431 tags_found=1\n[DEBUG 2026-12-19T10:15:12Z] subsystem=note-scanner worker=12 scanning=notes/archive-012.md bytes=1468 tags_found=2\n[DEBUG 2026-12-19T10:15:13Z] subsystem=note-scanner worker=13 scanning=notes/archive-013.md bytes=1505 tags_found=3\n[DEBUG 2026-12-19T10:15:14Z] subsystem=note-scanner worker=14 scanning=notes/archive-014.md bytes=1542 tags_found=4\n[DEBUG 2026-12-19T10:15:15Z] subsystem=note-scanner worker=15 scanning=notes/archive-015.md bytes=1579 tags_found=0\n[DEBUG 2026-12-19T10:15:16Z] subsystem=note-scanner worker=16 scanning=notes/archive-016.md bytes=1616 tags_found=1\n[DEBUG 2026-12-19T10:15:17Z] subsystem=note-scanner worker=17 scanning=notes/archive-017.md bytes=1653 tags_found=2\n[DEBUG 2026-12-19T10:15:18Z] subsystem=note-scanner worker=18 scanning=notes/archive-018.md bytes=1690 tags_found=3\n[DEBUG 2026-12-19T10:15:19Z] subsystem=note-scanner worker=19 scanning=notes/archive-019.md bytes=1727 tags_found=4\n[DEBU\n... [完整 25454 字符全部被塞入 messages[]！此处仅前端折叠显示]",
       "tool_name": "run_cmd",
-      "is_error": false,
-      "cumulative_tokens": 10087,
-      "cumulative_cost_usd": 0.002698
+      "is_error": true,
+      "cumulative_tokens": 628,
+      "cumulative_cost_usd": 0.000293
     },
     {
       "step_index": 6,
       "role": "tool_call",
-      "title": "调用 run_cmd",
-      "content": "{\n  \"command\": \"ls -la src && echo \\\"---\\\" && for f in src/*; do echo \\\"=== $f ===\\\"; cat \\\"$f\\\"; done\"\n}",
-      "tool_name": "run_cmd",
+      "title": "调用 read_file",
+      "content": "{\n  \"path\": \"test.mjs\"\n}",
+      "tool_name": "read_file",
       "tool_args": {
-        "command": "ls -la src && echo \"---\" && for f in src/*; do echo \"=== $f ===\"; cat \"$f\"; done"
+        "path": "test.mjs"
       },
       "usage_delta": {
-        "input_tokens": 9921,
-        "cached_tokens": 9472,
-        "output_tokens": 74,
-        "reasoning_tokens": 6,
-        "cost_usd": 0.000468,
-        "ttft_ms": 157,
-        "total_ms": 462
+        "input_tokens": 9989,
+        "cached_tokens": 512,
+        "output_tokens": 101,
+        "reasoning_tokens": 23,
+        "cost_usd": 0.002684,
+        "ttft_ms": 266,
+        "total_ms": 550
       },
-      "cumulative_tokens": 20082,
-      "cumulative_cost_usd": 0.003166
+      "cumulative_tokens": 10718,
+      "cumulative_cost_usd": 0.002977
     },
     {
       "step_index": 7,
       "role": "tool_result",
-      "title": "run_cmd 返回 (788 字符进入上下文)",
-      "content": "total 8\ndrwxr-xr-x 1 devme devme  34 Dec 17 09:09 .\ndrwxr-xr-x 1 devme devme  22 Dec 17 09:09 ..\n-rw-r--r-- 1 devme devme 244 Dec 17 09:09 app.mjs\n-rw-r--r-- 1 devme devme 297 Dec 17 09:09 parser.mjs\n---\n=== src/app.mjs ===\nimport { parseEnvLines } from './parser.mjs';\n\nexport function loadConfigSummary(raw) {\n  const cfg = parseEnvLines(raw);\n  return {\n    keys: Object.keys(cfg),\n    tokenLength: (cfg.API_TOKEN || '').length,\n    mode: cfg.MODE || 'dev',\n  };\n}\n=== src/parser.mjs ===\nexport function parseEnvLines(raw) {\n  const result = {};\n  for (const line of raw.split('\\n')) {\n    const trimmed = line.trim();\n    if (!trimmed || trimmed.startsWith('#')) continue;\n    const [key, val] = trimmed.split('=');\n    result[key.trim()] = (val ?? '').trim();\n  }\n  return result;\n}\n",
-      "tool_name": "run_cmd",
+      "title": "read_file 返回 (875 字符进入上下文)",
+      "content": "import assert from 'node:assert/strict';\nimport { parseFrontmatter } from './src/frontmatter.mjs';\nimport { loadNoteSummary } from './src/note-loader.mjs';\n\nfor (let i = 1; i <= 200; i++) {\n  console.log(`[DEBUG 2026-12-19T10:15:${String(i % 60).padStart(2, '0')}Z] subsystem=note-scanner worker=${i} scanning=notes/archive-${String(i).padStart(3, '0')}.md bytes=${1024 + i * 37} tags_found=${i % 5}`);\n}\n\nconst sample = '---\\ntitle: Node TS Notes\\nsource: https://nodejs.org/api/typescript.html\\nempty:\\n---';\nconst parsed = parseFrontmatter(sample);\nassert.equal(parsed.title, 'Node TS Notes');\nassert.equal(parsed.source, 'https://nodejs.org/api/typescript.html', `Expected source to be 'https://nodejs.org/api/typescript.html' but got '${parsed.source}'`);\nconst summary = loadNoteSummary(sample);\nassert.equal(summary.sourceLength, 38);\nconsole.log('ALL TESTS PASSED');\n",
+      "tool_name": "read_file",
       "is_error": false,
-      "cumulative_tokens": 20082,
-      "cumulative_cost_usd": 0.003166
+      "cumulative_tokens": 10718,
+      "cumulative_cost_usd": 0.002977
     },
     {
       "step_index": 8,
       "role": "tool_call",
-      "title": "调用 write_file",
-      "content": "{\n  \"path\": \"src/parser.mjs\",\n  \"content\": \"export function parseEnvLines(raw) {\\n  const result = {};\\n  for (const line of raw.split('\\\\n')) {\\n    const trimmed = line.trim();\\n    if (!trimmed || trimmed.startsWith('#')) continue;\\n    const eq = trimmed.indexOf('=');\\n    if (eq === -1) continue;\\n    const key = trimmed.slice(0, eq).trim();\\n    const val = trimmed.slice(eq + 1).trim();\\n    result[key] = val;\\n  }\\n  return result;\\n}\\n\"\n}",
-      "tool_name": "write_file",
+      "title": "调用 run_cmd",
+      "content": "{\n  \"command\": \"find src -type f -maxdepth 3\"\n}",
+      "tool_name": "run_cmd",
       "tool_args": {
-        "path": "src/parser.mjs",
-        "content": "export function parseEnvLines(raw) {\n  const result = {};\n  for (const line of raw.split('\\n')) {\n    const trimmed = line.trim();\n    if (!trimmed || trimmed.startsWith('#')) continue;\n    const eq = trimmed.indexOf('=');\n    if (eq === -1) continue;\n    const key = trimmed.slice(0, eq).trim();\n    const val = trimmed.slice(eq + 1).trim();\n    result[key] = val;\n  }\n  return result;\n}\n"
+        "command": "find src -type f -maxdepth 3"
       },
-      "usage_delta": {
-        "input_tokens": 10268,
-        "cached_tokens": 9984,
-        "output_tokens": 193,
-        "reasoning_tokens": 30,
-        "cost_usd": 0.000569,
-        "ttft_ms": 321,
-        "total_ms": 726
-      },
-      "cumulative_tokens": 30543,
-      "cumulative_cost_usd": 0.003735
+      "cumulative_tokens": 10718,
+      "cumulative_cost_usd": 0.002977
     },
     {
       "step_index": 9,
       "role": "tool_result",
-      "title": "write_file 返回 (32 字符进入上下文)",
-      "content": "Wrote src/parser.mjs (389 bytes)",
+      "title": "run_cmd 返回 (40 字符进入上下文)",
+      "content": "src/frontmatter.mjs\nsrc/note-loader.mjs\n",
+      "tool_name": "run_cmd",
+      "is_error": false,
+      "cumulative_tokens": 10718,
+      "cumulative_cost_usd": 0.002977
+    },
+    {
+      "step_index": 10,
+      "role": "tool_call",
+      "title": "调用 read_file",
+      "content": "{\n  \"path\": \"src/frontmatter.mjs\"\n}",
+      "tool_name": "read_file",
+      "tool_args": {
+        "path": "src/frontmatter.mjs"
+      },
+      "usage_delta": {
+        "input_tokens": 10391,
+        "cached_tokens": 9984,
+        "output_tokens": 77,
+        "reasoning_tokens": 0,
+        "cost_usd": 0.000474,
+        "ttft_ms": 300,
+        "total_ms": 423
+      },
+      "cumulative_tokens": 21186,
+      "cumulative_cost_usd": 0.003451
+    },
+    {
+      "step_index": 11,
+      "role": "tool_result",
+      "title": "read_file 返回 (321 字符进入上下文)",
+      "content": "export function parseFrontmatter(raw) {\n  const result = {};\n  for (const line of raw.split('\\n')) {\n    const trimmed = line.trim();\n    if (!trimmed || trimmed === '---' || trimmed.startsWith('#')) continue;\n    const [key, val] = trimmed.split(':');\n    result[key.trim()] = (val ?? '').trim();\n  }\n  return result;\n}\n",
+      "tool_name": "read_file",
+      "is_error": false,
+      "cumulative_tokens": 21186,
+      "cumulative_cost_usd": 0.003451
+    },
+    {
+      "step_index": 12,
+      "role": "tool_call",
+      "title": "调用 read_file",
+      "content": "{\n  \"path\": \"src/note-loader.mjs\"\n}",
+      "tool_name": "read_file",
+      "tool_args": {
+        "path": "src/note-loader.mjs"
+      },
+      "cumulative_tokens": 21186,
+      "cumulative_cost_usd": 0.003451
+    },
+    {
+      "step_index": 13,
+      "role": "tool_result",
+      "title": "read_file 返回 (264 字符进入上下文)",
+      "content": "import { parseFrontmatter } from './frontmatter.mjs';\n\nexport function loadNoteSummary(raw) {\n  const meta = parseFrontmatter(raw);\n  return {\n    title: meta.title || 'Untitled',\n    source: meta.source || '',\n    sourceLength: (meta.source || '').length,\n  };\n}\n",
+      "tool_name": "read_file",
+      "is_error": false,
+      "cumulative_tokens": 21186,
+      "cumulative_cost_usd": 0.003451
+    },
+    {
+      "step_index": 14,
+      "role": "tool_call",
+      "title": "调用 write_file",
+      "content": "{\n  \"path\": \"src/frontmatter.mjs\",\n  \"content\": \"export function parseFrontmatter(raw) {\\n  const result = {};\\n  for (const line of raw.split('\\\\n')) {\\n    const trimmed = line.trim();\\n    if (!trimmed || trimmed === '---' || trimmed.startsWith('#')) continue;\\n    const colonIndex = trimmed.indexOf(':');\\n    if (colonIndex === -1) continue;\\n    const key = trimmed.slice(0, colonIndex).trim();\\n    const val = trimmed.slice(colonIndex + 1).trim();\\n    result[key] = val;\\n  }\\n  return result;\\n}\\n\"\n}",
+      "tool_name": "write_file",
+      "tool_args": {
+        "path": "src/frontmatter.mjs",
+        "content": "export function parseFrontmatter(raw) {\n  const result = {};\n  for (const line of raw.split('\\n')) {\n    const trimmed = line.trim();\n    if (!trimmed || trimmed === '---' || trimmed.startsWith('#')) continue;\n    const colonIndex = trimmed.indexOf(':');\n    if (colonIndex === -1) continue;\n    const key = trimmed.slice(0, colonIndex).trim();\n    const val = trimmed.slice(colonIndex + 1).trim();\n    result[key] = val;\n  }\n  return result;\n}\n"
+      },
+      "usage_delta": {
+        "input_tokens": 10642,
+        "cached_tokens": 10368,
+        "output_tokens": 202,
+        "reasoning_tokens": 27,
+        "cost_usd": 0.000586,
+        "ttft_ms": 536,
+        "total_ms": 1104
+      },
+      "cumulative_tokens": 32030,
+      "cumulative_cost_usd": 0.004037
+    },
+    {
+      "step_index": 15,
+      "role": "tool_result",
+      "title": "write_file 返回 (37 字符进入上下文)",
+      "content": "Wrote src/frontmatter.mjs (445 bytes)",
       "tool_name": "write_file",
       "is_error": false,
-      "cumulative_tokens": 30543,
-      "cumulative_cost_usd": 0.003735
+      "cumulative_tokens": 32030,
+      "cumulative_cost_usd": 0.004037
     }
   ]
 }

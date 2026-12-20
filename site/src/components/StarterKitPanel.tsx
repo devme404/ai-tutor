@@ -47,8 +47,13 @@ pi --model deepseek/deepseek-flash
 # $env:DEEPSEEK_API_KEY="把发给你的 sk-xxx 填在这里"
 # opencode -m deepseek/deepseek-flash
 
-# --- macOS / Linux Bash 可将 $env 替换为 ---
-# export DEEPSEEK_API_KEY="把发给你的 sk-xxx 填在这里"`,
+# --- 若 PowerShell 报「禁止运行脚本」请先执行一次 ---
+# Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+# 验证 Key 是否生效（注意别在截图里露出真密钥）: echo $env:DEEPSEEK_API_KEY
+
+# --- macOS / Linux / Git Bash 可将 $env 替换为 ---
+# export DEEPSEEK_API_KEY="把发给你的 sk-xxx 填在这里"
+# test -n "$DEEPSEEK_API_KEY" && echo OK`,
   },
   {
     id: 'spec',
@@ -78,13 +83,21 @@ pi --model deepseek/deepseek-flash
     filename: 'AGENTS.md',
     icon: FolderGit2,
     lang: 'markdown',
-    code: `# AGENTS.md（15 行工程规范示例，请勿写成长篇手册）
+    code: `# AGENTS.md（15 行可执行工程规范范例）
 
-- 运行环境为 Windows + Node.js 22+（纯 ESM \`.mjs\` 或 TypeScript），优先使用 Node 原生模块与 \`node:test\`，**禁止未说明就执行 \`npm install\` 引入重型第三方库**。
+## 运行环境与依赖
+- Windows + Node.js 22+（纯 ESM \`.mjs\` 或 TypeScript），优先使用 Node 原生模块与 \`node:test\`。
+- 禁止未经明确许可执行 \`npm install\` 引入重型第三方依赖，防止 Slopsquatting 幻觉包。
+
+## 安全红线
 - 严禁读取、打印或提交 \`.env\` 及任何 \`sk-\` 开头的密钥字符串。
-- 每次修改逻辑后，必须运行项目测试命令（如 \`node --test\`）确认全部通过后再回复完成。
-- 若包含前端界面，修改完成后运行构建检查，并配合 \`verify-ui.mjs\` 确认控制台 0 \`pageerror\` / \`console.error\`。
-- 保持最小改动范围：只改当前需求相关文件，不顺手重构无关代码。`,
+- 所有文件读写与命令执行必须限定在当前项目目录内，禁止擅自删除项目外文件。
+
+## 协作与验收节拍
+- 面对跨文件修改时，先用简短计划列出要改的文件与验收方式，确认后再动手。
+- 每次修改逻辑后，必须运行 \`node --test\` 确认全部通过再汇报完成；禁止通过删改断言凑绿灯。
+- 若包含前端界面，修改后运行构建检查，并配合 \`verify-ui.mjs\` 确认控制台 0 \`pageerror\` / \`console.error\`。
+- 保持最小改动范围：只改当前需求相关文件，不顺手重构无关代码或风格。`,
   },
   {
     id: 'verify',

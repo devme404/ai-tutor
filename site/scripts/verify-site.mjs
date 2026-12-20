@@ -7,12 +7,13 @@ const SRC_DIR = path.join(SITE_DIR, 'src');
 const PUBLIC_DIR = path.join(SITE_DIR, 'public');
 
 const SLUG_TO_CANVAS = {
-  '00-setup': 'Ep01InteractiveCanvas.tsx',
-  '02-context-cache': 'Ep02InteractiveCanvas.tsx',
-  '03-agent-harness': 'Ep03InteractiveCanvas.tsx',
-  '05-extensions': 'Ep04InteractiveCanvas.tsx',
-  '01-llm-basics': 'Ep05InteractiveCanvas.tsx',
-  '04-build-with-agent': 'Ep06InteractiveCanvas.tsx',
+  '01-landscape': 'Ep01InteractiveCanvas.tsx',
+  '02-principles': 'Ep02PrinciplesCanvas.tsx',
+  '03-models-eval': 'Ep05InteractiveCanvas.tsx',
+  '04-context-cache': 'Ep02InteractiveCanvas.tsx',
+  '05-agent-harness': 'Ep03InteractiveCanvas.tsx',
+  '06-build-project': 'Ep06InteractiveCanvas.tsx',
+  '07-extensions': 'Ep04InteractiveCanvas.tsx',
 };
 
 function fail(msg) {
@@ -42,9 +43,9 @@ function checkModalTabRouting() {
   const validTabsBySlug = new Map();
   for (const [slug, filename] of Object.entries(SLUG_TO_CANVAS)) {
     const content = readText(path.join('src', 'components', 'explainer', filename));
-    const blockMatch = content.match(/const\s+EP0\d_MODAL_TABS[\s\S]*?=\s*\[([\s\S]*?)\];/);
+    const blockMatch = content.match(/const\s+EP0\d(?:_[A-Z]+)*_MODAL_TABS[\s\S]*?=\s*\[([\s\S]*?)\];/);
     if (!blockMatch) {
-      fail(`Missing EP0X_MODAL_TABS in ${filename}`);
+      fail(`Missing EP0X_*_MODAL_TABS in ${filename}`);
       continue;
     }
     const ids = new Set(['quiz']);
@@ -77,8 +78,8 @@ function checkModalTabRouting() {
   // Check courseCatalog.ts chapter labIds
   const catalogText = readText(path.join('src', 'data', 'courseCatalog.ts'));
   const episodeChunks = catalogText.split(/\n\s*\{\s*\n\s*code:\s*'EP /).slice(1);
-  if (episodeChunks.length !== 6) {
-    fail(`Expected 6 episodes in courseCatalog.ts, parsed ${episodeChunks.length}`);
+  if (episodeChunks.length !== 7) {
+    fail(`Expected 7 episodes in courseCatalog.ts, parsed ${episodeChunks.length}`);
   } else {
     for (const chunk of episodeChunks) {
       const slugMatch = chunk.match(/slug:\s*'([^']+)'/);
@@ -124,7 +125,7 @@ function checkStorageKeyUniqueness() {
   }
 }
 
-// 3. Anti-hallucination factual regression guard
+// 3. Anti-hallucination & consistency regression guard
 function checkFactualGuards() {
   const ep05Banned = ['完整网页', '单页应用', '极简占位文本', '网页排版'];
   for (const rel of [
@@ -144,6 +145,71 @@ function checkFactualGuards() {
   for (const term of ep04Banned) {
     if (ep04Text.includes(term)) {
       fail(`Banned fabricated vision category "${term}" found in Ep04InteractiveCanvas.tsx`);
+    }
+  }
+
+  // Ensure stale 71× ratio does not reappear anywhere under src/
+  const allSrcFiles = walkFiles(SRC_DIR, ['.ts', '.tsx', '.mdx']);
+  for (const fp of allSrcFiles) {
+    const rel = path.relative(SITE_DIR, fp).replace(/\\/g, '/');
+    const text = fs.readFileSync(fp, 'utf8');
+    if (text.includes('71×')) {
+      fail(`Stale "71×" ratio found in ${rel} (should be 63.0×)`);
+    }
+  }
+
+  // Ensure old conflicting L1 tool ladder definition does not reappear in Ep03InteractiveCanvas.tsx
+  const ep03CanvasText = readText('src/components/explainer/Ep03InteractiveCanvas.tsx');
+  if (ep03CanvasText.includes('只读探查')) {
+    fail('Conflicting legacy L1 tool ladder phrase "只读探查" found in Ep03InteractiveCanvas.tsx');
+  }
+
+  // Ensure removed AI IDE / Cursor and fragmented legacy experiment names do not reappear
+  const removedTerms = [
+    'Cursor',
+    'AI IDE',
+    'NebulaCampus',
+    'STUDENT20',
+    'discount.ts',
+    'checkout.ts',
+    'parseEnvLines',
+    'harness-arena-auth',
+    'login.mjs',
+    // Residual factual errors (do not ban bare "登录" to preserve StarterKitPanel's "不做用户登录")
+    '14 步',
+    '登录路由',
+    'handleLogin',
+    'verifyCredentials',
+    '登录 Bug 仓库',
+    // AI-cliché / exaggerated marketing phrases
+    '炸裂',
+    '神技',
+    '紧箍咒',
+    '火眼金睛',
+    '眼神毒辣',
+    '宇宙第一',
+    '改写游戏规则',
+    '一锤定音',
+    '游刃有余',
+    '价值千金',
+    '严丝合缝',
+    '一秒识破',
+    '排版滤镜骗局',
+    '翻牌揭晓',
+    '惊人落差',
+    '真金白银',
+    '悬念回扣',
+    // Removed legacy design documents
+    'doc.md',
+    'experiments.md',
+  ];
+  for (const fp of allSrcFiles) {
+    const rel = path.relative(SITE_DIR, fp).replace(/\\/g, '/');
+    const text = fs.readFileSync(fp, 'utf8');
+    for (const term of removedTerms) {
+      if (text.includes(term)) {
+        fail(`Legacy/removed term "${term}" found in ${rel}`);
+      }
     }
   }
 }

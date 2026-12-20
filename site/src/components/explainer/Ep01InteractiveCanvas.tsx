@@ -1,144 +1,173 @@
-import { useState } from 'react';
 import {
   ArrowRight,
+  Brain,
   CheckCircle2,
   ClipboardCopy,
+  Clock,
+  Globe,
+  HelpCircle,
   Layers,
+  Lock,
+  MessageSquare,
   PlayCircle,
-  RefreshCw,
+  ShieldCheck,
+  Sparkles,
   Terminal,
+  Utensils,
 } from 'lucide-react';
 import { CostSimulator } from '../CostSimulator.tsx';
+import { EcosystemRadar } from '../EcosystemRadar.tsx';
 import { TraceViewer } from '../TraceViewer.tsx';
 import { WeekendMapStage } from '../stages/ExtraStages.tsx';
-import { HARNESS_METRICS, VIBE_SPEC_METRICS } from '../../data/derivedMetrics.ts';
+import { HARNESS_METRICS } from '../../data/derivedMetrics.ts';
+import snapshot from '../../data/ecosystem-snapshot.json';
 import { EP01_SCRIPT } from '../../data/scripts/ep01.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import {
-  ActBridgeCard,
   ActTransitionLayer,
   ExperimentPhaseBar,
-  ExperimentSetupBoard,
   type ExperimentPhaseItem,
 } from './ExplainerPrimitives.tsx';
 import {
   InteractiveCanvasShell,
+  type CanvasCheckpoint,
   type CanvasModalTab,
   type CanvasStageLabCta,
 } from './InteractiveCanvasShell.tsx';
-import { clamp, easeOutCubic, seg } from './motion.ts';
+import { seg } from './motion.ts';
 
 export const EP01_DURATION = EP01_SCRIPT.duration;
 
 const BM = EP01_SCRIPT.beatMap;
 const AM = EP01_SCRIPT.actMap;
 
-const ACT1_SETUP_START = BM['act1-motivation'].start;
-const ACT1_SETUP_STEP2 = BM['act1-setup'].start;
-const ACT1_SETUP_STEP3 = BM['act1-criteria'].start;
-const ACT1_MANUAL_START = BM['act1-manual'].start;
-const ACT1_AGENT_START = BM['act1-agent'].start;
-const ACT1_VERDICT_START = BM['act1-verdict'].start;
-const ACT1_END = AM['compare'].end;
+// Exact non-overlapping scene boundaries across 4 Acts
+const S1A_START = BM['a1-hook'].start;
+const S1A_END = BM['a1-agent-1'].start;
+const S1B_START = BM['a1-agent-1'].start;
+const S1B_END = BM['a1-tri-model'].start;
+const S1C_START = BM['a1-tri-model'].start;
+const S1C_END = AM['ai-shift'].end;
 
-const ACT2_START = AM['loop'].start;
-const ACT2_PACK_START = BM['act2-pack'].start;
-const ACT2_TOOL_CALL_START = BM['act2-tool-call'].start;
-const ACT2_EXEC_START = BM['act2-exec'].start;
-const ACT2_RESEND_START = BM['act2-resend'].start;
-const ACT2_END = AM['loop'].end;
+const S2A_START = AM['models-landscape'].start;
+const S2A_END = BM['a2-open-power'].start;
+const S2B_START = BM['a2-open-power'].start;
+const S2B_END = BM['a2-tiers-analogy'].start;
+const S2C_START = BM['a2-tiers-analogy'].start;
+const S2C_END = BM['a2-billing-sub'].start;
+const S2D_START = BM['a2-billing-sub'].start;
+const S2D_END = AM['models-landscape'].end;
 
-const ACT3_SETUP_START = BM['act3-motivation'].start;
-const ACT3_SETUP_STEP2 = BM['act3-vars'].start;
-const ACT3_SETUP_STEP3 = BM['act3-metrics'].start;
-const ACT3_VIBE_START = BM['act3-vibe'].start;
-const ACT3_SPEC_START = BM['act3-spec'].start;
-const ACT3_ROADMAP_START = BM['act3-roadmap'].start;
-const ACT3_END = AM['cost-map'].end;
+const S3A_START = AM['tools-landscape'].start;
+const S3A_END = BM['a3-claude-code'].start;
+const S3B_START = BM['a3-claude-code'].start;
+const S3B_END = BM['a3-oss-opencode'].start;
+const S3C_START = BM['a3-oss-opencode'].start;
+const S3C_END = BM['a3-playbook-1'].start;
+const S3D_START = BM['a3-playbook-1'].start;
+const S3D_END = AM['tools-landscape'].end;
 
-const ACT4_START = AM['summary'].start;
-const ACT4_END = AM['summary'].end;
+const S4A_START = AM['roadmap'].start;
+const S4A_MAP_START = BM['a4-map'].start;
+const S4A_END = AM['roadmap'].end;
+
+const EP01_CHECKPOINTS: CanvasCheckpoint[] = [
+  {
+    id: 'ep01-who-ran-cmd',
+    at: S1C_START + 0.3,
+    eyebrow: '停顿猜一猜 · 看懂最核心的分工',
+    question: '刚才的大模型明明运行在遥远的云端机房，真正在这台电脑里跑 `npm test`、改 `search.mjs` 的到底是谁？',
+    options: [
+      {
+        id: 'A',
+        label: 'A. 云端模型直接连进了我电脑的终端',
+        feedback: '模型本身只能“文字进、文字出”，既没有手脚，也绝不应该直接穿透网络碰你的本地硬盘。',
+      },
+      {
+        id: 'B',
+        label: 'B. 模型只负责想并写出操作指令，真正动手执行的是本地宿主程序 Harness',
+        isExpected: true,
+        feedback: '判断准确。Claude Code、Codex CLI、OpenCode、Pi 本质上都是本地 Harness，负责执行命令、读写文件并守住权限边界。',
+      },
+      {
+        id: 'C',
+        label: 'C. 编译器发现测试失败后自己把代码修好了',
+        feedback: '编译器只负责报错，真正把报错塞回桌面、再把补丁写回硬盘的是外层的本地 Harness 程序。',
+      },
+    ],
+  },
+];
 
 const EP01_MODAL_TABS: CanvasModalTab[] = [
-  { id: 'opencode', label: 'OpenCode 修 Bug 原始轨迹' },
-  { id: 'cost', label: '多轮账单模拟器' },
-  { id: 'map', label: '全课程 6 集路线图' },
+  { id: 'opencode', label: 'note-cli 修 Bug 实录轨迹' },
+  { id: 'ecosystem', label: '主流模型与 3 大工具快照' },
+  { id: 'cost', label: '多轮 API 账单模拟器' },
+  { id: 'map', label: '7 集完整学习地图' },
 ];
 
 const ACT1_PHASES: ExperimentPhaseItem[] = [
-  { id: 'setup', label: '1. 搭建实验台', seekTo: ACT1_SETUP_START + 0.2 },
-  { id: 'manual', label: '2. 人工网页搬运', seekTo: ACT1_MANUAL_START + 0.2 },
-  { id: 'agent', label: '3. Agent 自动执行', seekTo: ACT1_AGENT_START + 0.2 },
-  { id: 'verdict', label: '4. 结果与追问', seekTo: ACT1_VERDICT_START + 0.2 },
+  { id: 's1a', label: '1A 人肉搬运', seekTo: S1A_START + 0.2 },
+  { id: 's1b', label: '1B Agent 实录', seekTo: S1B_START + 0.2 },
+  { id: 's1c', label: '1C 三元总公式', seekTo: S1C_START + 0.2 },
 ];
 
 const ACT2_PHASES: ExperimentPhaseItem[] = [
-  { id: '1', label: '1. 打包历史发送', seekTo: ACT2_PACK_START + 0.2 },
-  { id: '2', label: '2. 输出指令文本', seekTo: ACT2_TOOL_CALL_START + 0.2 },
-  { id: '3', label: '3. 本地执行命令', seekTo: ACT2_EXEC_START + 0.2 },
-  { id: '4', label: '4. 拼接再重发', seekTo: ACT2_RESEND_START + 0.2 },
+  { id: 's2a', label: '2A 闭源三巨头', seekTo: S2A_START + 0.2 },
+  { id: 's2b', label: '2B 开源权重', seekTo: S2B_START + 0.2 },
+  { id: 's2c', label: '2C 旗舰 vs 主力', seekTo: S2C_START + 0.2 },
+  { id: 's2d', label: '2D 订阅 vs API', seekTo: S2D_START + 0.2 },
 ];
 
 const ACT3_PHASES: ExperimentPhaseItem[] = [
-  { id: 'setup', label: '1. 实验条件', seekTo: ACT3_SETUP_START + 0.2 },
-  { id: 'raw', label: '2. 跑 A 组（模糊催改）', seekTo: ACT3_VIBE_START + 0.2 },
-  { id: 'cached', label: '3. 跑 B 组（SPEC）', seekTo: ACT3_SPEC_START + 0.2 },
-  { id: 'roadmap', label: '4. 全课拆解路线', seekTo: ACT3_ROADMAP_START + 0.2 },
+  { id: 's3a', label: '3A 网页对话', seekTo: S3A_START + 0.2 },
+  { id: 's3b', label: '3B 原厂 CLI', seekTo: S3B_START + 0.2 },
+  { id: 's3c', label: '3C 开源 Harness', seekTo: S3C_START + 0.2 },
+  { id: 's3d', label: '3D 选型清单', seekTo: S3D_START + 0.2 },
 ];
 
-const MANUAL_COPY_STEPS = [
-  '1. 本地运行 npm test，复制 401 报错堆栈粘贴到网页。',
-  '2. 模型看不到 session.mjs 返回结构，追问要求补充文件。',
-  '3. 开发者手动复制 login.mjs 与 session.mjs 两个源码贴回网页。',
-  '4. 把修改建议手动贴回本地文件，自己再跑一次 npm test 验证。',
+const TIER_TASKS = [
+  { id: 't1', label: '改按钮文案 / 字段名', lane: 'fast' as const },
+  { id: 't2', label: '给函数补单元测试', lane: 'fast' as const },
+  { id: 't3', label: '跨 6 个文件重构模块', lane: 'flagship' as const },
+  { id: 't4', label: '排查偶发异步并发 Bug', lane: 'flagship' as const },
 ];
 
-const OPENCODE_STEPS = [
-  { id: '#5', tool: 'shell', detail: 'npm test → 3 项测试中 2 项失败', status: '发现报错' },
-  { id: '#7', tool: 'shell', detail: '读取 src/ 与 tests/ 全部源码定位 login.mjs', status: '定位源码' },
-  { id: '#10', tool: 'edit', detail: '将 truthy 判断改为 if (!authed.ok)', status: '局部改 3 行' },
-  { id: '#12/#13', tool: 'shell', detail: '重跑 npm test → 3/3 测试全部通过', status: '自动验收' },
-  { id: '#14', tool: 'assistant', detail: '汇总修复点与测试结果', status: '收尾' },
+const API_TURNS = [
+  { turn: 'T1', tokens: '5.0k', pct: 28 },
+  { turn: 'T2', tokens: '6.5k', pct: 40 },
+  { turn: 'T3', tokens: '8.0k', pct: 58 },
+  { turn: 'T5', tokens: '11.0k', pct: 86 },
 ];
 
-const LOOP_STEPS = [
-  {
-    step: 1,
-    title: '打包完整 messages[] 发送',
-    owner: 'Harness',
-    desc: '把系统规范、可用工具清单和目前为止的全部历史记录，按顺序打包发给云端。',
-    sample: 'messages = [system, user("修复登录测试失败"), ...history]',
-  },
-  {
-    step: 2,
-    title: '返回 tool_call 指令文本',
-    owner: 'LLM 模型',
-    desc: '模型触碰不到本地终端，只在纯文本响应里结构化输出想调用的工具与参数。',
-    sample: '{ "tool": "shell", "arguments": { "command": "npm test" } }',
-  },
-  {
-    step: 3,
-    title: '本地执行并采集输出',
-    owner: 'Harness',
-    desc: '本地 Harness 程序真正在终端或硬盘上运行命令，抓回 stdout/stderr 或文件内容。',
-    sample: 'exitCode=1, FAIL tests/auth.test.mjs (2 failed, 1 passed)',
-  },
-  {
-    step: 4,
-    title: '拼接结果并整段重发',
-    owner: 'Harness',
-    desc: '把工具结果追加进 messages[]，只要任务没完成，就把全部历史从头再发给云端。',
-    sample: 'while (!done && turn < maxTurns) { sendAll(messages); } // 每轮重发全部历史',
-  },
+const MANUAL_STEPS = [
+  { step: '01', place: '终端 → 聊天框', desc: '复制红字报错粘贴进网页' },
+  { step: '02', place: '编辑器 → 聊天框', desc: 'AI 说还要看 search.mjs，再贴一遍' },
+  { step: '03', place: '编辑器 → 聊天框', desc: 'AI 说还要看 scanner.mjs，再贴一遍' },
+  { step: '04', place: '聊天框 → 终端', desc: '自己找行号粘贴改完，重跑又报错…' },
+];
+
+const AGENT_LINES = [
+  { prompt: '$ npm test', tag: '1. 自己跑测试', out: '✖ missing directory returns DIR_NOT_FOUND (thrown!)', tone: 'text-rose-300' },
+  { prompt: 'read src/services/scanner.mjs', tag: '2. 翻源码找根因', out: 'returns { ok: false, reason: "DIR_NOT_FOUND" }', tone: 'text-sky-300' },
+  { prompt: 'edit src/commands/search.mjs', tag: '3. 精准局部改 3 行', out: '- if (!scanned)\n+ if (!scanned.ok) return { ok: false, error: scanned.reason };', tone: 'text-amber-300' },
+  { prompt: '$ npm test', tag: '4. 自己复测交卷', out: '✔ tests 3  ✔ pass 3  ✔ fail 0  (40ms)', tone: 'text-emerald-300' },
+];
+
+const FOUR_PUZZLES = [
+  { num: '01', q: '为什么明明不知道，却总能一本正经编得像真的？', hint: 'EP 02 第 3 站：自回归接龙与幻觉' },
+  { num: '02', q: '为什么聊着聊着突然像“失忆”一样绕圈变笨？', hint: 'EP 02 第 2 站 & EP 04：注意力稀释' },
+  { num: '03', q: '为什么有时问个普通问题，后台要思考半分钟、账单翻倍？', hint: 'EP 02 第 4 站 & EP 03：隐藏思考税' },
+  { num: '04', q: '它明明只是文字预测机器，怎么能改你硬盘里的文件？', hint: 'EP 02 第 4 站 & EP 05：Tool Call + Harness' },
 ];
 
 const COURSE_NODES = [
-  { ep: 'EP 01', slug: '00-setup', title: '什么是 Agent', note: 'LLM + Harness 循环' },
-  { ep: 'EP 02', slug: '02-context-cache', title: '上下文与缓存', note: 'Prefix Cache 与降噪' },
-  { ep: 'EP 03', slug: '03-agent-harness', title: 'Harness 工程', note: '截断护栏与权限边界' },
-  { ep: 'EP 04', slug: '05-extensions', title: '多模态与编排', note: '确定性 Workflow 校验' },
-  { ep: 'EP 05', slug: '01-llm-basics', title: '模型与推理成本', note: '词表 / KV 显存 / Reasoning' },
-  { ep: 'EP 06', slug: '04-build-with-agent', title: '可控开发实战', note: 'SPEC 切片与 Diff 验收' },
+  { ep: 'EP 01', slug: '01-landscape', title: '体验与全景', note: '大脑 / 工作台 / 手脚 & 生态' },
+  { ep: 'EP 02', slug: '02-principles', title: 'LLM 原理课', note: 'Token · 语义地图 · 注意力 · 接龙' },
+  { ep: 'EP 03', slug: '03-models-eval', title: '选型与评测', note: '5 维评测 · 盲测反转 · 路由' },
+  { ep: 'EP 04', slug: '04-context-cache', title: '上下文与缓存', note: 'note-cli 第 1 幕：重发/噪声/缓存' },
+  { ep: 'EP 05', slug: '05-agent-harness', title: 'Agent 与护栏', note: 'note-cli 第 2 幕：循环/MCP/安全' },
+  { ep: 'EP 06', slug: '06-build-project', title: '实战交付项目', note: 'note-cli 第 3 幕：SPEC 与 63.0×' },
+  { ep: 'EP 07', slug: '07-extensions', title: '进阶拓展工具箱', note: '本地部署 · 多模态 Eval · Workflow' },
 ];
 
 export interface Ep01InteractiveCanvasProps {
@@ -160,26 +189,12 @@ export function Ep01InteractiveCanvas({
   onJumpChapter,
   onOpenHandbook,
 }: Ep01InteractiveCanvasProps) {
-  const [manualCompare, setManualCompare] = useState<'manual' | 'agent' | null>(null);
-  const [loopStepOverride, setLoopStepOverride] = useState<number | null>(null);
-  const [cacheGuardMode, setCacheGuardMode] = useState<'auto' | 'raw' | 'cached'>('auto');
-  const [overrideTrigger, setOverrideTrigger] = useState(0);
-
-  const hasOverride =
-    manualCompare !== null || loopStepOverride !== null || cacheGuardMode !== 'auto';
-
-  const clearOverrides = () => {
-    setManualCompare(null);
-    setLoopStepOverride(null);
-    setCacheGuardMode('auto');
-  };
-
   const stageLabCta = (t: number): CanvasStageLabCta | null => {
-    if (t >= EP01_SCRIPT.beatMap['act1-verdict'].start && t < EP01_SCRIPT.actMap['compare'].end) {
-      return { label: '查看 OpenCode 14 步完整终端轨迹 →', tabId: 'opencode' };
+    if (t >= S1B_START && t < S1C_END) {
+      return { label: '点开 note-cli 修 Bug 完整实录轨迹 →', tabId: 'opencode' };
     }
-    if (t >= EP01_SCRIPT.beatMap['act3-spec'].start && t < EP01_SCRIPT.actMap['cost-map'].end) {
-      return { label: '打开多轮成本模拟器体验 →', tabId: 'cost' };
+    if (t >= S2A_START && t < S3D_END) {
+      return { label: '打开主流模型与 3 大工具快照表 →', tabId: 'ecosystem' };
     }
     return null;
   };
@@ -187,18 +202,20 @@ export function Ep01InteractiveCanvas({
   return (
     <InteractiveCanvasShell
       chapterCode="EP 01"
-      chapterTitle="看清 Coding Agent 的本质"
-      chapterSlug="00-setup"
+      chapterTitle="体验与全景：今天的 AI 发展到哪了？"
+      chapterSlug="01-landscape"
       duration={EP01_DURATION}
       acts={EP01_SCRIPT.acts}
       beats={EP01_SCRIPT.beats}
+      checkpoints={EP01_CHECKPOINTS}
       welcomeOverlay={{
-        title: 'EP 01 · 从网页聊天到 Coding Agent 现场',
-        subtitle: '前 5 集纯网页交互实录，无需配环境或填 API Key；空格暂停，← 上一步 / 下一步 → 逐拍推进。',
+        title: 'EP 01 · 体验与全景：今天的 AI 发展到哪了？',
+        subtitle:
+          '约 9 分钟、12 个分段画面：讲清网页聊天与 Coding Agent 的区别、大脑/工作台/手脚三部分结构、闭源与开源权重模型、订阅与 API 计费，以及主流 3 类工具。',
         bullets: [
-          '先搭实验台，再看运行与揭晓',
-          '对比网页人工搬运与 OpenCode 闭环',
-          `埋下全课 ${VIBE_SPEC_METRICS.tokenRatio}× Token 差距总悬念`,
+          '每个画面只讲一个点，配合节奏逐步展开',
+          '穿插真实的 note-cli 修 Bug 录屏与实测数据',
+          '最后梳理 4 个常见现象，自然过渡到 EP 02 原理课',
         ],
         ctaLabel: '开始 EP 01 →',
       }}
@@ -207,20 +224,21 @@ export function Ep01InteractiveCanvas({
       initialPaused={initialPaused}
       initialLabTabId={initialLabTabId}
       getCaption={EP01_SCRIPT.getCaption}
-      hasOverride={hasOverride}
-      onClearOverrides={clearOverrides}
-      overrideResetTrigger={overrideTrigger}
-      modalTitle="EP 01 · OpenCode 原始轨迹与费用模拟器"
-      modalSubtitle="核对跨文件修 Bug 的每一步原始输入/输出 Token 与 6 集知识路径"
+      modalTitle="EP 01 · 实录轨迹、生态全景与学习地图"
+      modalSubtitle="点击顶部标签查看 note-cli 实录轨迹、主流模型/3 大工具快照与 7 集路线图"
       modalTabs={EP01_MODAL_TABS}
       onMarkChapterRead={onMarkChapterRead}
       onNextChapter={onNextChapter}
-      nextLabel="下一集 EP 02 →"
+      nextLabel="下一集 EP 02：LLM 原理 →"
       onOpenHandbook={onOpenHandbook}
       renderModalTab={(tabId, closeModal) => {
         if (tabId === 'opencode') {
           markLabExplored('agent-loop');
-          return <TraceViewer preset="harness" initialDocIdx={0} initialVisibleSteps={19} />;
+          return <TraceViewer preset="harness" initialDocIdx={0} initialVisibleSteps={12} />;
+        }
+        if (tabId === 'ecosystem') {
+          markLabExplored('ai-ecosystem');
+          return <EcosystemRadar />;
         }
         if (tabId === 'cost') {
           markLabExplored('snowball-bill');
@@ -235,830 +253,830 @@ export function Ep01InteractiveCanvas({
           />
         );
       }}
-      renderControls={(t, _ov, helpers) => {
-        if (t < ACT1_END) {
-          const activeView = manualCompare ?? (t < ACT1_AGENT_START ? 'manual' : 'agent');
-          return (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
-              <span className="text-[12px] text-stone-500 px-2">切换对照变量：</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setManualCompare('manual');
-                  setOverrideTrigger((n) => n + 1);
-                  helpers.pause();
-                }}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                  activeView === 'manual'
-                    ? 'bg-stone-900 text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-                }`}
-              >
-                网页人工复制
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setManualCompare('agent');
-                  setOverrideTrigger((n) => n + 1);
-                  helpers.pause();
-                }}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                  activeView === 'agent'
-                    ? 'bg-emerald-700 text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-                }`}
-              >
-                OpenCode 自动闭环
-              </button>
-            </div>
-          );
-        }
+      renderStage={(t, ov, helpers) => {
+        const act1Phase = t < S1B_START ? 's1a' : t < S1C_START ? 's1b' : 's1c';
+        const act2Phase = t < S2B_START ? 's2a' : t < S2C_START ? 's2b' : t < S2D_START ? 's2c' : 's2d';
+        const act3Phase = t < S3B_START ? 's3a' : t < S3C_START ? 's3b' : t < S3D_START ? 's3c' : 's3d';
 
-        if (t < ACT2_END) {
-          const autoStep =
-            t < ACT2_TOOL_CALL_START ? 1 : t < ACT2_EXEC_START ? 2 : t < ACT2_RESEND_START ? 3 : 4;
-          const activeStep = loopStepOverride ?? autoStep;
-          return (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
-              <span className="text-[12px] text-stone-500 px-2">单步检查 while 循环：</span>
-              {LOOP_STEPS.map((item) => (
-                <button
-                  key={item.step}
-                  type="button"
-                  onClick={() => {
-                    setLoopStepOverride(item.step);
-                    setOverrideTrigger((n) => n + 1);
-                    helpers.pause();
-                  }}
-                  className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                    activeStep === item.step
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-                  }`}
-                >
-                  步骤 {item.step}
-                </button>
-              ))}
-            </div>
-          );
-        }
-
-        if (t < ACT3_END) {
-          const mode = cacheGuardMode === 'auto' ? (t < ACT3_SPEC_START ? 'raw' : 'cached') : cacheGuardMode;
-          return (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
-              <span className="text-[12px] text-stone-500 px-2">对照变量切换：</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setCacheGuardMode('raw');
-                  setOverrideTrigger((n) => n + 1);
-                  helpers.pause();
-                }}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                  mode === 'raw'
-                    ? 'bg-rose-700 text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-                }`}
-              >
-                A 组：模糊催改
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCacheGuardMode('cached');
-                  setOverrideTrigger((n) => n + 1);
-                  helpers.pause();
-                }}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                  mode === 'cached'
-                    ? 'bg-emerald-700 text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-                }`}
-              >
-                B 组：SPEC + 自动测试
-              </button>
-            </div>
-          );
-        }
-
-        return (
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
-            <button
-              type="button"
-              onClick={() => helpers.openModal('opencode')}
-              className="px-3 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-800 text-[12px] font-semibold transition-colors cursor-pointer"
-            >
-              查看 {HARNESS_METRICS.opencode.steps} 步原始轨迹
-            </button>
-            <button
-              type="button"
-              onClick={() => helpers.openModal('quiz')}
-              className="px-3 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-[12px] font-semibold transition-colors cursor-pointer"
-            >
-              完成本集 2 题自测
-            </button>
-          </div>
-        );
-      }}
-      renderStage={(t, overrideProg, helpers) => {
-        // Act 1 derived state (0–44.0s)
-        const act1Mode = manualCompare ?? (t < ACT1_AGENT_START ? 'manual' : 'agent');
-        const act1ActivePhase =
-          manualCompare === 'manual'
-            ? 'manual'
-            : manualCompare === 'agent'
-              ? overrideProg >= 0.92
-                ? 'verdict'
-                : 'agent'
-              : t < ACT1_MANUAL_START
-                ? 'setup'
-                : t < ACT1_AGENT_START
-                  ? 'manual'
-                  : t < ACT1_VERDICT_START
-                    ? 'agent'
-                    : 'verdict';
-        const act1Verdict =
-          (manualCompare === 'agent' && overrideProg >= 0.92) ||
-          (manualCompare === null && t >= ACT1_VERDICT_START);
-        const act1AgentDur = Math.max(1, ACT1_VERDICT_START - ACT1_AGENT_START);
-        const activeStepIdx =
-          manualCompare === 'agent'
-            ? Math.min(
-                OPENCODE_STEPS.length - 1,
-                Math.floor(overrideProg * OPENCODE_STEPS.length),
-              )
-            : clamp(Math.floor(((t - ACT1_AGENT_START) / act1AgentDur) * 4), 0, 3);
-
-        // Act 2 derived state (44.0–78.0s)
-        const autoLoopStep =
-          t < ACT2_TOOL_CALL_START ? 1 : t < ACT2_EXEC_START ? 2 : t < ACT2_RESEND_START ? 3 : 4;
-        const activeLoopStep = loopStepOverride ?? autoLoopStep;
-        const activeLoopData = LOOP_STEPS[activeLoopStep - 1];
-
-        // Act 3 derived state (78.0–122.0s)
-        const isSetupPhase = cacheGuardMode === 'auto' && t < ACT3_VIBE_START;
-        const isCached = cacheGuardMode === 'cached' || (cacheGuardMode === 'auto' && t >= ACT3_SPEC_START);
-        const act3ActivePhase =
-          cacheGuardMode === 'raw'
-            ? 'raw'
-            : cacheGuardMode === 'cached'
-              ? 'cached'
-              : t < ACT3_VIBE_START
-                ? 'setup'
-                : t < ACT3_SPEC_START
-                  ? 'raw'
-                  : t < ACT3_ROADMAP_START
-                    ? 'cached'
-                    : 'roadmap';
-        const ratio = VIBE_SPEC_METRICS.tokenRatio;
-        const vibeBarWidth = isSetupPhase
-          ? 0
-          : cacheGuardMode === 'raw'
-            ? easeOutCubic(overrideProg) * 100
-            : isCached
-              ? 100
-              : easeOutCubic(seg(t, ACT3_VIBE_START, ACT3_VIBE_START + 5.0)) * 100;
-        const compactProg =
-          cacheGuardMode === 'cached'
-            ? overrideProg
-            : easeOutCubic(seg(t, ACT3_SPEC_START, ACT3_SPEC_START + 3.0));
-        const barWidth = isCached ? lerpWidth(compactProg, ratio, 1, true) : 0;
-        const highlightRoadmap = cacheGuardMode === 'auto' && t >= ACT3_ROADMAP_START;
+        const manualProgress = Math.min(4, Math.max(1, Math.ceil(seg(t, BM['a1-manual-1'].start, S1A_END - 2) * 4)));
+        const agentProgress = Math.min(4, Math.max(1, Math.ceil(seg(t, S1B_START, S1B_END - 2) * 4)));
+        const tierProgress = Math.min(4, Math.max(1, Math.ceil(seg(t, S2C_START, S2C_END - 2) * 4)));
+        const subProgress = seg(t, S2D_START, BM['a2-billing-api'].start + 4);
+        const subMeterPct = Math.min(100, Math.round(25 + subProgress * 75));
+        const subCooled = subMeterPct >= 98;
+        const apiTurnIdx = Math.min(3, Math.max(0, Math.floor(seg(t, BM['a2-billing-api'].start - 2, S2D_END - 2) * 4)));
 
         return (
           <div className="relative h-full w-full">
-            {/* ACT 1: Manual copy-paste vs OpenCode Agent (0–44.0s) */}
-            <ActTransitionLayer t={t} start={ACT1_SETUP_START} end={ACT1_END}>
-              <div className="relative h-full flex flex-col justify-between gap-2.5">
-                {manualCompare === null && (
-                  <ExperimentSetupBoard
-                    t={t}
-                    start={ACT1_SETUP_START}
-                    end={ACT1_MANUAL_START}
-                    stepTimes={[ACT1_SETUP_START, ACT1_SETUP_STEP2, ACT1_SETUP_STEP3]}
-                    bridgeFrom="开篇实验 · 先弄清楚 Coding Agent 到底改变了什么"
-                    eyebrow="实验 01 · 搭建对比实验台"
-                    heading="同一道程序报错：我们在网页里手动贴代码 vs 让终端 Agent 自己动手，过程差在哪？"
-                    accent="amber"
-                    variant="compare"
-                    steps={[
-                      {
-                        title: '第一步 · 为什么要做这个实验',
-                        subtitle: '痛点动机',
-                        body: '大家平时在网页对话框里修 Bug，表面上是 AI 在帮忙，其实你自己一直在终端和浏览器之间当“搬运工”。我们想实测：把执行终端的权利交出去后，流程到底变成什么样。',
-                        bullets: ['网页对话窗口无法直接运行本地命令', '每次报错和源码都要由开发者人肉搬运'],
-                      },
-                      {
-                        title: '第二步 · 实验台是怎么搭的',
-                        subtitle: '控制变量',
-                        body: '首先，我们准备了一个真实的小型 Node 登录项目，包含 login.mjs 和 session.mjs，一跑 npm test 就会稳定报 401 鉴权故障。接着分成两组：一组由人来复制报错问网页版，另一组启动 OpenCode + deepseek-flash 自己修。',
-                        bullets: ['固定故障：POST /login 鉴权返回 401', '对照组：人工复制 vs 实验组：OpenCode'],
-                      },
-                      {
-                        title: '第三步 · 怎么才算真正修好',
-                        subtitle: '客观验收',
-                        body: '我们不看谁的文字解释写得更漂亮，只认唯一客观结果：修改后的代码能不能在本地让 npm test 真实跑出 3/3 PASS。现在先从左边的人工搬运看起。',
-                        bullets: ['不以文字解释为准，只看真实测试结果', '唯一验收门禁：npm test 3/3 PASS'],
-                      },
-                    ]}
-                  />
-                )}
-
-                <div className="flex items-center justify-between gap-4 border-b border-stone-200 pb-2">
+            {/* SCENE 1A: Web Chat Manual Loop */}
+            <ActTransitionLayer t={t} start={S1A_START} end={S1A_END}>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-[11px] font-mono uppercase tracking-wider text-stone-500">
-                      CONTROL EXPERIMENT 01 · 同一跨文件认证 BUG 修复
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-amber-700 uppercase">
+                      SCENE 1A · 隔着电话线的“远程顾问”
                     </div>
-                    <h2 className="text-[21px] font-bold text-stone-900 leading-tight">
-                      网页聊天框与本地 Coding Agent 的执行链路差异
+                    <h2 className="text-[28px] font-extrabold text-stone-900 mt-1">
+                      在网页聊天框里修 <code className="text-amber-700">note-cli</code>：你才是它的人肉手脚
                     </h2>
                   </div>
-                  <ExperimentPhaseBar
-                    phases={ACT1_PHASES}
-                    activePhaseId={act1ActivePhase}
-                    onSeekPhase={(sec) => {
-                      setManualCompare(null);
-                      helpers.pause();
-                      helpers.seek(sec);
-                    }}
-                  />
+                  <ExperimentPhaseBar phases={ACT1_PHASES} activePhaseId={act1Phase} onSeekPhase={helpers.seek} />
                 </div>
 
-                <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
-                  {/* Left: Manual Browser Copy-Paste */}
-                  <div
-                    className={`col-span-5 rounded-2xl border p-3.5 flex flex-col justify-between transition-all ${
-                      act1Mode === 'manual'
-                        ? 'bg-white border-stone-900 shadow-md'
-                        : 'bg-stone-100/70 border-stone-200 opacity-70'
-                    }`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-2 text-[14px] font-bold text-stone-900">
-                          <ClipboardCopy className="w-4 h-4 text-amber-700" />
-                          对照组：网页聊天框手动搬运
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-mono">
-                          人工闭环
-                        </span>
+                {t < BM['a1-manual-1'].start ? (
+                  <div className="grid flex-1 grid-cols-2 gap-8 items-center">
+                    <div className="rounded-3xl border border-stone-200 bg-white p-10 shadow-sm space-y-4 text-center">
+                      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-stone-100 text-stone-700">
+                        <MessageSquare className="h-8 w-8" />
                       </div>
-
-                      <div className="px-3 py-1.5 rounded-xl bg-rose-50/80 border border-rose-200 text-[11.5px] font-mono text-rose-900">
-                        FAIL POST /login → 401 · <code className="font-bold">login.mjs</code> 误把{' '}
-                        <code className="font-bold">session.mjs</code> 返回对象当成布尔值
+                      <div className="text-[24px] font-extrabold text-stone-900">远程顾问（网页聊天）</div>
+                      <p className="text-[15.5px] leading-relaxed text-stone-600">
+                        很博学，但看不见你的屏幕、碰不到你的键盘——所有操作全靠你口头转述。
+                      </p>
+                    </div>
+                    <div className="rounded-3xl border-2 border-emerald-500 bg-emerald-50/50 p-10 shadow-md space-y-4 text-center">
+                      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-600 text-white">
+                        <Terminal className="h-8 w-8" />
                       </div>
+                      <div className="text-[24px] font-extrabold text-emerald-950">数字员工（Coding Agent）</div>
+                      <p className="text-[15.5px] leading-relaxed text-emerald-900/90">
+                        直接坐到你工位上：自己看报错、自己翻源码、自己改代码、自己跑测试验收。
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-1 flex-col justify-center gap-5">
+                    {/* Animated manual bounce diagram */}
+                    <div className="rounded-3xl border border-amber-200 bg-white px-8 py-5 shadow-sm">
+                      <div className="grid grid-cols-5 items-center gap-3 text-center">
+                        <div className={`rounded-2xl border-2 px-4 py-3 transition-all ${manualProgress === 1 || manualProgress === 4 ? 'border-amber-500 bg-amber-50 shadow-sm' : 'border-stone-200 bg-stone-50'}`}>
+                          <div className="text-[14px] font-extrabold text-stone-900">本地终端 / 编辑器</div>
+                          <div className="text-[11.5px] text-stone-500 mt-0.5">报错与源代码</div>
+                        </div>
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          <span className={`font-mono text-[11px] font-bold ${manualProgress === 1 || manualProgress === 2 || manualProgress === 3 ? 'text-amber-700' : 'text-stone-400'}`}>
+                            {manualProgress === 4 ? '← 粘贴改动' : '复制过去 →'}
+                          </span>
+                          <div className="h-1 w-full rounded-full bg-stone-200 overflow-hidden">
+                            <div className={`h-full rounded-full bg-amber-500 transition-all duration-500 ${manualProgress === 4 ? 'w-full' : 'w-2/3'}`} />
+                          </div>
+                        </div>
+                        <div className="rounded-2xl border-2 border-stone-900 bg-stone-900 px-4 py-3 text-white shadow-sm">
+                          <div className="text-[14px] font-extrabold text-amber-300">你（复制粘贴）</div>
+                          <div className="text-[11px] font-mono text-stone-300 mt-0.5">第 {manualProgress} / 4 次搬运</div>
+                        </div>
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          <span className={`font-mono text-[11px] font-bold ${manualProgress === 4 ? 'text-amber-700' : 'text-stone-600'}`}>
+                            {manualProgress === 4 ? '← 复制建议' : '粘贴提问 →'}
+                          </span>
+                          <div className="h-1 w-full rounded-full bg-stone-200 overflow-hidden">
+                            <div className={`h-full rounded-full bg-stone-700 transition-all duration-500 ${manualProgress === 4 ? 'w-full' : 'w-2/3'}`} />
+                          </div>
+                        </div>
+                        <div className={`rounded-2xl border-2 px-4 py-3 transition-all ${manualProgress === 2 || manualProgress === 3 ? 'border-blue-500 bg-blue-50 shadow-sm' : 'border-stone-200 bg-stone-50'}`}>
+                          <div className="text-[14px] font-extrabold text-stone-900">网页聊天框</div>
+                          <div className="text-[11.5px] text-stone-500 mt-0.5">看不到本地文件</div>
+                        </div>
+                      </div>
+                    </div>
 
-                      <div className="space-y-1.5 text-[12px] text-stone-700">
-                        {MANUAL_COPY_STEPS.map((line) => (
-                          <div
-                            key={line}
-                            className="px-2.5 py-1.5 rounded-xl bg-stone-50 border border-stone-200 leading-snug"
-                          >
-                            {line}
+                    <div className="grid grid-cols-4 gap-4">
+                      {MANUAL_STEPS.map((st, idx) => (
+                        <div
+                          key={st.step}
+                          style={{ opacity: idx < manualProgress ? 1 : 0.2 }}
+                          className={`rounded-3xl border p-5 shadow-sm flex flex-col justify-between transition-all duration-500 ${
+                            idx === manualProgress - 1 ? 'border-amber-500 bg-amber-50/40' : 'border-stone-200 bg-white'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-[13px] font-bold text-amber-700">STEP {st.step}</span>
+                            <ClipboardCopy className="h-5 w-5 text-stone-400" />
+                          </div>
+                          <div className="mt-4 text-[16px] font-extrabold text-stone-900">{st.place}</div>
+                          <div className="mt-1.5 text-[13.5px] leading-relaxed text-stone-600">{st.desc}</div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mx-auto rounded-2xl bg-amber-50 border border-amber-200 px-8 py-3.5 text-[15.5px] font-bold text-amber-950">
+                      看屏幕、动键盘、跑验证的活，其实全落在你身上。
+                    </div>
+                  </div>
+                )}
+              </div>
+            </ActTransitionLayer>
+
+            {/* SCENE 1B: Live OpenCode Fix Replay */}
+            <ActTransitionLayer t={t} start={S1B_START} end={S1B_END}>
+              <div className="flex h-full flex-col justify-between gap-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-emerald-700 uppercase">
+                      SCENE 1B · 真实录屏回放（OpenCode 修复 note-cli 跨文件 Bug）
+                    </div>
+                    <h2 className="text-[28px] font-extrabold text-stone-900 mt-1">
+                      只发一句话：它自己查、改、测、交卷
+                    </h2>
+                  </div>
+                  <ExperimentPhaseBar phases={ACT1_PHASES} activePhaseId={act1Phase} onSeekPhase={helpers.seek} />
+                </div>
+
+                <div className="flex-1 rounded-3xl bg-stone-950 p-7 shadow-xl border border-stone-800 flex flex-col justify-between font-mono">
+                  <div className="flex items-center justify-between border-b border-stone-800 pb-3 text-[12px] text-stone-400">
+                    <span>~/note-cli · OpenCode (deepseek-flash)</span>
+                    <span className="rounded-full bg-emerald-500/20 px-3 py-0.5 text-emerald-300 font-bold">
+                      真实录屏 · 0 行人工复制粘贴
+                    </span>
+                  </div>
+                  <div className="my-auto space-y-4 py-2">
+                    {AGENT_LINES.map((ln, idx) => (
+                      <div
+                        key={ln.tag}
+                        style={{ opacity: idx < agentProgress ? 1 : 0.14 }}
+                        className="rounded-2xl bg-stone-900/90 border border-stone-800 px-5 py-3.5 transition-opacity duration-500"
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-[13.5px] font-bold text-white">{ln.prompt}</span>
+                          <span className="text-[11px] font-sans font-bold text-amber-300">{ln.tag}</span>
+                        </div>
+                        <pre className={`text-[13px] whitespace-pre-wrap leading-relaxed ${ln.tone}`}>{ln.out}</pre>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </ActTransitionLayer>
+
+            {/* SCENE 1C: The 3-Part Unifying Mental Model */}
+            <ActTransitionLayer t={t} start={S1C_START} end={S1C_END}>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-blue-700 uppercase">
+                      SCENE 1C · 全课最重要、也最不过时的三元总公式
+                    </div>
+                    <h2 className="text-[30px] font-extrabold text-stone-900 mt-1">
+                      今天的 AI 工具 = 大脑 + 工作台 + 手脚
+                    </h2>
+                  </div>
+                  <ExperimentPhaseBar phases={ACT1_PHASES} activePhaseId={act1Phase} onSeekPhase={helpers.seek} />
+                </div>
+
+                <div className="grid flex-1 grid-cols-11 items-center gap-4">
+                  <div className="col-span-3 rounded-3xl border-2 border-blue-500 bg-blue-50/60 p-8 text-center shadow-md space-y-3">
+                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-white">
+                      <Brain className="h-8 w-8" />
+                    </div>
+                    <div className="text-[22px] font-extrabold text-stone-900">① 大脑</div>
+                    <div className="font-mono text-[12.5px] font-bold text-blue-700">云端 LLM 模型</div>
+                    <p className="text-[14px] text-stone-700 leading-relaxed">
+                      负责思考与推理，但<strong>只能文字进、文字出</strong>。
+                    </p>
+                  </div>
+
+                  <div className="col-span-1 text-center text-[34px] font-black text-stone-300">+</div>
+
+                  <div className="col-span-3 rounded-3xl border-2 border-amber-500 bg-amber-50/60 p-8 text-center shadow-md space-y-3">
+                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500 text-stone-950">
+                      <Layers className="h-8 w-8" />
+                    </div>
+                    <div className="text-[22px] font-extrabold text-stone-900">② 工作台</div>
+                    <div className="font-mono text-[12.5px] font-bold text-amber-800">Context 上下文</div>
+                    <p className="text-[14px] text-stone-700 leading-relaxed">
+                      这一轮摊开摆给它看的规矩、文件与报错信息。
+                    </p>
+                  </div>
+
+                  <div className="col-span-1 text-center text-[34px] font-black text-stone-300">+</div>
+
+                  <div className="col-span-3 rounded-3xl border-2 border-emerald-500 bg-emerald-50/60 p-8 text-center shadow-md space-y-3">
+                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-600 text-white">
+                      <Terminal className="h-8 w-8" />
+                    </div>
+                    <div className="text-[22px] font-extrabold text-stone-900">③ 手脚与外壳</div>
+                    <div className="font-mono text-[12.5px] font-bold text-emerald-700">本地 Harness</div>
+                    <p className="text-[14px] text-stone-700 leading-relaxed">
+                      真正替它敲命令、改文件、跑测试和拦风险。
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-stone-900 px-8 py-4 text-center text-[15.5px] text-stone-100">
+                  分清这 3 个角色，产品名就容易归类了。接下来我们先看<strong className="text-amber-300">「大脑」阵营</strong>。
+                </div>
+              </div>
+            </ActTransitionLayer>
+
+            {/* SCENE 2A: Closed-Source Giants */}
+            <ActTransitionLayer t={t} start={S2A_START} end={S2A_END}>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-blue-700 uppercase">
+                      SCENE 2A · 闭源第一梯队（只提供 API 与订阅 · 快照 {snapshot.recorded_at}）
+                    </div>
+                    <h2 className="text-[28px] font-extrabold text-stone-900 mt-1">
+                      看新模型不用死记版本号，先认准闭源三巨头各自强在哪
+                    </h2>
+                  </div>
+                  <ExperimentPhaseBar phases={ACT2_PHASES} activePhaseId={act2Phase} onSeekPhase={helpers.seek} />
+                </div>
+
+                <div className="grid flex-1 grid-cols-3 gap-6 items-stretch">
+                  {snapshot.closed_source_camps.map((c) => {
+                    const highlight =
+                      (c.id === 'openai' && t >= BM['a2-closed-openai'].start && t < BM['a2-closed-claude-gemini'].start) ||
+                      (c.id !== 'openai' && t >= BM['a2-closed-claude-gemini'].start);
+                    return (
+                      <div
+                        key={c.id}
+                        className={`rounded-3xl border-2 p-7 flex flex-col justify-between transition-all ${
+                          highlight ? 'border-blue-500 bg-white shadow-xl -translate-y-1' : 'border-stone-200 bg-white/80'
+                        }`}
+                      >
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[24px] font-extrabold text-stone-900">{c.vendor}</span>
+                            <Globe className="h-6 w-6 text-blue-600" />
+                          </div>
+                          <div className="space-y-1 font-mono text-[13.5px]">
+                            <div className="text-blue-700 font-bold">旗舰：{c.flagship}</div>
+                            <div className="text-stone-600">主力：{c.workhorse}</div>
+                          </div>
+                          <p className="text-[15px] leading-relaxed text-stone-700">
+                            {c.id === 'openai'
+                              ? '综合能力与长任务代表，支持原生音视频和多步规划，与 Codex 工具链衔接紧密。'
+                              : c.id === 'anthropic'
+                                ? '跨文件代码修改与按要求执行细节比较稳定，配合原厂 Claude Code 适合重度编码。'
+                                : '原生多模态和长文档能力突出，适合直接处理几百页 PDF、长音频或长视频。'}
+                          </p>
+                        </div>
+                        <div className="mt-4 pt-3 border-t border-stone-100 text-[12.5px] font-bold text-stone-500">
+                          模态：{c.modalities}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </ActTransitionLayer>
+
+            {/* SCENE 2B: Open Weights Revolution & Cake Analogy */}
+            <ActTransitionLayer t={t} start={S2B_START} end={S2B_END}>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-emerald-700 uppercase">
+                      SCENE 2B · 开源权重（Open Weights）：低价 API 与常见误区
+                    </div>
+                    <h2 className="text-[28px] font-extrabold text-stone-900 mt-1">
+                      DeepSeek 与通义千问：几十分之一的价格，以及常见误区澄清
+                    </h2>
+                  </div>
+                  <ExperimentPhaseBar phases={ACT2_PHASES} activePhaseId={act2Phase} onSeekPhase={helpers.seek} />
+                </div>
+
+                <div className="grid flex-1 grid-cols-2 gap-8 items-stretch">
+                  <div className="rounded-3xl border-2 border-emerald-500 bg-emerald-50/40 p-8 flex flex-col justify-between">
+                    <div className="space-y-4">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-[12px] font-bold text-white">
+                        <CheckCircle2 className="h-4 w-4" /> 开源权重阵营 · 极高性价比
+                      </span>
+                      <div className="space-y-3">
+                        {snapshot.open_weight_camps.map((c) => (
+                          <div key={c.id} className="rounded-2xl bg-white border border-emerald-200 p-4">
+                            <div className="flex justify-between items-center">
+                              <span className="text-[19px] font-extrabold text-stone-900">{c.vendor}</span>
+                              <span className="font-mono text-[12px] font-bold text-emerald-700">{c.flagship}</span>
+                            </div>
+                            <div className="mt-1 text-[13.5px] text-stone-600">主力：{c.workhorse}</div>
                           </div>
                         ))}
                       </div>
                     </div>
-
-                    <div className="mt-2 pt-2 border-t border-stone-200 flex items-center justify-between text-[11.5px] text-stone-500">
-                      <span>瓶颈：模型没有系统调用权</span>
-                      <span className="font-mono text-amber-800 font-semibold">
-                        开发者充当“人肉搬运工”
-                      </span>
+                    <div className="space-y-2 mt-4">
+                      <div className="flex justify-between text-[13px] font-bold">
+                        <span>闭源旗舰输入参考</span>
+                        <span className="font-mono text-stone-600">$3 – $15 / 1M</span>
+                      </div>
+                      <div className="h-4 rounded-full bg-stone-200 overflow-hidden"><div className="h-full w-full bg-blue-600 rounded-full" /></div>
+                      <div className="flex justify-between text-[13px] font-bold">
+                        <span>DeepSeek-V4.1-Flash（本站实录）</span>
+                        <span className="font-mono text-emerald-700">$0.27 / 1M</span>
+                      </div>
+                      <div className="h-4 rounded-full bg-stone-200 overflow-hidden"><div className="h-full w-[8%] bg-emerald-600 rounded-full" /></div>
                     </div>
                   </div>
 
-                  {/* Right: OpenCode Real Trace */}
-                  <div
-                    className={`col-span-7 rounded-2xl border p-3.5 flex flex-col justify-between transition-all ${
-                      act1Mode === 'agent'
-                        ? 'bg-white border-emerald-600 shadow-md'
-                        : 'bg-stone-100/70 border-stone-200 opacity-85'
-                    }`}
-                  >
-                    <div className="flex flex-col flex-1 min-h-0">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="inline-flex items-center gap-2 text-[14px] font-bold text-stone-900">
-                          <Terminal className="w-4 h-4 text-emerald-700" />
-                          实验组：OpenCode (deepseek-flash) 实测轨迹
-                        </span>
-                        {act1Mode === 'manual' ? (
-                          <span className="px-2.5 py-0.5 rounded-full bg-stone-200/80 border border-stone-300 text-stone-700 text-[11.5px] font-mono font-semibold">
-                            实验组待启动
-                          </span>
-                        ) : act1Verdict ? (
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11.5px] font-mono font-semibold">
-                            {HARNESS_METRICS.opencode.steps} 步 ·{' '}
-                            {HARNESS_METRICS.opencode.totalTokens.toLocaleString()} tokens · $
-                            {HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11.5px] font-mono font-semibold">
-                            运行中 · 步骤 {Math.min(4, activeStepIdx + 1)}/4
-                          </span>
-                        )}
+                  <div className="rounded-3xl border-2 border-amber-400 bg-amber-50/50 p-8 flex flex-col justify-between">
+                    <div className="space-y-4">
+                      <div className="text-[22px] font-extrabold text-amber-950">
+                        避开高频误区：开源权重 ≠ 完全开源
                       </div>
-
-                      {act1Mode === 'manual' ? (
-                        <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed border-stone-300 bg-stone-50/90 px-6 text-center space-y-2">
-                          <div className="px-3 py-1 rounded-full bg-stone-200/80 text-stone-700 font-mono text-[11.5px] font-semibold">
-                            实验组待启动 · 等左边看清痛点后开始运行
-                          </div>
-                          <div className="text-[14px] font-semibold text-stone-800">
-                            同一道 <code className="font-mono">POST /login</code> 失败任务已就绪
-                          </div>
-                          <p className="text-[12.5px] text-stone-500 max-w-md">
-                            等左边人工搬运的痛点看清楚后，再启动 OpenCode 自动执行并对照验收结果。
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="space-y-1.5">
-                          {OPENCODE_STEPS.map((row, idx) => {
-                            const visible = act1Verdict || idx <= activeStepIdx;
-                            if (!visible) return null;
-                            return (
-                              <div
-                                key={row.id}
-                                className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-stone-50 border border-stone-200 transition-all duration-300"
-                              >
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <span className="px-2 py-0.5 rounded bg-stone-900 text-white font-mono text-[11px] shrink-0">
-                                    {row.id}
-                                  </span>
-                                  <span className="px-2 py-0.5 rounded bg-white border border-stone-200 font-mono text-[11px] text-stone-700 shrink-0">
-                                    {row.tool}
-                                  </span>
-                                  <span className="text-[12.5px] text-stone-800 truncate">
-                                    {row.detail}
-                                  </span>
-                                </div>
-                                <span
-                                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
-                                    row.id === '#12/#13'
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : 'bg-stone-200/70 text-stone-700'
-                                  }`}
-                                >
-                                  {row.status}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+                      <div className="rounded-2xl bg-white border border-amber-200 p-5 space-y-2">
+                        <div className="text-[17px] font-extrabold text-emerald-800">🎂 免费送你的：烤好的成品蛋糕与模具</div>
+                        <p className="text-[14.5px] text-stone-700 leading-relaxed">
+                          你可以下载权重搬回家自己切着吃（私有部署 / 内网运行）。
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-white border border-stone-200 p-5 space-y-2">
+                        <div className="text-[17px] font-extrabold text-stone-800">🔒 通常未公开的：完整烘焙秘方</div>
+                        <p className="text-[14.5px] text-stone-600 leading-relaxed">
+                          训练数据清洗来源、配比细节与火候流程往往并不公开。
+                        </p>
+                      </div>
                     </div>
+                    <div className="text-[13.5px] font-semibold text-amber-900">
+                      本站全部 8 组实录均基于 DeepSeek 官方 API，成本极低且复现透明。
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ActTransitionLayer>
 
-                    <div className="mt-2 pt-2 border-t border-stone-200 flex items-center justify-between gap-2 text-[12px]">
-                      {act1Mode === 'manual' ? (
-                        <span className="text-stone-500">
-                          对照提示：观察人工搬运结束后，Agent 如何接管本地终端
-                        </span>
-                      ) : act1Verdict ? (
-                        <>
-                          <span className="text-amber-900 font-semibold truncate">
-                            云端大模型明明碰不到硬盘和终端，刚刚的 npm test 是谁替它跑的？
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => helpers.openModal('opencode')}
-                            className="text-emerald-700 hover:underline font-semibold cursor-pointer shrink-0"
+            {/* SCENE 2C: Chief Architect vs Daily Engineer Tiers */}
+            <ActTransitionLayer t={t} start={S2C_START} end={S2C_END}>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-stone-600 uppercase">
+                      SCENE 2C · 纵向档位分工：别杀鸡用牛刀
+                    </div>
+                    <h2 className="text-[28px] font-extrabold text-stone-900 mt-1">
+                      首席架构师 vs 熟练工程师：80% 日常活不该用最贵模型
+                    </h2>
+                  </div>
+                  <ExperimentPhaseBar phases={ACT2_PHASES} activePhaseId={act2Phase} onSeekPhase={helpers.seek} />
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between gap-4">
+                  {/* Live task routing strip */}
+                  <div className="rounded-2xl border border-stone-200 bg-white px-5 py-3.5 shadow-sm">
+                    <div className="text-[12px] font-mono font-bold text-stone-500 mb-2">
+                      按任务自动分流（随进度依次归类）
+                    </div>
+                    <div className="grid grid-cols-4 gap-3">
+                      {TIER_TASKS.map((task, idx) => {
+                        const active = idx < tierProgress;
+                        const isFast = task.lane === 'fast';
+                        return (
+                          <div
+                            key={task.id}
+                            className={`rounded-xl border px-3 py-2.5 text-[13px] font-bold transition-all duration-500 ${
+                              !active
+                                ? 'border-stone-200 bg-stone-50 text-stone-400 opacity-50'
+                                : isFast
+                                  ? 'border-emerald-400 bg-emerald-50 text-emerald-950 shadow-2xs'
+                                  : 'border-blue-400 bg-blue-50 text-blue-950 shadow-2xs'
+                            }`}
                           >
-                            查看完整 {HARNESS_METRICS.opencode.steps} 步轨迹 →
-                          </button>
-                        </>
-                      ) : (
-                        <span className="text-stone-600 font-mono">
-                          正在逐条执行本地 tool_call，完成后揭晓总开销…
-                        </span>
-                      )}
+                            <div>{task.label}</div>
+                            <div className={`mt-1 font-mono text-[11px] ${!active ? 'text-stone-400' : isFast ? 'text-emerald-700' : 'text-blue-700'}`}>
+                              {active ? (isFast ? '← 主力快档' : '旗舰推理档 →') : '等待分配…'}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid flex-1 grid-cols-2 gap-8 items-stretch">
+                    <div className="rounded-3xl border-2 border-emerald-500 bg-white p-7 shadow-md flex flex-col justify-between">
+                      <div className="space-y-3">
+                        <div className="inline-flex rounded-full bg-emerald-100 px-3.5 py-1 font-mono text-[13px] font-bold text-emerald-800">
+                          ~80% 日常任务 · 熟练工程师
+                        </div>
+                        <h3 className="text-[24px] font-extrabold text-stone-900">高频主力快档</h3>
+                        <div className="font-mono text-[14px] text-emerald-700 font-bold">
+                          Flash / Sol / Helium
+                        </div>
+                        <ul className="space-y-2 text-[14.5px] text-stone-700">
+                          <li>• 日常查错、局部改写代码</li>
+                          <li>• 写单元测试、整理文档、摘要</li>
+                          <li>• 响应快、单价低、试错成本小</li>
+                        </ul>
+                      </div>
+                      <div className="mt-3 space-y-1.5">
+                        {TIER_TASKS.filter((tk) => tk.lane === 'fast').map((tk, i) => (
+                          <div
+                            key={tk.id}
+                            style={{ opacity: i < tierProgress ? 1 : 0.18 }}
+                            className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-[12.5px] font-bold text-emerald-900 transition-opacity duration-500"
+                          >
+                            已接入：{tk.label}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="rounded-3xl border-2 border-blue-500 bg-white p-7 shadow-md flex flex-col justify-between">
+                      <div className="space-y-3">
+                        <div className="inline-flex rounded-full bg-blue-100 px-3.5 py-1 font-mono text-[13px] font-bold text-blue-800">
+                          ~20% 硬骨头 · 首席架构师
+                        </div>
+                        <h3 className="text-[24px] font-extrabold text-stone-900">旗舰推理档</h3>
+                        <div className="font-mono text-[14px] text-blue-700 font-bold">
+                          Opus / Astra / Pro
+                        </div>
+                        <ul className="space-y-2 text-[14.5px] text-stone-700">
+                          <li>• 跨模块复杂架构设计</li>
+                          <li>• 难查的异步并发 Bug 排查</li>
+                          <li>• 高风险技术方案评审</li>
+                        </ul>
+                      </div>
+                      <div className="mt-3 space-y-1.5">
+                        {TIER_TASKS.filter((tk) => tk.lane === 'flagship').map((tk, i) => (
+                          <div
+                            key={tk.id}
+                            style={{ opacity: i + 2 < tierProgress ? 1 : 0.18 }}
+                            className="rounded-xl bg-blue-50 border border-blue-200 px-3 py-1.5 text-[12.5px] font-bold text-blue-900 transition-opacity duration-500"
+                          >
+                            已接入：{tk.label}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
             </ActTransitionLayer>
 
-            {/* ACT 2: Architecture Bridge + 4-step while loop (44.0–78.0s) */}
-            <ActTransitionLayer t={t} start={ACT2_START} end={ACT2_END}>
-              <div className="relative h-full flex flex-col justify-between gap-3.5">
-                {loopStepOverride === null && (
-                  <ActBridgeCard
-                    t={t}
-                    start={ACT2_START}
-                    bridgeEnd={ACT2_PACK_START}
-                    fromHook="承接上一幕 · 云端大模型碰不到硬盘，刚才的 npm test 是谁跑的？"
-                    eyebrow="底层拆解 · 先别觉得它有魔法"
-                    question="把工具外壳一层层剥开，一个 Coding Agent 里面其实只有两个角色在配合"
-                    setupChips={[
-                      '角色 A：云端 LLM（只会收发文本）',
-                      '角色 B：本地 Harness（负责跑命令与维护历史）',
-                    ]}
-                    accent="blue"
-                  />
-                )}
-
-                <div className="flex items-center justify-between gap-4 border-b border-stone-200 pb-2.5">
+            {/* SCENE 2D: Subscription Buffet vs API À La Carte */}
+            <ActTransitionLayer t={t} start={S2D_START} end={S2D_END}>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                      ARCHITECTURE · 剥去界面后的真实系统架构
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-amber-700 uppercase">
+                      SCENE 2D · 怎么花钱最不亏？两种计费逻辑
                     </div>
-                    <h2 className="text-[22px] font-bold text-stone-900 mt-0.5">
-                      Agent = 大语言模型（文本生成） + Harness（循环外壳）
+                    <h2 className="text-[28px] font-extrabold text-stone-900 mt-1">
+                      包月订阅（自助餐） vs 按量 API（单点结账）
                     </h2>
                   </div>
-                  <ExperimentPhaseBar
-                    phases={ACT2_PHASES}
-                    activePhaseId={String(activeLoopStep)}
-                    onSeekPhase={(sec) => {
-                      setLoopStepOverride(null);
-                      helpers.pause();
-                      helpers.seek(sec);
-                    }}
-                  />
+                  <ExperimentPhaseBar phases={ACT2_PHASES} activePhaseId={act2Phase} onSeekPhase={helpers.seek} />
                 </div>
 
-                <div className="grid grid-cols-12 gap-5 flex-1 min-h-0">
-                  <div className="col-span-7 grid grid-cols-2 gap-3.5 content-center">
-                    {LOOP_STEPS.map((item) => {
-                      const isActive = item.step === activeLoopStep;
-                      return (
-                        <button
-                          key={item.step}
-                          type="button"
-                          onClick={() => {
-                            setLoopStepOverride(item.step);
-                            setOverrideTrigger((n) => n + 1);
-                            helpers.pause();
-                          }}
-                          className={`text-left p-4 rounded-2xl border transition-all cursor-pointer ${
-                            isActive
-                              ? 'bg-white border-stone-900 shadow-md ring-2 ring-stone-900/10'
-                              : 'bg-white/60 border-stone-200 hover:bg-white'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between mb-2">
-                            <span
-                              className={`px-2 py-0.5 rounded font-mono text-[11px] font-bold ${
-                                isActive
-                                  ? 'bg-stone-900 text-white'
-                                  : 'bg-stone-200 text-stone-700'
-                              }`}
-                            >
-                              STEP {item.step}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                                item.owner === 'LLM 模型'
-                                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                                  : 'bg-sky-50 text-sky-800 border border-sky-200'
-                              }`}
-                            >
-                              {item.owner}
-                            </span>
-                          </div>
-                          <div className="text-[15.5px] font-bold text-stone-900 mb-1">
-                            {item.title}
-                          </div>
-                          <p className="text-[12.5px] text-stone-600 leading-relaxed">{item.desc}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="col-span-5 rounded-2xl bg-stone-900 text-stone-100 p-5 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between text-[12px] font-mono text-stone-400 border-b border-stone-700 pb-2.5 mb-3.5">
-                        <span>while (!done &amp;&amp; step &lt; maxSteps)</span>
-                        <span className="text-emerald-400">STEP {activeLoopStep} / 4</span>
-                      </div>
-
-                      <div className="space-y-3.5">
-                        <div>
-                          <div className="text-[12px] text-stone-400 mb-1">当前执行主体</div>
-                          <div className="text-[17.5px] font-bold text-white flex items-center gap-2">
-                            <RefreshCw className="w-4 h-4 text-emerald-400" />
-                            {activeLoopData.owner} · {activeLoopData.title}
-                          </div>
+                <div className="grid flex-1 grid-cols-2 gap-8 items-stretch">
+                  <div className="rounded-3xl border-2 border-stone-900 bg-white p-8 shadow-md flex flex-col justify-between">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-amber-300">
+                          <Utensils className="h-6 w-6" />
                         </div>
-
                         <div>
-                          <div className="text-[12px] text-stone-400 mb-1.5">实际数据载体</div>
-                          <pre className="p-3.5 rounded-xl bg-stone-950 border border-stone-800 font-mono text-[12px] leading-relaxed text-amber-300 whitespace-pre-wrap break-all">
-                            {activeLoopData.sample}
-                          </pre>
+                          <div className="text-[23px] font-extrabold text-stone-900">包月订阅 ≈ 自助餐</div>
+                          <div className="font-mono text-[12.5px] text-stone-500">例如 $20 / 月</div>
+                        </div>
+                      </div>
+                      <p className="text-[15px] leading-relaxed text-stone-700">
+                        平台按大多数人的平均用量摊平成本，日常使用省心。
+                      </p>
+                      <div className="rounded-2xl bg-stone-50 border border-stone-200 p-4 space-y-2.5">
+                        <div className="flex items-center justify-between text-[12.5px] font-bold text-stone-800">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Clock className="h-4 w-4 text-amber-600 shrink-0" />
+                            每 5 小时滑动限额
+                          </span>
+                          <span className={`font-mono ${subCooled ? 'text-rose-700' : 'text-stone-700'}`}>
+                            {subMeterPct}% {subCooled ? '· 冷却等待恢复' : '· 消耗中'}
+                          </span>
+                        </div>
+                        <div className="h-3.5 rounded-full bg-stone-200 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${subCooled ? 'bg-rose-500' : 'bg-amber-500'}`}
+                            style={{ width: `${subMeterPct}%` }}
+                          />
+                        </div>
+                        <div className="text-[12.5px] text-stone-600">
+                          {subCooled ? '触顶冷却后，窗口向前滑动会逐步恢复额度。' : '重度连跑会较快填满窗口，需要等冷却或升档。'}
                         </div>
                       </div>
                     </div>
-
-                    <div
-                      className={`pt-3.5 border-t text-[12.5px] leading-relaxed rounded-xl transition-colors ${
-                        activeLoopStep === 4
-                          ? 'border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-amber-100 font-medium'
-                          : 'border-stone-800 text-stone-300'
-                      }`}
-                    >
-                      关键认知：云端模型本身没有任何持久记忆，每一轮循环都要由 Harness 把前面全部{' '}
-                      <code className="px-1 py-0.5 rounded bg-stone-800 text-stone-100 font-mono">
-                        messages[]
-                      </code>{' '}
-                      打包重发到云端。
+                  </div>
+                  <div className="rounded-3xl border-2 border-amber-500 bg-amber-50/40 p-8 shadow-md flex flex-col justify-between">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500 text-stone-950">
+                          <Sparkles className="h-6 w-6" />
+                        </div>
+                        <div>
+                          <div className="text-[23px] font-extrabold text-stone-900">按量 API ≈ 单点结账</div>
+                          <div className="font-mono text-[12.5px] text-amber-800">无月租 · 按 Token 结算</div>
+                        </div>
+                      </div>
+                      <p className="text-[15px] leading-relaxed text-stone-700">
+                        用多少付多少，可自由接进 <strong>OpenCode / Pi</strong> 或你自己的脚本。
+                      </p>
+                      <div className="rounded-2xl bg-white border border-amber-300 p-4 space-y-2">
+                        <div className="flex items-center justify-between text-[12.5px] font-bold text-amber-950">
+                          <span>每轮发送的输入 Token（含历史重发）</span>
+                          <span className="font-mono text-amber-700">{API_TURNS[apiTurnIdx].turn} · {API_TURNS[apiTurnIdx].tokens}</span>
+                        </div>
+                        <div className="grid grid-cols-4 gap-2 items-end h-12 pt-1">
+                          {API_TURNS.map((item, idx) => (
+                            <div key={item.turn} className="flex flex-col items-center gap-1 h-full justify-end">
+                              <div
+                                className={`w-full rounded-t-md transition-all duration-300 ${idx <= apiTurnIdx ? 'bg-amber-500' : 'bg-stone-200'}`}
+                                style={{ height: `${item.pct}%` }}
+                              />
+                              <span className="font-mono text-[10px] text-stone-600">{item.turn}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="text-[12.5px] text-amber-900">
+                          <strong>伏笔 → EP 04：</strong>对话每多一轮，历史都要重发一遍。没管好上下文会让账单越滚越大。
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
             </ActTransitionLayer>
 
-            {/* ACT 3: Vibe vs Spec Setup -> Bar Animation -> 6-Ep Roadmap (78.0–122.0s) */}
-            <ActTransitionLayer t={t} start={ACT3_SETUP_START} end={ACT3_END}>
-              <div className="relative h-full flex flex-col justify-between gap-2.5">
-                {cacheGuardMode === 'auto' && (
-                  <ExperimentSetupBoard
-                    t={t}
-                    start={ACT3_SETUP_START}
-                    end={ACT3_VIBE_START}
-                    stepTimes={[ACT3_SETUP_START, ACT3_SETUP_STEP2, ACT3_SETUP_STEP3]}
-                    bridgeFrom="承接 while 循环 · 每轮都要重发历史，用得不好到底差多大？"
-                    eyebrow="实验 02 · 控制变量的工程对比"
-                    heading="同样跑这套 while 循环：口头模糊催改 vs 先写半页 SPEC，账单会差出多少？"
-                    accent="rose"
-                    variant="compare"
-                    steps={[
-                      {
-                        title: '第一步 · 为什么同样循环也会差很远',
-                        subtitle: '问题动机',
-                        body: '知道了外层就是个 4 步 while 循环，你可能会想：那是不是装上 Agent 就万事大吉了？其实同样跑这套循环，工程师的写法不同，账单能天差地别。',
-                      },
-                      {
-                        title: '第二步 · 控制变量的对比设计',
-                        subtitle: '控制变量',
-                        body: '首先我们把题目和工具完全固定：同一道“Markdown 笔记检索 CLI”需求，同一套 Pi（纯净无扩展）+ deepseek-flash。唯一只改“工作法”：A 组用口头一句话糊弄着连催 3 轮；B 组先花 3 分钟写半页 SPEC.md 规定输入输出与 node --test。',
-                      },
-                      {
-                        title: '第三步 · 即将对比的指标',
-                        subtitle: '只看硬指标',
-                        body: '我们不猜哪边更好，直接实录两边的全周期完整轨迹，只看两项硬指标：一共跑了多少步、累计烧掉多少 Token 和美元。先看 A 组。',
-                      },
-                    ]}
-                  />
-                )}
-
-                <div className="flex items-center justify-between gap-4 border-b border-stone-200 pb-2">
+            {/* SCENE 3A: Tool Form 1 - Web Chat & The Local Wall */}
+            <ActTransitionLayer t={t} start={S3A_START} end={S3A_END}>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-[11px] font-mono uppercase tracking-wider text-stone-500">
-                      CONTROL EXPERIMENT 02 · 同一套 while 循环工程实测
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-stone-600 uppercase">
+                      SCENE 3A · 主流工具 3 大形态（1 / 3）
                     </div>
-                    <h2 className="text-[20.5px] font-bold text-stone-900 mt-0.5 leading-tight">
-                      {isCached
-                        ? `同一需求实测差出 ${ratio} 倍 Token：为什么需要理解上下文与工程约束`
-                        : '同一需求对照实验：口头模糊催改 vs 半页 SPEC 规范'}
+                    <h2 className="text-[28px] font-extrabold text-stone-900 mt-1">
+                      网页 / 桌面对话：零门槛王牌，但挡在一堵物理墙外
                     </h2>
                   </div>
-                  <ExperimentPhaseBar
-                    phases={ACT3_PHASES}
-                    activePhaseId={act3ActivePhase}
-                    onSeekPhase={(sec) => {
-                      setCacheGuardMode('auto');
-                      helpers.pause();
-                      helpers.seek(sec);
-                    }}
-                  />
+                  <ExperimentPhaseBar phases={ACT3_PHASES} activePhaseId={act3Phase} onSeekPhase={helpers.seek} />
                 </div>
 
-                {/* Cost Comparison Card */}
-                <div className="rounded-2xl bg-white border border-stone-200 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="text-[13.5px] font-bold text-stone-900">
-                      同一题目（Markdown 笔记检索 CLI · Pi + deepseek-flash）实录对比
-                    </div>
-                    {isSetupPhase ? (
-                      <span className="px-3 py-0.5 rounded-full font-mono text-[12px] font-semibold bg-stone-100 text-stone-700 border border-stone-200 shrink-0">
-                        待实测对照…
-                      </span>
-                    ) : isCached ? (
-                      <span className="px-3 py-0.5 rounded-full font-mono text-[12.5px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
-                        差距揭晓：{ratio}× Token · 节省 {VIBE_SPEC_METRICS.savedTokensPct}%
-                      </span>
-                    ) : (
-                      <span className="px-3 py-0.5 rounded-full font-mono text-[12px] font-bold bg-rose-50 text-rose-800 border border-rose-200 shrink-0">
-                        A 组实测：{VIBE_SPEC_METRICS.vibe.steps} 步 ·{' '}
-                        {VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()}t · $
-                        {VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Two competing workflow ratio bars */}
-                  <div className="space-y-2">
-                    {/* Group A: Vibe */}
-                    <div className="flex items-center gap-3">
-                      <div className="w-40 shrink-0 text-[12px] font-semibold text-stone-700">
-                        A 组：口头模糊催改
+                <div className="grid flex-1 grid-cols-12 gap-6 items-stretch">
+                  <div className="col-span-7 rounded-3xl border border-stone-200 bg-white p-7 shadow-sm flex flex-col justify-between">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3">
+                        <MessageSquare className="h-8 w-8 text-stone-800" />
+                        <div className="text-[22px] font-extrabold text-stone-900">ChatGPT / Claude / Gemini / DeepSeek Web</div>
                       </div>
-                      <div className="flex-1 h-6 rounded-lg bg-stone-100 overflow-hidden p-0.5 relative flex items-center">
-                        <div
-                          style={{ width: `${vibeBarWidth}%` }}
-                          className="h-full rounded-md bg-rose-600 shrink-0"
-                        />
-                        <span
-                          className={`text-[11.5px] font-mono font-semibold px-2.5 truncate ${
-                            vibeBarWidth > 55
-                              ? 'absolute left-1 text-white'
-                              : 'text-stone-500'
-                          }`}
-                        >
-                          {isSetupPhase
-                            ? '待实测对照…'
-                            : `${VIBE_SPEC_METRICS.vibe.steps} 步 / ${VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()}t / $${VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)}`}
-                        </span>
+                      <div className="grid grid-cols-2 gap-3 text-[15px]">
+                        <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-emerald-950">
+                          <strong>绝对强项</strong><br />学陌生概念、拆需求、润色文档、随手传截图和 PDF。
+                        </div>
+                        <div className="rounded-2xl bg-blue-50 border border-blue-200 p-4 text-blue-950">
+                          <strong>门槛最低</strong><br />打开浏览器就能聊，手机电脑随时接续，零配置。
+                        </div>
                       </div>
                     </div>
-
-                    {/* Group B: SPEC */}
-                    <div className="flex items-center gap-3">
-                      <div className="w-40 shrink-0 text-[12px] font-semibold text-stone-700">
-                        B 组：半页 SPEC + 自动测试
-                      </div>
-                      <div className="flex-1 h-6 rounded-lg bg-stone-100 overflow-hidden p-0.5 relative flex items-center">
-                        <div
-                          style={{ width: `${barWidth}%` }}
-                          className="h-full rounded-md bg-emerald-600 shrink-0"
-                        />
-                        <span
-                          className={`text-[11.5px] font-mono font-semibold px-2.5 truncate ${
-                            isCached && barWidth > 55
-                              ? 'absolute left-1 text-white'
-                              : isCached
-                                ? 'text-emerald-800'
-                                : 'text-stone-500'
-                          }`}
-                        >
-                          {isSetupPhase
-                            ? '待实测对照…'
-                            : isCached
-                              ? `${VIBE_SPEC_METRICS.spec.steps} 步 / ${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()}t / $${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)} (1.0×)`
-                              : '待实测对照…'}
-                        </span>
-                      </div>
+                    <div className="rounded-xl bg-stone-50 border border-stone-200 p-4 text-[14px] text-stone-600">
+                      只要你的任务不涉及改本地多文件，它至今都是最舒服的起点。
                     </div>
                   </div>
-
-                  <div className="flex items-center justify-between text-[12px] text-stone-600 pt-0.5">
-                    <span>
-                      原因：每轮重传完整历史消息，缺乏边界与验收时多轮返工会让上下文持续滚雪球。
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => helpers.openModal('cost')}
-                      className="font-semibold text-stone-800 hover:underline cursor-pointer shrink-0"
-                    >
-                      打开多轮账单模拟器 →
-                    </button>
+                  <div className="col-span-5 rounded-3xl border-2 border-dashed border-rose-400 bg-rose-50/60 p-8 flex flex-col items-center justify-center text-center space-y-4">
+                    <Lock className="h-12 w-12 text-rose-600" />
+                    <div className="text-[22px] font-extrabold text-rose-950">跨不过的物理隔离墙</div>
+                    <p className="text-[15px] leading-relaxed text-rose-900">
+                      碰不到你的<strong>本地硬盘、命令行终端与 Git 仓库</strong>。一旦要“改 5 个文件、跑测试、修报错”，就退回人肉搬运工。
+                    </p>
                   </div>
                 </div>
+              </div>
+            </ActTransitionLayer>
 
-                {/* 6-EP Clickable Map */}
-                <div
-                  className={`rounded-2xl transition-all ${
-                    highlightRoadmap
-                      ? 'bg-amber-50/60 border border-amber-200 p-2.5 shadow-2xs'
-                      : 'p-0.5'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-[12.5px] font-semibold text-stone-700 mb-1.5">
-                    <span className="inline-flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-stone-500" />
-                      全课程 6 集路线（点击任意一集可直接跳转）：
-                    </span>
-                    {highlightRoadmap && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-mono text-[11px]">
-                        每一集解决其中一环瓶颈
-                      </span>
-                    )}
+            {/* SCENE 3B: Tool Form 2 - First-Party Terminal Agents */}
+            <ActTransitionLayer t={t} start={S3B_START} end={S3B_END}>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-amber-700 uppercase">
+                      SCENE 3B · 主流工具 3 大形态（2 / 3）
+                    </div>
+                    <h2 className="text-[28px] font-extrabold text-stone-900 mt-1">
+                      原厂终端 Agent：模型与外壳深度磨合
+                    </h2>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {COURSE_NODES.map((node) => {
-                      const current = node.slug === '00-setup';
+                  <ExperimentPhaseBar phases={ACT3_PHASES} activePhaseId={act3Phase} onSeekPhase={helpers.seek} />
+                </div>
+
+                <div className="grid flex-1 grid-cols-2 gap-8 items-stretch">
+                  <div className="rounded-3xl border-2 border-amber-500 bg-white p-7 shadow-md flex flex-col justify-between">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="text-[24px] font-extrabold text-stone-900">Claude Code</div>
+                        <span className="rounded-full bg-amber-100 px-3 py-1 text-[11.5px] font-bold text-amber-900">Anthropic 原厂</span>
+                      </div>
+                      <ul className="space-y-2.5 text-[15px] text-stone-700">
+                        <li>• <strong>Plan Mode</strong>：先写清晰计划，确认后再动大仓库</li>
+                        <li>• <strong>Sub-agents</strong>：子代理并行排查，不弄脏主上下文</li>
+                        <li>• <strong>deny-first 权限拦截</strong>：大型重构口碑标杆</li>
+                      </ul>
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-stone-100 text-[13px] text-stone-500">
+                      取舍：强绑定 Anthropic 生态，重度连跑易撞 5 小时限额。
+                    </div>
+                  </div>
+                  <div className="rounded-3xl border-2 border-sky-500 bg-white p-7 shadow-md flex flex-col justify-between">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="text-[24px] font-extrabold text-stone-900">OpenAI Codex CLI</div>
+                        <span className="rounded-full bg-sky-100 px-3 py-1 text-[11.5px] font-bold text-sky-900">OpenAI 原厂</span>
+                      </div>
+                      <ul className="space-y-2.5 text-[15px] text-stone-700">
+                        <li>• <strong>Rust 高性能内核</strong>：本地启动与命令执行极快</li>
+                        <li>• <strong>云端并行沙盒</strong>：独立任务丢后台异步跑完交 PR</li>
+                        <li>• <strong>订阅打通</strong>：直接复用 ChatGPT 订阅额度</li>
+                      </ul>
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-stone-100 text-[13px] text-stone-500">
+                      取舍：同样绑定单一厂商，需留意云沙盒与本机环境差异。
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ActTransitionLayer>
+
+            {/* SCENE 3C: Tool Form 3 - Open-Source Harnesses (OpenCode vs Pi) */}
+            <ActTransitionLayer t={t} start={S3C_START} end={S3C_END}>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-emerald-700 uppercase">
+                      SCENE 3C · 主流工具 3 大形态（3 / 3 · 模型无关）
+                    </div>
+                    <h2 className="text-[28px] font-extrabold text-stone-900 mt-1">
+                      开源 Harness：全功能瑞士军刀 OpenCode vs 玻璃引擎盖 Pi
+                    </h2>
+                  </div>
+                  <ExperimentPhaseBar phases={ACT3_PHASES} activePhaseId={act3Phase} onSeekPhase={helpers.seek} />
+                </div>
+
+                <div className="grid flex-1 grid-cols-2 gap-8 items-stretch">
+                  <div className="rounded-3xl border border-stone-300 bg-white p-8 flex flex-col justify-between shadow-sm">
+                    <div className="space-y-3">
+                      <span className="rounded-full bg-stone-100 px-3 py-1 font-mono text-[12px] font-bold text-stone-700">全功能套件</span>
+                      <div className="text-[26px] font-extrabold text-stone-900">OpenCode</div>
+                      <p className="text-[15px] leading-relaxed text-stone-600">
+                        MIT 开源，内置完整工具集、LSP 与权限交互，支持 75+ 服务商与本地 Ollama，开箱接近原厂体验。
+                      </p>
+                    </div>
+                    <div className="space-y-2 mt-4 font-mono">
+                      <div className="flex justify-between text-[13px]">
+                        <span>note-cli 实录总 Token</span>
+                        <strong className="text-stone-900">{HARNESS_METRICS.opencode.totalTokens.toLocaleString()}t</strong>
+                      </div>
+                      <div className="h-5 rounded-full bg-stone-100 overflow-hidden"><div className="h-full w-full bg-stone-700 rounded-full" /></div>
+                      <div className="text-[12px] text-stone-500">首轮前缀 {HARNESS_METRICS.opencode.firstInputTokens.toLocaleString()}t</div>
+                    </div>
+                  </div>
+                  <div className="rounded-3xl border-2 border-emerald-500 bg-emerald-50/40 p-8 flex flex-col justify-between shadow-md">
+                    <div className="space-y-3">
+                      <span className="rounded-full bg-emerald-600 px-3 py-1 font-mono text-[12px] font-bold text-white">极简透明 · 省 {HARNESS_METRICS.piSavedTokensPct}%</span>
+                      <div className="text-[26px] font-extrabold text-emerald-950">Pi（只有 4 个工具）</div>
+                      <p className="text-[15px] leading-relaxed text-emerald-900">
+                        只有 <code className="font-mono font-bold">read / write / edit / bash</code>，像装了透明玻璃引擎盖的跑车，最适合看清底层！
+                      </p>
+                    </div>
+                    <div className="space-y-2 mt-4 font-mono">
+                      <div className="flex justify-between text-[13px]">
+                        <span>note-cli 实录总 Token</span>
+                        <strong className="text-emerald-800">{HARNESS_METRICS.pi.totalTokens.toLocaleString()}t (-{HARNESS_METRICS.piSavedTokensPct}%)</strong>
+                      </div>
+                      <div className="h-5 rounded-full bg-emerald-100 overflow-hidden">
+                        <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${Math.round((HARNESS_METRICS.pi.totalTokens / HARNESS_METRICS.opencode.totalTokens) * 100)}%` }} />
+                      </div>
+                      <div className="text-[12px] text-emerald-800">首轮前缀仅 {HARNESS_METRICS.pi.firstInputTokens.toLocaleString()}t（轻 {HARNESS_METRICS.firstInputRatio}×）</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ActTransitionLayer>
+
+            {/* SCENE 3D: 30-Second Decision Playbook */}
+            <ActTransitionLayer t={t} start={S3D_START} end={S3D_END}>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-blue-700 uppercase">
+                      SCENE 3D · 按需求选工具
+                    </div>
+                    <h2 className="text-[28px] font-extrabold text-stone-900 mt-1">
+                      别纠结，按你当下的需求 30 秒对号入座
+                    </h2>
+                  </div>
+                  <ExperimentPhaseBar phases={ACT3_PHASES} activePhaseId={act3Phase} onSeekPhase={helpers.seek} />
+                </div>
+
+                <div className="grid flex-1 grid-cols-3 gap-6 items-stretch">
+                  <div className="rounded-3xl border border-stone-200 bg-white p-8 flex flex-col justify-between shadow-sm">
+                    <div className="space-y-3">
+                      <MessageSquare className="h-9 w-9 text-stone-700" />
+                      <div className="text-[14px] font-bold text-stone-500">如果你只查资料、学概念、写文案</div>
+                      <div className="text-[24px] font-extrabold text-stone-900">网页对话就够了</div>
+                    </div>
+                    <div className="text-[13.5px] text-stone-600">ChatGPT / Claude / Gemini / DeepSeek Web</div>
+                  </div>
+                  <div className="rounded-3xl border-2 border-amber-500 bg-amber-50/40 p-8 flex flex-col justify-between shadow-md">
+                    <div className="space-y-3">
+                      <ShieldCheck className="h-9 w-9 text-amber-700" />
+                      <div className="text-[14px] font-bold text-amber-800">如果经常改大仓库且预算充足</div>
+                      <div className="text-[24px] font-extrabold text-stone-900">Claude Code / Codex</div>
+                    </div>
+                    <div className="text-[13.5px] text-amber-950">享受模型与外壳深度联合调优</div>
+                  </div>
+                  <div className="rounded-3xl border-2 border-emerald-500 bg-emerald-50/40 p-8 flex flex-col justify-between shadow-md">
+                    <div className="space-y-3">
+                      <Terminal className="h-9 w-9 text-emerald-700" />
+                      <div className="text-[14px] font-bold text-emerald-800">想压低成本、自由换模型 &amp; 学底层</div>
+                      <div className="text-[24px] font-extrabold text-emerald-950">OpenCode / Pi</div>
+                    </div>
+                    <div className="text-[13.5px] text-emerald-900">本课实战（EP 06）直接带你上手。</div>
+                  </div>
+                </div>
+              </div>
+            </ActTransitionLayer>
+
+            {/* SCENE 4A: 4 Everyday Puzzles + 7-Episode Map */}
+            <ActTransitionLayer t={t} start={S4A_START} end={S4A_END} isLast>
+              <div className="flex h-full flex-col justify-between gap-5">
+                <div>
+                  <div className="font-mono text-[11px] font-bold tracking-wider text-blue-700 uppercase">
+                    SCENE 4A · 这 4 个日常怪现象，逼着我们掀开大脑引擎盖
+                  </div>
+                  <h2 className="text-[26px] font-extrabold text-stone-900 mt-1">
+                    {t < S4A_MAP_START ? '认真用上一周 AI，你一定会撞上这 4 个怪问题' : '全课 7 集学习地图：把这 4 个谜底逐个拆穿'}
+                  </h2>
+                </div>
+
+                {t < S4A_MAP_START ? (
+                  <div className="grid flex-1 grid-cols-2 gap-5 items-stretch">
+                    {FOUR_PUZZLES.map((p) => (
+                      <div key={p.num} className="rounded-3xl border-2 border-amber-300 bg-amber-50/60 p-7 flex flex-col justify-between shadow-sm">
+                        <div className="space-y-3">
+                          <div className="inline-flex items-center gap-1.5 font-mono text-[12px] font-bold text-amber-800">
+                            <HelpCircle className="h-4 w-4" />
+                            怪现象 {p.num}
+                          </div>
+                          <div className="text-[21px] font-extrabold text-stone-900 leading-snug">{p.q}</div>
+                        </div>
+                        <div className="text-[13px] font-semibold text-amber-900">{p.hint}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid flex-1 grid-cols-4 gap-3 items-stretch">
+                    {COURSE_NODES.map((node, idx) => {
+                      const isCurrent = idx === 0;
+                      const isNext = idx === 1;
+                      const isTerminal = node.ep === 'EP 06';
                       return (
                         <button
                           key={node.slug}
                           type="button"
                           onClick={() => onJumpChapter(node.slug)}
-                          className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                            current
-                              ? 'bg-stone-900 border-stone-900 text-white shadow-sm'
-                              : highlightRoadmap
-                                ? 'bg-white hover:bg-amber-50/40 border-amber-300/80 text-stone-900 shadow-2xs'
-                                : 'bg-white hover:bg-stone-50 border-stone-200 text-stone-900'
+                          className={`group flex flex-col justify-between rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                            isNext
+                              ? 'border-blue-500 bg-blue-50/60 shadow-md ring-2 ring-blue-500/15'
+                              : isCurrent
+                                ? 'border-stone-900 bg-stone-900 text-white'
+                                : isTerminal
+                                  ? 'border-amber-300 bg-amber-50/60 hover:border-amber-500'
+                                  : 'border-stone-200 bg-white hover:border-blue-400 hover:shadow-sm'
                           }`}
                         >
-                          <div className="min-w-0">
-                            <div
-                              className={`text-[11px] font-mono font-bold ${
-                                current ? 'text-amber-300' : 'text-stone-500'
-                              }`}
-                            >
-                              {node.ep}
+                          <div>
+                            <div className="flex items-center justify-between">
+                              <span className={`font-mono text-[11px] font-bold ${isCurrent ? 'text-amber-300' : isNext ? 'text-blue-700' : 'text-stone-500'}`}>
+                                {node.ep}
+                              </span>
+                              {isNext && <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">下一集</span>}
+                              {isTerminal && <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-950">本地终端</span>}
                             </div>
-                            <div className="text-[13px] font-bold truncate mt-0.5">
-                              {node.title}
-                            </div>
-                            <div
-                              className={`text-[11px] truncate mt-0.5 ${
-                                current ? 'text-stone-300' : 'text-stone-500'
-                              }`}
-                            >
-                              {node.note}
-                            </div>
+                            <div className={`mt-2 text-[16px] font-extrabold ${isCurrent ? 'text-white' : 'text-stone-900'}`}>{node.title}</div>
+                            <div className={`mt-1 text-[12px] ${isCurrent ? 'text-stone-300' : 'text-stone-600'}`}>{node.note}</div>
                           </div>
-                          <ArrowRight
-                            className={`w-4 h-4 shrink-0 ${
-                              current ? 'text-amber-300' : 'text-stone-400'
-                            }`}
-                          />
+                          <div className={`mt-2 inline-flex items-center gap-1 text-[11.5px] font-bold ${isCurrent ? 'text-amber-300' : 'text-blue-600'}`}>
+                            <span>{isCurrent ? '当前所在' : '进入'}</span>
+                            {!isCurrent && <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />}
+                          </div>
                         </button>
                       );
                     })}
-                  </div>
-                </div>
-              </div>
-            </ActTransitionLayer>
-
-            {/* ACT 4: Summary & EP 02 Handoff (122.0–140.0s) */}
-            <ActTransitionLayer t={t} start={ACT4_START} end={ACT4_END} isLast>
-              <div className="h-full flex items-center justify-center">
-                <div className="w-full max-w-[920px] rounded-2xl bg-white border border-stone-200 shadow-sm p-8 space-y-6">
-                  <div className="flex items-center justify-between border-b border-stone-200 pb-4">
-                    <div>
-                      <div className="text-[12px] font-mono text-stone-500">EP 01 · TAKEAWAY</div>
-                      <h2 className="text-[26px] font-bold text-stone-900 mt-1">
-                        本集带走的两个基本事实
-                      </h2>
-                    </div>
-                    <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-5">
-                    <div className="p-5 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
-                      <div className="text-[13px] font-mono text-stone-500">事实 01</div>
-                      <div className="text-[17px] font-bold text-stone-900">
-                        大模型本身不直接操作本地环境
-                      </div>
-                      <p className="text-[13.5px] text-stone-600 leading-relaxed">
-                        所有读写文件与跑测试，都由本地 Harness 代码通过{' '}
-                        <code className="font-mono">while</code> 循环调度，再把输出塞回{' '}
-                        <code className="font-mono">messages[]</code>。
-                      </p>
-                    </div>
-
-                    <div className="p-5 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
-                      <div className="text-[13px] font-mono text-stone-500">事实 02</div>
-                      <div className="text-[17px] font-bold text-stone-900">
-                        每轮循环都在重发不断变长的历史
-                      </div>
-                      <p className="text-[13.5px] text-stone-600 leading-relaxed">
-                        既然每次请求都要把完整{' '}
-                        <code className="font-mono">messages[]</code> 重新发给云端，前缀是否稳定、返工步数是否受控，就会直接决定总账单。
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-4 pt-2 border-t border-stone-100">
-                    <span className="text-[13.5px] text-stone-800 font-medium">
-                      刚才看到 while 循环每轮都在重发整段历史——从第 1 轮到第 10 轮，账单具体怎么涨？进入 EP 02 亲手算一遍
-                    </span>
                     <button
                       type="button"
                       onClick={() => {
-                        onMarkChapterRead('00-setup');
+                        onMarkChapterRead('01-landscape');
                         onNextChapter();
                       }}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-[14px] font-semibold cursor-pointer shrink-0"
+                      className="flex flex-col justify-center items-center rounded-2xl border-2 border-dashed border-blue-400 bg-blue-50/40 p-4 text-center hover:bg-blue-100/60 transition cursor-pointer"
                     >
-                      <PlayCircle className="w-4 h-4" />
-                      → 进入 EP 02
+                      <PlayCircle className="h-9 w-9 text-blue-600" />
+                      <div className="mt-2 text-[15px] font-extrabold text-blue-950">进入 EP 02 原理课</div>
+                      <div className="mt-1 text-[11.5px] text-blue-800/80">追踪一句话在大脑里的完整旅程</div>
                     </button>
                   </div>
-                </div>
+                )}
               </div>
             </ActTransitionLayer>
+
+            <span className="hidden" data-ov={ov.toFixed(2)} />
           </div>
         );
       }}
     />
   );
-}
-
-function lerpWidth(
-  progress: number,
-  fromVal: number,
-  toVal: number,
-  isActiveTarget: boolean,
-): number {
-  if (!isActiveTarget) return 100;
-  const maxVal = Math.max(1, fromVal);
-  const pctFrom = (fromVal / maxVal) * 100;
-  const pctTo = Math.max(4, Math.round((toVal / maxVal) * 100));
-  return pctFrom + (pctTo - pctFrom) * clamp(progress, 0, 1);
 }

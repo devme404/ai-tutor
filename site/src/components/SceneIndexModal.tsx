@@ -51,7 +51,7 @@ export function SceneIndexModal({
       open={open}
       onClose={onClose}
       title="全课程章节与实验索引 (⌘K / Ctrl+K)"
-      subtitle="按概念、工具或报错关键词检索 EP 01–EP 06 任意片段与对应动手实验室"
+      subtitle="按概念、工具或报错关键词检索 EP 01–EP 07 任意片段与对应动手实验室"
       toolbar={
         <span className="rounded-full bg-stone-100 px-2.5 py-1 font-mono text-[11px] font-bold text-stone-600">
           匹配 {totalMatches} / {totalChapters} 节

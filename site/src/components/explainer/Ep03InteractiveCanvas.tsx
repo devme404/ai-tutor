@@ -15,7 +15,7 @@ import { ApiMetricsComparator } from '../ApiMetricsComparator.tsx';
 import { ToolLadderInteractive } from '../ToolLadderInteractive.tsx';
 import { TraceViewer } from '../TraceViewer.tsx';
 import { assetUrl } from '../../lib/assets.ts';
-import { HARNESS_METRICS } from '../../data/derivedMetrics.ts';
+import { HARNESS_METRICS, MINI_AGENT_METRICS, WEB_SEARCH_METRICS } from '../../data/derivedMetrics.ts';
 import { EP03_SCRIPT } from '../../data/scripts/ep03.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import {
@@ -42,7 +42,7 @@ const EP03_CHECKPOINTS: CanvasCheckpoint[] = [
     question: '无护栏组只跑了 4 轮，加 10 行护栏组反而多探索跑了 7 轮——你猜哪边总花销更少？',
     options: [
       { id: 'A', label: 'A. 4 轮的无护栏组更省', feedback: '直觉容易被轮次骗到！无护栏组每轮都把 200 行废日志重新发给模型，雪球很快滚爆。' },
-      { id: 'B', label: 'B. 7 轮的护栏组反而省一半以上', isExpected: true, feedback: '猜对了！虽然多跑 3 轮，但每步只带关键报错堆栈，总 Token 反而从 30,543 降到 11,524（省 62%）。' },
+      { id: 'B', label: 'B. 加护栏组反而省一半以上', isExpected: true, feedback: `猜对了！每步只带关键报错堆栈，总 Token 从 ${MINI_AGENT_METRICS.broken.totalTokens.toLocaleString()} 降到 ${MINI_AGENT_METRICS.safe.totalTokens.toLocaleString()}（省 ${MINI_AGENT_METRICS.savedTokensPct}%）。` },
     ],
   },
 ];
@@ -53,7 +53,7 @@ function getEp03StageLabCta(t: number): CanvasStageLabCta | null {
     return { label: '查看极简 Agent 截断前后完整轨迹 →', tabId: 'mini' };
   }
   if (t >= beatMap['act2-verdict'].start && t < beatMap['act2-diff'].start) {
-    return { label: '对比 Pi vs OpenCode 14 步轨迹 →', tabId: 'harness' };
+    return { label: '对比 Pi vs OpenCode 实测轨迹 →', tabId: 'harness' };
   }
   if (t >= beatMap['act4-popup'].start && t <= actMap['security-cu'].end) {
     return { label: '逐帧回放 6 张桌面代理实拍 →', tabId: 'cu' };
@@ -81,7 +81,7 @@ const ACT1_PHASES: ExperimentPhaseItem[] = [
 const ACT2_PHASES: ExperimentPhaseItem[] = [
   { id: 'setup', label: '1. 搭建对照实验', seekTo: EP03_BM['act2-why'].start + 0.2 },
   { id: 'prefix-baseline', label: '2. 首轮起点', seekTo: EP03_BM['act2-baseline'].start + 0.2 },
-  { id: 'benchmark-verdict', label: '3. 14 步实测对比', seekTo: EP03_BM['act2-verdict'].start + 0.2 },
+  { id: 'benchmark-verdict', label: '3. 实测账单对比', seekTo: EP03_BM['act2-verdict'].start + 0.2 },
   { id: 'diff-mode', label: '4. 局部 Diff 改代码', seekTo: EP03_BM['act2-diff'].start + 0.2 },
 ];
 
@@ -102,27 +102,27 @@ const ACT4_PHASES: ExperimentPhaseItem[] = [
 const TOOL_LADDER = [
   {
     level: 'L1',
-    name: '只读探查',
-    tools: 'read / glob / grep',
-    risk: '零副作用，可默认放行',
+    name: '本地文件与 Shell CLI',
+    tools: 'read / edit / grep / bash',
+    risk: '首选：确定性最高、极低 Token，大输出必头尾截断',
   },
   {
     level: 'L2',
-    name: '受控修改与命令',
-    tools: 'edit / write / shell',
-    risk: '须限制允许命令与目录，大输出必截断',
+    name: 'Web Search / Fetch 去噪',
+    tools: 'web_search / fetch（剥离 HTML）',
+    risk: '补全知识截止后的文档；未清洗 HTML 会塞入上万冗余 Token',
   },
   {
     level: 'L3',
-    name: '外部文档检索',
-    tools: 'web_search / fetch',
-    risk: '未清洗 HTML 会塞入上万冗余 Token',
+    name: '浏览器 DOM 自动化',
+    tools: 'Playwright / DevTools',
+    risk: '读取渲染后 DOM 与 Console 报错，适合前端 UI 验收',
   },
   {
     level: 'L4',
-    name: '跨应用扩展与 GUI',
-    tools: 'MCP / Skills / Computer Use',
-    risk: '每步上传整屏截图，遇突发弹窗有误操作风险',
+    name: 'Computer Use 视觉 GUI',
+    tools: '截屏识坐标 + 键鼠模拟',
+    risk: '兜底无 API 老软件；须沙盒隔离，遇权限弹窗强制停下等人类确认',
   },
 ];
 
@@ -197,9 +197,9 @@ export function Ep03InteractiveCanvas({
 
   return (
     <InteractiveCanvasShell
-      chapterCode="EP 03"
-      chapterTitle="Harness 工程、工具边界与安全护栏"
-      chapterSlug="03-agent-harness"
+      chapterCode="EP 05"
+      chapterTitle="Agent 与 Harness：循环、MCP、工具与安全边界"
+      chapterSlug="05-agent-harness"
       duration={EP03_DURATION}
       acts={EP03_SCRIPT.acts}
       beats={EP03_SCRIPT.beats}
@@ -212,12 +212,12 @@ export function Ep03InteractiveCanvas({
       hasOverride={hasOverride}
       onClearOverrides={clearOverrides}
       overrideResetTrigger={overrideTrigger}
-      modalTitle="EP 03 · Harness 护栏与工具实录实验室"
+      modalTitle="EP 05 · Harness 护栏与工具实录实验室"
       modalSubtitle="查看 Mini-Agent 截断对比、OpenCode vs Pi 轨迹、Web Search 指标与 Computer Use 帧回放"
       modalTabs={EP03_MODAL_TABS}
       onMarkChapterRead={onMarkChapterRead}
       onNextChapter={onNextChapter}
-      nextLabel="下一集 EP 04 →"
+      nextLabel="下一集 EP 06 →"
       onOpenHandbook={onOpenHandbook}
       renderModalTab={(tabId) => {
         if (tabId === 'mini') {
@@ -493,21 +493,36 @@ export function Ep03InteractiveCanvas({
                     : 'diff-mode';
         const isDiff = act2Phase === 'diff-mode';
         const isAct2Baseline = act2Phase === 'prefix-baseline' || act2Phase === 'setup';
-        const act2StepProgress = isAct2Baseline
+        const piStepProgress = isAct2Baseline
           ? Math.max(
               1,
               Math.min(
-                14,
+                HARNESS_METRICS.pi.steps,
                 Math.round(
                   lerp(
                     1,
-                    14,
+                    HARNESS_METRICS.pi.steps,
                     seg(t, EP03_BM['act2-baseline'].start + 0.5, EP03_BM['act2-verdict'].start - 0.5),
                   ),
                 ),
               ),
             )
-          : 14;
+          : HARNESS_METRICS.pi.steps;
+        const ocStepProgress = isAct2Baseline
+          ? Math.max(
+              1,
+              Math.min(
+                HARNESS_METRICS.opencode.steps,
+                Math.round(
+                  lerp(
+                    1,
+                    HARNESS_METRICS.opencode.steps,
+                    seg(t, EP03_BM['act2-baseline'].start + 0.5, EP03_BM['act2-verdict'].start - 0.5),
+                  ),
+                ),
+              ),
+            )
+          : HARNESS_METRICS.opencode.steps;
 
         // Act 3 phase resolution (90.0 - 132.0s)
         const act3Mode =
@@ -562,14 +577,14 @@ export function Ep03InteractiveCanvas({
                     EP03_BM['act1-guess'].start,
                   ]}
                   variant="detective"
-                  bridgeFrom="承接 EP 02 · 90 条日志曾让思考膨胀 7.1 倍，测试动辄吐两百行怎么办？"
+                  bridgeFrom="承接 EP 04 · 90 条日志曾让思考膨胀 7.1 倍，测试动辄吐两百行怎么办？"
                   eyebrow="ACT 01 · 实验准备"
                   heading="把“防日志刷屏”写进代码：10 行护栏到底能省多少？"
                   accent="amber"
                   steps={[
                     {
                       title: '01 为什么要测',
-                      subtitle: '承接 EP 02',
+                      subtitle: '承接 EP 04',
                       body: '现实中跑测试动辄吐出两百多行日志，人根本来不及每次手动删。与其口头嘱咐模型别看废话，不如用代码自动拦截。',
                       bullets: [
                         '痛点：大量重复日志塞进 messages[] 后每轮重发',
@@ -581,7 +596,7 @@ export function Ep03InteractiveCanvas({
                       subtitle: '控制单一变量',
                       body: '在同一份故障仓库里运行 node test.mjs（先吐 200 行 [DEBUG]，最后 3 行才是报错），对比两组 Agent。',
                       bullets: [
-                        '对照组：无护栏，22,748 字符原样塞回上下文',
+                        `对照组：无护栏，${MINI_AGENT_METRICS.broken.maxLogChars.toLocaleString()} 字符原样塞回上下文`,
                         '实验组：加 ~10 行护栏（超 25 行截为前 5 + 后 20 行 + 锁定 cwd）',
                       ],
                     },
@@ -603,7 +618,7 @@ export function Ep03InteractiveCanvas({
                   <div className="min-w-0">
                     <div className="flex items-center gap-3 flex-wrap">
                       <span className="text-[11px] font-mono uppercase tracking-wider text-stone-500">
-                        EXPERIMENT 03-A · 50 行极简 AGENT vs 加 10 行护栏
+                        护栏对比 · 裸跑 vs 加 10 行输出截断
                       </span>
                       <ExperimentPhaseBar
                         phases={ACT1_PHASES}
@@ -628,10 +643,10 @@ export function Ep03InteractiveCanvas({
                     }`}
                   >
                     {showAct1Verdict
-                      ? '11,524 tokens · $0.001692 (-62%)'
+                      ? `${MINI_AGENT_METRICS.safe.totalTokens.toLocaleString()} tokens · $${MINI_AGENT_METRICS.safe.totalCostUsd.toFixed(6)} (-${MINI_AGENT_METRICS.savedTokensPct}%)`
                       : showSafeRun
-                        ? `护栏运行中：第 ${safeTurnNum} / 7 轮`
-                        : '30,543 tokens · $0.003735'}
+                        ? `护栏运行中：第 ${safeTurnNum} / ${MINI_AGENT_METRICS.safe.turns} 轮`
+                        : `${MINI_AGENT_METRICS.broken.totalTokens.toLocaleString()} tokens · $${MINI_AGENT_METRICS.broken.totalCostUsd.toFixed(6)}`}
                   </span>
                 </div>
 
@@ -647,37 +662,37 @@ export function Ep03InteractiveCanvas({
                             : '10 行护栏拦截 stdout + cwd 锁定后进入 messages[]'}
                         </span>
                         <span className={showSafeRun ? 'text-emerald-400' : 'text-rose-400'}>
-                          {showSafeRun ? '已截断：1,292 chars' : '未截断：22,748 chars'}
+                          {showSafeRun ? '已截断：保留头5+尾20行' : `未截断：${MINI_AGENT_METRICS.broken.maxLogChars.toLocaleString()} chars`}
                         </span>
                       </div>
 
                       {!showSafeRun ? (
                         <div className="space-y-2.5">
                           <pre className="font-mono text-[11.5px] leading-relaxed text-rose-200/90 whitespace-pre-wrap bg-stone-950/70 rounded-xl p-3 border border-stone-800">
-                            {`[DEBUG 08:50:01Z] subsystem=config-loader worker=1 mem_rss=42017KB status=OK\n[DEBUG 08:50:02Z] subsystem=config-loader worker=2 mem_rss=42034KB status=OK\n... (中间 200 行重复启动日志全部原样写进 messages[]) ...\n[DEBUG 08:53:40Z] subsystem=config-loader worker=200 status=OK\n\nAssertionError [ERR_ASSERTION]: 'abc123' !== 'abc123=='`}
+                            {`[DEBUG 10:15:01Z] subsystem=note-scanner worker=1 scanning=notes/archive-001.md\n[DEBUG 10:15:02Z] subsystem=note-scanner worker=2 scanning=notes/archive-002.md\n... (中间 200 行扫描日志原样塞进 note-cli messages[]) ...\n\nAssertionError: Expected 'https://nodejs.org/api/typescript.html' got 'https'`}
                           </pre>
                           <div className="grid grid-cols-4 gap-2 font-mono text-[11px]">
                             <div className="rounded-lg bg-stone-800/80 px-2.5 py-1.5 text-stone-300">
-                              Turn 1: <span className="text-white font-bold">515t</span>
+                              Turn 1: <span className="text-white font-bold">启动读题</span>
                             </div>
                             <div className="rounded-lg bg-stone-800/80 px-2.5 py-1.5 text-stone-300">
-                              Turn 2: <span className="text-rose-300 font-bold">10,087t</span>
+                              Turn 2: <span className="text-rose-300 font-bold">日志撑爆</span>
                             </div>
                             <div className="rounded-lg bg-stone-800/80 px-2.5 py-1.5 text-stone-300">
-                              Turn 3: <span className="text-rose-300 font-bold">20,082t</span>
+                              Turn 3: <span className="text-rose-300 font-bold">重发膨胀</span>
                             </div>
                             <div className="rounded-lg bg-rose-950/80 border border-rose-800/70 px-2.5 py-1.5 text-rose-200">
-                              Turn 4: <span className="font-bold">30,543t</span>
+                              总计: <span className="font-bold">{MINI_AGENT_METRICS.broken.totalTokens.toLocaleString()}t</span>
                             </div>
                           </div>
                         </div>
                       ) : (
                         <div className="space-y-2.5">
                           <pre className="font-mono text-[11px] leading-snug text-amber-200/95 bg-stone-950/80 rounded-xl p-2.5 border border-stone-800 whitespace-pre-wrap">
-                            {`// ~10 行护栏：head 5 行 + tail 20 行 + cwd 锁\nif (!cmdAllowed(cmd) || !inCwd(cwd)) return 'Guardrail blocked';\nconst lines = stdout.split('\\n');\nconst clipped = lines.length > 25\n  ? [...lines.slice(0, 5), '...[truncated]...', ...lines.slice(-20)].join('\\n')\n  : stdout; // 22,744 chars 冗余 -> 1,292 chars`}
+                            {`// ~10 行护栏：head 5 行 + tail 20 行 + cwd 锁\nif (!cmdAllowed(cmd) || !inCwd(cwd)) return 'Guardrail blocked';\nconst lines = stdout.split('\\n');\nconst clipped = lines.length > 25\n  ? [...lines.slice(0, 5), '...[truncated]...', ...lines.slice(-20)].join('\\n')\n  : stdout; // ${MINI_AGENT_METRICS.broken.maxLogChars.toLocaleString()} chars 冗余 -> ~1.4k chars`}
                           </pre>
                           <pre className="font-mono text-[11px] leading-snug text-emerald-200/95 bg-emerald-950/25 rounded-xl p-2.5 border border-emerald-900/50 whitespace-pre-wrap">
-                            {`[DEBUG 08:50:01Z] ... worker=1..5 status=OK\n... [Harness 已截断中间 235 行冗余日志，保留尾部堆栈] ...\n    at file:///workspace/safe/test.mjs:11:8\nAssertionError: actual 'abc123' !== expected 'abc123=='`}
+                            {`[DEBUG 10:15:01Z] subsystem=note-scanner worker=1..5\n... [Harness 已截断中间冗余扫描日志，保留关键尾部报错] ...\n    at file:///workspace/safe/test.mjs:11:8\nAssertionError: Expected 'https://nodejs.org/api/typescript.html' got 'https'`}
                           </pre>
                         </div>
                       )}
@@ -686,10 +701,10 @@ export function Ep03InteractiveCanvas({
                     <div className="pt-2.5 border-t border-stone-800 flex items-center justify-between text-[12px] text-stone-300">
                       <span>
                         {!showSafeRun
-                          ? '后续第 2、3、4 轮每发一次请求，这 22,748 字符都被迫重新发送计费。'
+                          ? `后续每发一次请求，这 ${MINI_AGENT_METRICS.broken.maxLogChars.toLocaleString()} 字符扫描日志都被迫重新发送计费。`
                           : showAct1Verdict
-                            ? '头尾截断 + 命令/目录门禁：模型第 1 轮即定位第 11 行，7 轮稳健收工。'
-                            : `正在以每轮轻量上下文推进 7 轮修复循环（当前第 ${safeTurnNum} / 7 轮）…`}
+                            ? `头尾截断 + 命令/目录门禁：模型干净修复 src/frontmatter.mjs，省下 ${MINI_AGENT_METRICS.savedTokensPct}%！`
+                            : `正在以每轮轻量上下文推进修复循环（当前第 ${safeTurnNum} / ${MINI_AGENT_METRICS.safe.turns} 轮）…`}
                       </span>
                     </div>
                   </div>
@@ -701,15 +716,15 @@ export function Ep03InteractiveCanvas({
                         <span className="text-[13px] font-bold text-stone-900">累计 Token 柱状对照</span>
                         {showAct1Verdict && (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono text-[11px] font-bold">
-                            -62%
+                            -{MINI_AGENT_METRICS.savedTokensPct}%
                           </span>
                         )}
                       </div>
                       <div className="space-y-2">
                         <div>
                           <div className="flex justify-between text-[12px] font-mono mb-1">
-                            <span className="text-stone-600">无护栏 (4 轮)</span>
-                            <span className="text-rose-700 font-bold">30,543 t</span>
+                            <span className="text-stone-600">无护栏 ({MINI_AGENT_METRICS.broken.turns} 轮)</span>
+                            <span className="text-rose-700 font-bold">{MINI_AGENT_METRICS.broken.totalTokens.toLocaleString()} t</span>
                           </div>
                           <div className="h-2.5 rounded-full bg-stone-100 overflow-hidden">
                             <div className="h-full bg-rose-600 rounded-full w-full" />
@@ -718,7 +733,7 @@ export function Ep03InteractiveCanvas({
                         <div>
                           <div className="flex justify-between text-[12px] font-mono mb-1">
                             <span className="text-stone-600">
-                              {showSafeRun ? '加 10 行护栏 (7 轮)' : '加护栏实验组'}
+                              {showSafeRun ? `加 10 行护栏 (${MINI_AGENT_METRICS.safe.turns} 轮)` : '加护栏实验组'}
                             </span>
                             {!showSafeRun ? (
                               <span className="text-stone-400 font-medium">
@@ -727,8 +742,8 @@ export function Ep03InteractiveCanvas({
                             ) : (
                               <span className="text-emerald-700 font-bold">
                                 {showAct1Verdict
-                                  ? '11,524 t (-62%)'
-                                  : `${Math.round(11524 * safeTurnProg).toLocaleString()} t (${safeTurnNum}/7 轮)`}
+                                  ? `${MINI_AGENT_METRICS.safe.totalTokens.toLocaleString()} t (-${MINI_AGENT_METRICS.savedTokensPct}%)`
+                                  : `${Math.round(MINI_AGENT_METRICS.safe.totalTokens * safeTurnProg).toLocaleString()} t (${safeTurnNum}/${MINI_AGENT_METRICS.safe.turns} 轮)`}
                               </span>
                             )}
                           </div>
@@ -755,22 +770,22 @@ export function Ep03InteractiveCanvas({
                             </div>
                             <div className="grid grid-cols-2 gap-2 font-mono text-[11.5px]">
                               <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
-                                <div className="text-rose-700">无护栏 · 4 轮</div>
+                                <div className="text-rose-700">无护栏 · {MINI_AGENT_METRICS.broken.turns} 轮</div>
                                 <div className="text-[15px] font-bold text-rose-900 mt-0.5">
-                                  30,543t
+                                  {MINI_AGENT_METRICS.broken.totalTokens.toLocaleString()}t
                                 </div>
-                                <div className="text-rose-700">$0.003735</div>
+                                <div className="text-rose-700">${MINI_AGENT_METRICS.broken.totalCostUsd.toFixed(6)}</div>
                               </div>
                               <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
-                                <div className="text-emerald-700">加护栏 · 7 轮</div>
+                                <div className="text-emerald-700">加护栏 · {MINI_AGENT_METRICS.safe.turns} 轮</div>
                                 <div className="text-[15px] font-bold text-emerald-900 mt-0.5">
-                                  11,524t (-62%)
+                                  {MINI_AGENT_METRICS.safe.totalTokens.toLocaleString()}t (-{MINI_AGENT_METRICS.savedTokensPct}%)
                                 </div>
-                                <div className="text-emerald-700">$0.001692</div>
+                                <div className="text-emerald-700">${MINI_AGENT_METRICS.safe.totalCostUsd.toFixed(6)}</div>
                               </div>
                             </div>
                             <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[12px] text-amber-950 leading-snug">
-                              <strong>衔接实验 02：</strong>自己写的 10 行循环就能省 62%，那成熟开源 Harness 本身的系统开销差多少？
+                              <strong>衔接实验 02：</strong>自己写的 10 行循环就能省 {MINI_AGENT_METRICS.savedTokensPct}%，那成熟开源 Harness 修 note-cli 差多少？
                             </div>
                           </div>
                           <button
@@ -851,19 +866,19 @@ export function Ep03InteractiveCanvas({
                     {
                       title: '02 怎么锁死条件',
                       subtitle: '排除外部干扰',
-                      body: '把题面与推理引擎完全锁死：同一份登录 Bug 仓库、同一个 deepseek-flash 模型，并专门关掉 Pi 的多余外部插件。',
+                      body: '把题面与推理引擎完全锁死：同一份 note-cli 跨文件 Bug 仓库、同一个 deepseek-flash 模型，并专门关掉 Pi 的多余外部插件。',
                       bullets: [
-                        '同题同引擎：登录 Bug 仓库 + deepseek-flash',
+                        '同题同引擎：note-cli 跨文件 Bug 仓库 + deepseek-flash',
                         '变量隔离：关闭 Pi 闲置插件避免额外税负',
                       ],
                     },
                     {
                       title: '03 看哪些指标',
-                      subtitle: '起点、14 步与 Diff',
-                      body: '依次观察 Turn 1 首轮前缀体积、14 步真实账单与缓存命中，再顺便看它们怎么用局部 edit 省掉高价输出 Token。',
+                      subtitle: '起点、实测账单与 Diff',
+                      body: '依次观察 Turn 1 首轮前缀体积、跑完测试的真实账单与缓存命中，再顺便看它们怎么用局部 edit 省掉高价输出 Token。',
                       bullets: [
                         '对比 1：首轮输入起跑线差几倍',
-                        '对比 2：14 步 PASS 结果与缓存费用',
+                        '对比 2：PASS 3/3 结果与缓存费用',
                         '对比 3：局部 Diff 与整文件重写',
                       ],
                     },
@@ -876,7 +891,7 @@ export function Ep03InteractiveCanvas({
                   <div className="min-w-0">
                     <div className="flex items-center gap-3 flex-wrap">
                       <span className="text-[11px] font-mono uppercase tracking-wider text-stone-500">
-                        EXPERIMENT 03-B · 同模型 (DEEPSEEK-FLASH) 不同 HARNESS 表现
+                        Harness 对照 · 同模型下 Pi vs OpenCode 实录
                       </span>
                       <ExperimentPhaseBar
                         phases={ACT2_PHASES}
@@ -920,7 +935,7 @@ export function Ep03InteractiveCanvas({
                               }`}
                             >
                               {isAct2Baseline
-                                ? `运行中（${act2StepProgress} / 14 步循环）…`
+                                ? `运行中（${piStepProgress} / ${HARNESS_METRICS.pi.steps} 步循环）…`
                                 : `${HARNESS_METRICS.pi.steps} 步 PASS 3/3`}
                             </span>
                           </div>
@@ -940,7 +955,7 @@ export function Ep03InteractiveCanvas({
                             >
                               <div className="text-[11.5px] text-emerald-800">
                                 {isAct2Baseline
-                                  ? '14 步累计结果'
+                                  ? `${HARNESS_METRICS.pi.steps} 步累计结果`
                                   : `${HARNESS_METRICS.pi.steps} 步总计（省 ${HARNESS_METRICS.piSavedTokensPct}%）`}
                               </div>
                               <div
@@ -951,7 +966,7 @@ export function Ep03InteractiveCanvas({
                                 }`}
                               >
                                 {isAct2Baseline
-                                  ? '运行中（14 步循环）…'
+                                  ? `运行中（${HARNESS_METRICS.pi.steps} 步循环）…`
                                   : `${HARNESS_METRICS.pi.totalTokens.toLocaleString()} t · $${HARNESS_METRICS.pi.totalCostUsd.toFixed(4)}`}
                               </div>
                             </div>
@@ -963,11 +978,11 @@ export function Ep03InteractiveCanvas({
                             </span>
                             。
                             {!isAct2Baseline &&
-                              ` 14 步总计 ${HARNESS_METRICS.pi.totalTokens.toLocaleString()} tokens（$${HARNESS_METRICS.pi.totalCostUsd.toFixed(4)}），比全功能套件少用 ${HARNESS_METRICS.piSavedTokensPct}% Token。`}
+                              ` ${HARNESS_METRICS.pi.steps} 步总计 ${HARNESS_METRICS.pi.totalTokens.toLocaleString()} tokens（$${HARNESS_METRICS.pi.totalCostUsd.toFixed(4)}），比全功能套件少用 ${HARNESS_METRICS.piSavedTokensPct}% Token。`}
                           </p>
                         </div>
                         <div className="text-[11.5px] font-mono text-stone-500 border-t border-stone-100 pt-2">
-                          来源：03-harness-pi.json · 同题登录 Bug 仓库
+                          来源：03-harness-pi.json · 同题 note-cli 跨文件 Bug 仓库
                         </div>
                       </div>
 
@@ -986,7 +1001,7 @@ export function Ep03InteractiveCanvas({
                               }`}
                             >
                               {isAct2Baseline
-                                ? `运行中（${act2StepProgress} / 14 步循环）…`
+                                ? `运行中（${ocStepProgress} / ${HARNESS_METRICS.opencode.steps} 步循环）…`
                                 : `${HARNESS_METRICS.opencode.steps} 步 PASS 3/3`}
                             </span>
                           </div>
@@ -1000,7 +1015,7 @@ export function Ep03InteractiveCanvas({
                             <div className="p-3 rounded-xl bg-stone-100 border border-stone-200">
                               <div className="text-[11.5px] text-stone-700">
                                 {isAct2Baseline
-                                  ? '14 步累计结果'
+                                  ? `${HARNESS_METRICS.opencode.steps} 步累计结果`
                                   : `${HARNESS_METRICS.opencode.steps} 步总计（$${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}）`}
                               </div>
                               <div
@@ -1011,7 +1026,7 @@ export function Ep03InteractiveCanvas({
                                 }`}
                               >
                                 {isAct2Baseline
-                                  ? '运行中（14 步循环）…'
+                                  ? `运行中（${HARNESS_METRICS.opencode.steps} 步循环）…`
                                   : `${HARNESS_METRICS.opencode.totalTokens.toLocaleString()} t`}
                               </div>
                             </div>
@@ -1023,11 +1038,11 @@ export function Ep03InteractiveCanvas({
                             </span>
                             （纯净 Pi 的 {HARNESS_METRICS.firstInputRatio}×）。
                             {!isAct2Baseline &&
-                              ` 但因系统前缀高度稳定、后续高命中前缀缓存，14 步总账单仍仅 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}。`}
+                              ` 但因系统前缀高度稳定、后续高命中前缀缓存，${HARNESS_METRICS.opencode.steps} 步总账单仍仅 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}。`}
                           </p>
                         </div>
                         <div className="text-[11.5px] font-mono text-stone-500 border-t border-stone-100 pt-2">
-                          来源：03-harness-opencode.json · 同题登录 Bug 仓库
+                          来源：03-harness-opencode.json · 同题 note-cli 跨文件 Bug 仓库
                         </div>
                       </div>
                     </div>
@@ -1047,7 +1062,7 @@ export function Ep03InteractiveCanvas({
                           }`}
                         />
                         {isAct2Baseline
-                          ? '正在对比两套 Harness 的 14 步真实轨迹，稍后揭晓总 Token、缓存费用与「MCP 前缀税」…'
+                          ? '正在对比两套 Harness 的实测轨迹，稍后揭晓总 Token、缓存费用与「MCP 前缀税」…'
                           : '⚠ MCP 前缀税警示：若全局挂载大量未使用的 MCP / 扩展，首轮系统前缀会瞬间膨胀至 15k+ tokens，每轮都要重复携带。'}
                       </span>
                       {!isAct2Baseline && (
@@ -1066,11 +1081,11 @@ export function Ep03InteractiveCanvas({
                           精准局部替换（Unified Diff / edit 工具）
                         </div>
                         <pre className="font-mono text-[12.5px] leading-relaxed bg-stone-950 p-4 rounded-xl border border-stone-800">
-                          <span className="text-stone-400">{`  const authed = verifyCredentials(username, password);\n`}</span>
-                          <span className="text-rose-400">{`- if (!authed) {\n`}</span>
-                          <span className="text-rose-400">{`-   return res.status(401).json({ error: 'INVALID' });\n`}</span>
-                          <span className="text-emerald-400">{`+ if (!authed.ok) {\n`}</span>
-                          <span className="text-emerald-400">{`+   return res.status(401).json({ error: authed.reason });\n`}</span>
+                          <span className="text-stone-400">{`  const scanned = scanNotesDir(dir);\n`}</span>
+                          <span className="text-rose-400">{`- if (!scanned) {\n`}</span>
+                          <span className="text-rose-400">{`-   return { ok: false, error: 'SCAN_FAILED' };\n`}</span>
+                          <span className="text-emerald-400">{`+ if (!scanned.ok) {\n`}</span>
+                          <span className="text-emerald-400">{`+   return { ok: false, error: scanned.reason };\n`}</span>
                           <span className="text-stone-400">{`  }`}</span>
                         </pre>
                       </div>
@@ -1094,7 +1109,7 @@ export function Ep03InteractiveCanvas({
                         </div>
                       </div>
                       <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-[12px] text-stone-600">
-                        本地读写改（L1–L2）都搞定后，如果模型遇到知识截止后的新版本（如 Node.js v26）怎么办？→ 进入实验 03。
+                        本地读写改（L1）都搞定后，如果模型遇到知识截止后的新版本（如 Node.js v26）怎么办？→ 进入 L2 检索实验。
                       </div>
                     </div>
                   </div>
@@ -1123,9 +1138,9 @@ export function Ep03InteractiveCanvas({
                     {
                       title: '01 为什么要测',
                       subtitle: '补齐新版本知识',
-                      body: '模型训练记忆停在过去，遇到新发布的 Node.js v26 参数变更肯定答不准。我们需要接 L3 网页检索，但怎么把网页喂给模型很有讲究。',
+                      body: '模型训练记忆停在过去，遇到新发布的 Node.js v26 参数变更肯定答不准。我们需要接 L2 网页检索，但怎么把网页喂给模型很有讲究。',
                       bullets: [
-                        '本地局限：L1–L2 工具拿不到发布后的新文档',
+                        '本地局限：L1 工具拿不到发布后的新文档',
                         '关键疑问：网页正文怎么进上下文才不浪费',
                       ],
                     },
@@ -1157,7 +1172,7 @@ export function Ep03InteractiveCanvas({
                   <div className="min-w-0">
                     <div className="flex items-center gap-3 flex-wrap">
                       <span className="text-[11px] font-mono uppercase tracking-wider text-stone-500">
-                        EXPERIMENT 03-C · L1–L4 工具能力阶梯与 NODE.JS v26 实测对照
+                        工具阶梯 · L1–L4 优先级与 Node.js v26 检索去噪
                       </span>
                       <ExperimentPhaseBar
                         phases={ACT3_PHASES}
@@ -1193,7 +1208,7 @@ export function Ep03InteractiveCanvas({
                         <div
                           key={tier.level}
                           className={`p-2.5 rounded-xl border ${
-                            tier.level === 'L3'
+                            tier.level === 'L2'
                               ? 'bg-emerald-50/70 border-emerald-300'
                               : 'bg-stone-50 border-stone-200'
                           }`}
@@ -1261,12 +1276,12 @@ export function Ep03InteractiveCanvas({
                             阶段 3：剥离标签并裁剪核心正文（仅注入 5,500 字符）
                           </span>
                           <span className="font-mono text-[12px] text-emerald-800 font-semibold shrink-0">
-                            1,316 input (+1,201t) · $0.000581
+                            {WEB_SEARCH_METRICS.withDocsInput.toLocaleString()} input (+{WEB_SEARCH_METRICS.tokenDelta.toLocaleString()}t)
                           </span>
                         </div>
                         <p className="text-[13px] text-emerald-900 leading-relaxed">
-                          只多花 <code className="font-mono">$0.000080</code>、用整页 HTML 约 1/9 的 Token，模型准确核对{' '}
-                          <code className="font-mono">v26.0.0</code> 已移除该参数，需改用 tsx 等外部包支持 enum。
+                          只用整页 HTML 约 1/{WEB_SEARCH_METRICS.compressionRatio} 的 Token，模型就准确核对{' '}
+                          <code className="font-mono">v26.0.0</code> 已移除该参数，需改用外部包支持 <code className="font-mono">enum SortOrder</code>。
                         </p>
                       </div>
                     )}
@@ -1275,7 +1290,7 @@ export function Ep03InteractiveCanvas({
                     <div className="grid grid-cols-3 gap-2.5 pt-2.5 border-t border-stone-100 text-center font-mono text-[11.5px]">
                       <div className="p-2 rounded-lg bg-rose-50/70 border border-rose-200/70">
                         <div className="text-stone-600">无检索基线</div>
-                        <div className="font-bold text-rose-700 mt-0.5">115t · 过时幻觉</div>
+                        <div className="font-bold text-rose-700 mt-0.5">{WEB_SEARCH_METRICS.noSearchInput}t · 过时幻觉</div>
                       </div>
 
                       <div
@@ -1291,7 +1306,7 @@ export function Ep03InteractiveCanvas({
                             showRawSummary ? 'text-amber-800' : 'text-stone-400 font-medium'
                           }`}
                         >
-                          {showRawSummary ? '11,469t · 噪音爆炸' : '待运行…'}
+                          {showRawSummary ? `${WEB_SEARCH_METRICS.estRawTokens.toLocaleString()}t · 噪音爆炸` : '待运行…'}
                         </div>
                       </div>
 
@@ -1308,7 +1323,7 @@ export function Ep03InteractiveCanvas({
                             showCroppedSummary ? 'text-emerald-800' : 'text-stone-400 font-medium'
                           }`}
                         >
-                          {showCroppedSummary ? '1,316t · 准确验证' : '待运行…'}
+                          {showCroppedSummary ? `${WEB_SEARCH_METRICS.withDocsInput.toLocaleString()}t · 准确验证` : '待运行…'}
                         </div>
                       </div>
                     </div>
@@ -1371,7 +1386,7 @@ export function Ep03InteractiveCanvas({
                   <div className="min-w-0">
                     <div className="flex items-center gap-3 flex-wrap">
                       <span className="text-[11px] font-mono uppercase tracking-wider text-stone-500">
-                        EXPERIMENT 03-D · 真实 L4 COMPUTER USE 逐帧实录与安全底线
+                        安全边界 · L4 视觉代理弹窗误点实录
                       </span>
                       <ExperimentPhaseBar
                         phases={ACT4_PHASES}
@@ -1581,24 +1596,24 @@ export function Ep03InteractiveCanvas({
 
                     <div className="col-span-4 rounded-2xl bg-stone-900 text-stone-50 p-5 flex flex-col justify-between">
                       <div className="space-y-2.5">
-                        <div className="text-[12px] font-mono text-emerald-400">EP 03 · 工程收口</div>
+                        <div className="text-[12px] font-mono text-emerald-400">EP 05 · 工程收口</div>
                         <div className="text-[19px] font-bold leading-snug">
-                          下一集：多模态视觉与可控编排
+                          下一集：在本地终端做出真项目
                         </div>
                         <p className="text-[13px] text-stone-300 leading-relaxed">
-                          把单循环工具与护栏做稳之后，如果要批量审查 15 张截图、或确保复杂流程 100% 校验收敛，该如何把单 Agent 升级为确定性工作流编排？
+                          原理、账本、护栏与安全红线全都齐备了！下一集 EP 06 打开 Windows 终端，揭晓 63.0× 差距悬念，亲手跑通 SPEC → 测试 → Diff 验收闭环。
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => {
-                          onMarkChapterRead('03-agent-harness');
+                          onMarkChapterRead('05-agent-harness');
                           onNextChapter();
                         }}
                         className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-100 text-stone-900 text-[13px] font-bold cursor-pointer"
                       >
                         <PlayCircle className="w-4 h-4" />
-                        进入 EP 04 →
+                        进入 EP 06（本地实战） →
                       </button>
                     </div>
                   </div>

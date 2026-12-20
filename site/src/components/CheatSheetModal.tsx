@@ -27,7 +27,7 @@ export function CheatSheetModal({ open, onClose }: CheatSheetModalProps) {
       open={open}
       onClose={onClose}
       title="AI 工程实战 · 一页速查卡 (Cheat-Sheet)"
-      subtitle="统一浓缩 EP 01–EP 06 的核心公式、工具阶梯、模型路由与 30 秒 Diff 安全红线"
+      subtitle="统一浓缩 EP 01–EP 07 的三层坐标系、核心公式、工具阶梯、模型路由与 30 秒 Diff 安全红线"
       toolbar={
         <div className="flex items-center gap-2">
           <button

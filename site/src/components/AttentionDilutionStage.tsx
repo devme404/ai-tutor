@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Check, Eye, Plus, Sparkles } from 'lucide-react';
+import { CONTEXT_NOISE_METRICS } from '../data/derivedMetrics.ts';
 import { markLabExplored } from '../lib/progress.ts';
 
 interface ContextBlock {
@@ -15,13 +16,13 @@ interface ContextBlock {
 const BLOCKS: ContextBlock[] = [
   { id: 'b1', label: 'npm warn #1-30', kind: 'noise', tokens: '1.8k', tokenNum: 1800, weightClean: 0, weightNoisy: 0.08 },
   { id: 'b2', label: '旧失败尝试 #1', kind: 'noise', tokens: '0.7k', tokenNum: 700, weightClean: 0, weightNoisy: 0.11 },
-  { id: 'b3', label: 'shipping.ts 无关模块', kind: 'noise', tokens: '1.5k', tokenNum: 1500, weightClean: 0, weightNoisy: 0.09 },
-  { id: 'b4', label: 'discount.ts（核心）', kind: 'signal', tokens: '0.2k', tokenNum: 200, weightClean: 0.44, weightNoisy: 0.14 },
+  { id: 'b3', label: 'exporter.mjs 无关模块', kind: 'noise', tokens: '1.5k', tokenNum: 1500, weightClean: 0, weightNoisy: 0.09 },
+  { id: 'b4', label: 'src/tags.mjs（核心）', kind: 'signal', tokens: '0.12k', tokenNum: 120, weightClean: 0.44, weightNoisy: 0.14 },
   { id: 'b5', label: 'npm warn #31-90', kind: 'noise', tokens: '2.1k', tokenNum: 2100, weightClean: 0, weightNoisy: 0.08 },
-  { id: 'b6', label: 'checkout.ts（核心）', kind: 'signal', tokens: '0.15k', tokenNum: 150, weightClean: 0.44, weightNoisy: 0.15 },
+  { id: 'b6', label: 'src/search.mjs（核心）', kind: 'signal', tokens: '0.12k', tokenNum: 120, weightClean: 0.44, weightNoisy: 0.15 },
   { id: 'b7', label: '旧失败尝试 #2-3', kind: 'noise', tokens: '0.9k', tokenNum: 900, weightClean: 0, weightNoisy: 0.13 },
-  { id: 'b8', label: 'tax-table.ts 无关模块', kind: 'noise', tokens: '1.0k', tokenNum: 1000, weightClean: 0, weightNoisy: 0.09 },
-  { id: 'b9', label: '3 行报错（核心）', kind: 'signal', tokens: '0.09k', tokenNum: 90, weightClean: 0.12, weightNoisy: 0.13 },
+  { id: 'b8', label: 'theme-colors.mjs 无关', kind: 'noise', tokens: '1.0k', tokenNum: 1000, weightClean: 0, weightNoisy: 0.09 },
+  { id: 'b9', label: '3 行报错（核心）', kind: 'signal', tokens: '0.07k', tokenNum: 70, weightClean: 0.12, weightNoisy: 0.13 },
 ];
 
 const SIGNAL_IDS = BLOCKS.filter((b) => b.kind === 'signal').map((b) => b.id);
@@ -74,12 +75,17 @@ export function AttentionDilutionStage({
     (sum, b) => sum + (b.kind === 'signal' ? Math.round((normalizedWeights.get(b.id) ?? 0) * 100) : 0),
     0,
   );
-  // Calibrated exactly to 02-context-noise.json endpoints: Clean=443/179, Noisy=8398/1280
+  // Calibrated exactly to 02-context-noise.json endpoints
   const baseSignalInput = Math.round(
-    (activeSignals.reduce((s, b) => s + b.tokenNum, 0) / 440) * 443,
+    (activeSignals.reduce((s, b) => s + b.tokenNum, 0) / 310) * CONTEXT_NOISE_METRICS.clean.inputTokens,
   );
-  const inputTokens = Math.round(baseSignalInput + (8398 - 443) * noiseRatio);
-  const thinkingTokens = Math.round(179 + (1280 - 179) * noiseRatio);
+  const inputTokens = Math.round(
+    baseSignalInput + (CONTEXT_NOISE_METRICS.noisy.inputTokens - CONTEXT_NOISE_METRICS.clean.inputTokens) * noiseRatio,
+  );
+  const thinkingTokens = Math.round(
+    CONTEXT_NOISE_METRICS.clean.reasoningTokens +
+      (CONTEXT_NOISE_METRICS.noisy.reasoningTokens - CONTEXT_NOISE_METRICS.clean.reasoningTokens) * noiseRatio,
+  );
   const isCleanOnly = activeSignals.length === 3 && activeNoise.length === 0;
   const isFullNoisy = activeIds.length === ALL_IDS.length;
 
@@ -291,7 +297,7 @@ export function AttentionDilutionStage({
               {activeSignals.length < 3
                 ? `缺少 ${3 - activeSignals.length} 块核心证据：上下文虽短，但无法确定完整报错调用链。`
                 : activeNoise.length === 0
-                  ? '已精简至 3 块纯核心信号：模型注意力 100% 集中在根因代码与报错行，3.27 秒直接给出补丁。'
+                  ? `已精简至 3 块纯核心信号：模型注意力 100% 集中在 note-cli 根因代码与报错行，${CONTEXT_NOISE_METRICS.clean.totalSecStr} 秒直接给出补丁。`
                   : `当前仍混入 ${activeNoise.length} 块噪声（${(activeNoiseTokens / 1000).toFixed(1)}K tokens），模型需消耗额外推理算力逐条排除。`}
             </p>
           </div>

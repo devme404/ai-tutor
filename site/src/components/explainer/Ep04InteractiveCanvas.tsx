@@ -18,8 +18,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import { CodeVisualEmbed } from '../CodeVisualEmbed.tsx';
+import { TokenizerMoeCalc } from '../TokenizerMoeCalc.tsx';
 import { TraceViewer } from '../TraceViewer.tsx';
 import { VisionEvalBoard } from '../VisionEvalBoard.tsx';
+import { HardDrive } from 'lucide-react';
 import { assetUrl } from '../../lib/assets.ts';
 import { VISION_EVAL_METRICS, WORKFLOW_METRICS } from '../../data/derivedMetrics.ts';
 import visionEvalData from '../../fixtures/05-vision-eval.json';
@@ -54,7 +56,12 @@ const EP04_CHECKPOINTS: CanvasCheckpoint[] = [
   },
 ];
 
+const LOCAL_DEPLOY_END = 52.0;
+
 function getEp04StageLabCta(t: number): CanvasStageLabCta | null {
+  if (t < LOCAL_DEPLOY_END) {
+    return { label: '打开 KV Cache 显存与 MoE 计算器 →', tabId: 'moe' };
+  }
   if (
     t >= EP04_SCRIPT.beatMap['act1-verdict'].start &&
     t < EP04_SCRIPT.actMap['vision-eval'].end
@@ -77,6 +84,7 @@ function getEp04StageLabCta(t: number): CanvasStageLabCta | null {
 }
 
 const EP04_MODAL_TABS: CanvasModalTab[] = [
+  { id: 'moe', label: '本地部署 · KV 显存与 MoE 计算器' },
   { id: 'vision', label: '15 张图批量看图评测板' },
   { id: 'visual', label: 'Code Visual 交互嵌入' },
   { id: 'workflow', label: '确定性 Workflow 完整轨迹' },
@@ -164,42 +172,46 @@ export function Ep04InteractiveCanvas({
   onNextChapter,
   onOpenHandbook,
 }: Ep04InteractiveCanvasProps) {
+  const [kvLevel, setKvLevel] = useState<'4k' | '32k' | '128k' | null>(null);
   const [act1Override, setAct1Override] = useState<'auto' | 'setup' | 'v1-run' | 'v2-run'>('auto');
   const [act2Override, setAct2Override] = useState<'auto' | Act2ControlMode>('auto');
   const [act3Override, setAct3Override] = useState<'auto' | Act3Phase>('auto');
   const [overrideTrigger, setOverrideTrigger] = useState(0);
 
   const hasOverride =
-    act1Override !== 'auto' || act2Override !== 'auto' || act3Override !== 'auto';
+    kvLevel !== null || act1Override !== 'auto' || act2Override !== 'auto' || act3Override !== 'auto';
 
   const clearOverrides = () => {
+    setKvLevel(null);
     setAct1Override('auto');
     setAct2Override('auto');
     setAct3Override('auto');
   };
 
-  const resolveEffectiveCaptionTime = (t: number): number => {
+  const resolveEffectiveCaptionTime = (tRaw: number): number => {
+    if (tRaw < LOCAL_DEPLOY_END) return tRaw;
+    const t = tRaw - LOCAL_DEPLOY_END;
     if (t < 48.0 && act1Override !== 'auto') {
-      if (act1Override === 'setup') return 8.0;
-      if (act1Override === 'v1-run') return 22.0;
-      return 36.0;
+      if (act1Override === 'setup') return LOCAL_DEPLOY_END + 8.0;
+      if (act1Override === 'v1-run') return LOCAL_DEPLOY_END + 22.0;
+      return LOCAL_DEPLOY_END + 36.0;
     }
     if (t >= 48.0 && t < 86.0 && act2Override !== 'auto') {
-      return act2Override === 'anti-pattern' ? 66.0 : 78.0;
+      return LOCAL_DEPLOY_END + (act2Override === 'anti-pattern' ? 66.0 : 78.0);
     }
     if (t >= 86.0 && t < 128.0 && act3Override !== 'auto') {
-      if (act3Override === 'setup') return 93.0;
-      if (act3Override === 'round1-reject') return 107.0;
-      return 121.0;
+      if (act3Override === 'setup') return LOCAL_DEPLOY_END + 93.0;
+      if (act3Override === 'round1-reject') return LOCAL_DEPLOY_END + 107.0;
+      return LOCAL_DEPLOY_END + 121.0;
     }
-    return t;
+    return tRaw;
   };
 
   return (
     <InteractiveCanvasShell
-      chapterCode="EP 04"
-      chapterTitle="多模态评测、代码可视化与确定性 Workflow"
-      chapterSlug="05-extensions"
+      chapterCode="EP 07"
+      chapterTitle="进阶拓展：本地部署、多模态 Eval 与 Workflow"
+      chapterSlug="07-extensions"
       duration={EP04_DURATION}
       acts={EP04_SCRIPT.acts}
       beats={EP04_SCRIPT.beats}
@@ -212,14 +224,18 @@ export function Ep04InteractiveCanvas({
       hasOverride={hasOverride}
       onClearOverrides={clearOverrides}
       overrideResetTrigger={overrideTrigger}
-      modalTitle="EP 04 · 视觉评测与确定性 Workflow 实验室"
-      modalSubtitle="核对 15 张截图评测明细、Code-Driven Visuals 页面与 parseBudget 打回重写轨迹"
+      modalTitle="EP 07 · 本地部署、视觉评测、代码画布与 Workflow 实验室"
+      modalSubtitle="拖动 KV Cache 显存计算器，核对 15 图评测明细与 parseBudget 状态机轨迹"
       modalTabs={EP04_MODAL_TABS}
       onMarkChapterRead={onMarkChapterRead}
       onNextChapter={onNextChapter}
-      nextLabel="下一集 EP 05 →"
+      nextLabel="回到 EP 01 总览 →"
       onOpenHandbook={onOpenHandbook}
       renderModalTab={(tabId) => {
+        if (tabId === 'moe') {
+          markLabExplored('tokenizer-moe');
+          return <TokenizerMoeCalc initialTab="moe" initialPresetId="qwen-32b-q4" autoSlideOom />;
+        }
         if (tabId === 'vision') {
           markLabExplored('vision-eval');
           return <VisionEvalBoard autoStartSweep={true} />;
@@ -229,7 +245,38 @@ export function Ep04InteractiveCanvas({
         }
         return <TraceViewer preset="workflow" initialDocIdx={0} initialVisibleSteps={4} />;
       }}
-      renderControls={(t, _ov, helpers) => {
+      renderControls={(tRaw, _ov, helpers) => {
+        if (tRaw < LOCAL_DEPLOY_END) {
+          const activeKv = kvLevel ?? (tRaw < 20 ? '4k' : tRaw < 28 ? '32k' : '128k');
+          return (
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
+              <span className="text-[12px] text-stone-500 px-2">24GB 显卡上下文：</span>
+              {(
+                [
+                  { id: '4k', label: '4K（19.0G 安全）' },
+                  { id: '32k', label: '32K（26.0G OOM）' },
+                  { id: '128k', label: '128K（50.0G 爆卡）' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setKvLevel(item.id);
+                    setOverrideTrigger((n) => n + 1);
+                    helpers.pause();
+                  }}
+                  className={`px-3 py-1 rounded-full text-[12px] font-bold transition cursor-pointer ${
+                    activeKv === item.id ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          );
+        }
+        const t = tRaw - LOCAL_DEPLOY_END;
         if (t < 48.0) {
           const autoPhase: Act1Phase =
             t < 16.0 ? 'setup' : t < 28.0 ? 'v1-run' : t < 40.0 ? 'v2-run' : 'verdict';
@@ -360,7 +407,15 @@ export function Ep04InteractiveCanvas({
           </div>
         );
       }}
-      renderStage={(t, overrideProg, helpers) => {
+      renderStage={(tRaw, overrideProg, helpers) => {
+        const t = tRaw - LOCAL_DEPLOY_END;
+        const activeKv = kvLevel ?? (tRaw < 20 ? '4k' : tRaw < 28 ? '32k' : '128k');
+        const kvMeta =
+          activeKv === '4k'
+            ? { label: '4K 上下文', kvGb: 1.0, totalGb: 19.0, ok: true, status: '安全（余 5.0 GB）' }
+            : activeKv === '32k'
+              ? { label: '32K 上下文', kvGb: 8.0, totalGb: 26.0, ok: false, status: 'OOM 爆卡！' }
+              : { label: '128K 上下文', kvGb: 32.0, totalGb: 50.0, ok: false, status: '严重爆卡！' };
         /* ---------------------------------------------------------------- */
         /*  ACT 1 (0 - 48.0s): Setup Board -> v1 Run -> v2 Run -> Verdict   */
         /* ---------------------------------------------------------------- */
@@ -508,6 +563,102 @@ export function Ep04InteractiveCanvas({
 
         return (
           <div className="relative h-full w-full">
+            {/* ACT 0 (0 - 52.0s): Local Deployment, VRAM OOM & MoE */}
+            <ActTransitionLayer t={tRaw} start={0} end={LOCAL_DEPLOY_END}>
+              <div className="h-full flex flex-col justify-between gap-3">
+                <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
+                  <div>
+                    <div className="font-mono text-[11px] font-bold tracking-wider text-sky-700 uppercase">
+                      拓展专题 1 · 仅在内网涉密 / 离线 / 学硬件时才需要
+                    </div>
+                    <h2 className="text-[22px] font-extrabold text-stone-900 mt-0.5">
+                      本地模型部署：24GB 显存 OOM 红线与 MoE 带宽速度
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => helpers.openModal('moe')}
+                    className="rounded-lg bg-stone-900 px-3 py-1.5 text-[12px] font-bold text-amber-300 hover:bg-stone-800 cursor-pointer shrink-0"
+                  >
+                    打开显存与 MoE 计算器 →
+                  </button>
+                </div>
+
+                <div className="rounded-2xl bg-white border border-stone-200 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between text-[13px] font-bold text-stone-900">
+                    <span className="flex items-center gap-2">
+                      <HardDrive className="w-4 h-4 text-stone-600" />
+                      32B Q4 权重固定占 18.0 GB + {kvMeta.label} KV Cache {kvMeta.kvGb.toFixed(1)} GB
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-mono text-[11.5px] font-bold ${
+                        kvMeta.ok ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
+                      }`}
+                    >
+                      {kvMeta.totalGb.toFixed(1)} GB / 24.0 GB · {kvMeta.status}
+                    </span>
+                  </div>
+                  <div className="relative pt-5">
+                    <div style={{ left: '48%' }} className="absolute top-0 bottom-0 z-10 flex flex-col items-center -translate-x-1/2 pointer-events-none">
+                      <span className="px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-bold whitespace-nowrap">
+                        24 GB 单卡红线
+                      </span>
+                      <div className="w-[2px] flex-1 bg-rose-600" />
+                    </div>
+                    <div className="relative h-10 rounded-xl bg-stone-100 border border-stone-300 overflow-hidden flex">
+                      <div style={{ width: '36%' }} className="h-full bg-stone-800 text-white font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
+                        权重 18.0G
+                      </div>
+                      <div
+                        style={{ width: `${Math.min(64, (kvMeta.kvGb / 50) * 100)}%` }}
+                        className={`h-full text-white font-mono text-[11px] font-bold flex items-center justify-center shrink-0 transition-all duration-300 ${
+                          kvMeta.ok ? 'bg-emerald-600' : 'bg-rose-600'
+                        }`}
+                      >
+                        +{kvMeta.kvGb.toFixed(1)}G KV
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-[11.5px] text-stone-600 font-mono">
+                    KV_Bytes = 2 × L × n_kv × d_head × seq_len × bytes（随上下文长度线性膨胀；云端前缀缓存正是复用了这层 KV 矩阵）
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3.5 flex-1 min-h-0">
+                  {[
+                    { title: '32B 全精度 (FP16)', weight: '64.0 GB', active: '64.0 GB / token', pct: 100, bar: 'bg-rose-600', note: '24GB 单卡装不下，每吐 1 字都要搬运整套 64GB。' },
+                    { title: '32B 4-bit 量化 (Q4)', weight: '18.0 GB', active: '18.0 GB / token', pct: 28, bar: 'bg-emerald-600', note: '压缩后塞进 24GB 单卡，吐字速度提升约 3.5×。' },
+                    { title: '671B 稀疏 MoE (37B 激活)', weight: '~377.4 GB', active: '~20.8 GB / token', pct: 32, bar: 'bg-sky-600', note: '总参决定部署门槛，单字激活权重决定速度上限！' },
+                  ].map((card) => (
+                    <div key={card.title} className="rounded-2xl bg-white border border-stone-200 p-4 flex flex-col justify-between">
+                      <div className="space-y-2">
+                        <div className="text-[14.5px] font-extrabold text-stone-900">{card.title}</div>
+                        <div className="font-mono text-[11.5px] flex justify-between bg-stone-50 border border-stone-200 rounded-lg px-2.5 py-1.5">
+                          <span className="text-stone-500">总驻留权重</span>
+                          <strong>{card.weight}</strong>
+                        </div>
+                        <div className="font-mono text-[11.5px] bg-amber-50 border border-amber-200 rounded-lg p-2 space-y-1">
+                          <div className="flex justify-between">
+                            <span className="text-amber-800">单字搬运</span>
+                            <strong className="text-amber-950">{card.active}</strong>
+                          </div>
+                          <div className="h-2 rounded-full bg-amber-100 overflow-hidden">
+                            <div className={`h-full rounded-full ${card.bar}`} style={{ width: `${card.pct}%` }} />
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-[11.5px] text-stone-600 leading-relaxed mt-2">{card.note}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-xl bg-stone-900 px-4 py-2 text-[12px] text-stone-100 flex items-center justify-between font-mono">
+                  <span>TPS ≈ 显存带宽 ÷ 单 Token 激活权重 (GB)</span>
+                  <span className="text-amber-300">Open Weights ≠ 公开全部训练配方</span>
+                </div>
+              </div>
+            </ActTransitionLayer>
+
             {/* ============================================================ */}
             {/* ACT 1 (0 - 48.0s): 15-Image Vision Eval v1 -> v2 -> Verdict  */}
             {/* ============================================================ */}
@@ -518,7 +669,7 @@ export function Ep04InteractiveCanvas({
                   start={0}
                   end={16.0}
                   stepTimes={[0, 5.5, 11.0]}
-                  bridgeFrom="承接 EP 03 · 从单次修 Bug 变成批量审核 15 张截屏"
+                  bridgeFrom="承接 EP 06 · 从单仓库 Coding Agent 拓展到批量审核 15 张截屏"
                   eyebrow="ACT 01 · 批量看图 EVAL 搭建"
                   heading="不能靠肉眼翻一两张“觉得不错”就上线，先搭一个微型 Eval"
                   accent="amber"
@@ -555,7 +706,7 @@ export function Ep04InteractiveCanvas({
                 <div className="flex items-end justify-between border-b border-stone-200 pb-2.5 gap-4">
                   <div className="min-w-0">
                     <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                      EXPERIMENT 04-A · 05-VISION-EVAL.JSON (15 张批量视觉分类与脱敏检查)
+                      批量视觉评测 · 15 张截屏 Eval 实录
                     </div>
                     <h2 className="text-[22px] font-bold text-stone-900 mt-0.5 truncate">
                       {act1Headline}
@@ -573,7 +724,7 @@ export function Ep04InteractiveCanvas({
                       activePhaseId={act1Phase}
                       onSeekPhase={(sec) => {
                         clearOverrides();
-                        helpers.seek(sec);
+                        helpers.seek(sec + LOCAL_DEPLOY_END);
                       }}
                     />
 
@@ -869,7 +1020,7 @@ export function Ep04InteractiveCanvas({
                 <div className="flex items-end justify-between border-b border-stone-200 pb-2.5 gap-4">
                   <div className="min-w-0">
                     <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                      EXPERIMENT 04-B · CODE-DRIVEN VISUALS 与 PREFIX CACHE 分层
+                      代码驱动可视化 · 固定骨架 vs 扩散生图
                     </div>
                     <h2 className="text-[22px] font-bold text-stone-900 mt-0.5 truncate">
                       {act2Mode === 'anti-pattern'
@@ -888,7 +1039,7 @@ export function Ep04InteractiveCanvas({
                       activePhaseId={act2Phase}
                       onSeekPhase={(sec) => {
                         clearOverrides();
-                        helpers.seek(sec);
+                        helpers.seek(sec + LOCAL_DEPLOY_END);
                       }}
                     />
 
@@ -959,7 +1110,7 @@ export function Ep04InteractiveCanvas({
                           方式 A：生图模型 / 每次重写整页 HTML
                         </span>
                         <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
-                          Cache 25%
+                          易糊 / 难维护
                         </span>
                       </div>
 
@@ -1026,7 +1177,7 @@ export function Ep04InteractiveCanvas({
 
                       <div className="rounded-xl bg-emerald-50/60 border border-emerald-200 p-3 text-[12px] text-stone-700 leading-relaxed">
                         <strong className="text-emerald-950">确定性前端代码负责绘制：</strong>
-                        坐标轴、文字标注、交互滑块全写死在固定骨架中；系统前缀保持不变，缓存命中率沿 25% → 55% → 85% 稳步爬升。
+                        坐标轴、文字标注、交互滑块全写死在固定骨架中；静态骨架保持不变，模型只需输出轻量 JSON 载荷，零布局漂移且更好复用前缀缓存。
                       </div>
                     </div>
 
@@ -1048,7 +1199,7 @@ export function Ep04InteractiveCanvas({
                   start={86.0}
                   end={100.0}
                   stepTimes={[86.0, 91.0, 95.5]}
-                  bridgeFrom="承接实验 02 · 把确定性骨架收归代码，给多步解析流水线上紧箍咒"
+                  bridgeFrom="承接实验 02 · 把确定性骨架收归代码，用代码状态机约束多步解析流水线"
                   eyebrow="ACT 03 · 确定性 WORKFLOW"
                   heading="步骤固定、绝不能靠一次碰运气的任务，怎么用代码管住模型？"
                   accent="emerald"
@@ -1084,7 +1235,7 @@ export function Ep04InteractiveCanvas({
                 <div className="flex items-end justify-between border-b border-stone-200 pb-2.5 gap-4">
                   <div className="min-w-0">
                     <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                      EXPERIMENT 04-C · 05-WORKFLOW-TRACE.JSON (PARSEBUDGET 状态机实录)
+                      确定性 Workflow · parseBudget 状态机实录
                     </div>
                     <h2 className="text-[22px] font-bold text-stone-900 mt-0.5 truncate">
                       {act3Phase === 'setup'
@@ -1109,7 +1260,7 @@ export function Ep04InteractiveCanvas({
                       activePhaseId={act3Phase}
                       onSeekPhase={(sec) => {
                         clearOverrides();
-                        helpers.seek(sec);
+                        helpers.seek(sec + LOCAL_DEPLOY_END);
                       }}
                     />
 
@@ -1304,7 +1455,7 @@ export function Ep04InteractiveCanvas({
                 <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
                   <div>
                     <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                      EP 04 SUMMARY · 三种编排模式工程选型对照
+                      EP 07 SUMMARY · 三种编排模式选型 & 持续跟进 AI 的三层坐标系
                     </div>
                     <h2 className="text-[24px] font-bold text-stone-900 mt-0.5">
                       什么时候用单轮 Prompt、Agent 循环，还是确定性 Workflow？
@@ -1359,7 +1510,7 @@ export function Ep04InteractiveCanvas({
                         自由 Agent while 循环
                       </h3>
                       <p className="text-[12.5px] text-stone-600 leading-relaxed">
-                        适合排障路径事先未知的编程定位与外部检索任务（EP 03）。必须搭配输出截断护栏、局部补丁与人工确认闸门，防止上下文雪球失控。
+                        适合排障路径事先未知的编程定位与外部检索任务（EP 05–06）。必须搭配输出截断护栏、局部补丁与人工确认闸门，防止上下文雪球失控。
                       </p>
                     </div>
                     <div className="pt-2 border-t border-stone-100 font-mono text-[11px] text-sky-800">
@@ -1405,33 +1556,33 @@ export function Ep04InteractiveCanvas({
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2 text-[12px] font-mono text-amber-300 font-bold">
                       <Database className="w-3.5 h-3.5" />
-                      NEXT EPISODE · 下一集 EP 05 掀开底层黑盒
+                      COURSE FINALE · 带走这套三层坐标系，跟上未来任何 AI 演进
                     </div>
                     <p className="text-[12.5px] text-stone-200 leading-snug">
-                      上层套路全懂了，但为什么中文问同一句话账单能差近一倍？EP 02 前缀缓存打 1 折在显卡里究竟复用了什么？进 EP 05 掀开底层黑盒。
+                      以后每周看到新模型、新工具或新框架，先问它在哪一层突破了瓶颈——不要被营销热词带偏：
                     </p>
                     <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-stone-300">
                       <span className="px-2 py-0.5 rounded bg-stone-800 border border-stone-700">
-                        1. 中文分词词表差异
+                        ① 模型层：词表 / 推理 / 多模态 / 性价比
                       </span>
                       <span className="px-2 py-0.5 rounded bg-stone-800 border border-stone-700">
-                        2. 前缀缓存背后的 GPU KV Cache
+                        ② 上下文层：窗口 / 注意力 / KV 缓存 / 压缩
                       </span>
                       <span className="px-2 py-0.5 rounded bg-stone-800 border border-stone-700">
-                        3. 隐藏在思考链里的推理税
+                        ③ Harness 编排层：工具阶梯 / MCP / Workflow / Eval
                       </span>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      onMarkChapterRead('05-extensions');
+                      onMarkChapterRead('07-extensions');
                       onNextChapter();
                     }}
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-[13.5px] font-bold shrink-0 cursor-pointer transition-colors"
                   >
                     <PlayCircle className="w-4 h-4" />
-                    进入 EP 05：模型底座与推理成本
+                    完成全课 · 回到 EP 01 总览
                   </button>
                 </div>
               </div>

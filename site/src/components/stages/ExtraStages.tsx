@@ -20,12 +20,13 @@ interface WeekendMapStageProps {
 }
 
 const WEEKEND_CARDS = [
-  { slug: '00-setup', code: 'EP 01', day: '破冰 · 15m', title: '从网页聊天到 Coding Agent 现场', mode: '纯网页', stage: 'OpenCode 修 Bug 实录、Harness 原理与 71× 悬念' },
-  { slug: '02-context-cache', code: 'EP 02', day: '上下文 · 50m', title: '上下文的真相与账本直觉', mode: '纯网页', stage: '无状态重发账本、7.1× 注意力稀释与前缀缓存' },
-  { slug: '03-agent-harness', code: 'EP 03', day: '生态 · 75m', title: 'Agent 护栏、MCP 与安全边界', mode: '纯网页', stage: '10 行护栏、OpenCode vs Pi、工具阶梯与 GUI 风险' },
-  { slug: '05-extensions', code: 'EP 04', day: '进阶 · 45m', title: '多模态 Eval 与确定性 Workflow', mode: '纯网页', stage: '15 图 Eval、代码动态可视化与 3 步状态机' },
-  { slug: '01-llm-basics', code: 'EP 05', day: '底层 · 75m', title: '底层解密：词表、GPU 与盲测', mode: '纯网页', stage: 'BPE 词表、四代演进、GPU 显存 OOM 与 4 题盲测' },
-  { slug: '04-build-with-agent', code: 'EP 06', day: '实战 · 90m', title: '本地实战指挥做出真项目', mode: '本地终端', stage: '概率校验闭环、Vibe 71× 复盘、止损与 AGENTS.md' },
+  { slug: '01-landscape', code: 'EP 01', day: '全景 · 20m', title: '体验与全景：今天的 AI 发展到哪了？', mode: '纯网页', stage: 'note-cli 修 Bug 对比、三元总模型、主流 3 大工具形态与模型阵营' },
+  { slug: '02-principles', code: 'EP 02', day: '原理 · 30m', title: 'LLM 原理课：一句话在大脑里的完整旅程', mode: '纯网页', stage: 'BPE/strawberry、Embedding 地图、苹果注意力、自回归接龙与幻觉' },
+  { slug: '03-models-eval', code: 'EP 03', day: '选型 · 25m', title: '选型与评测：判断新模型真强假强', mode: '纯网页', stage: '5 维评测法、4 题盲测反转、隐藏思考税与日常路由表' },
+  { slug: '04-context-cache', code: 'EP 04', day: '上下文 · 30m', title: 'note-cli 第 1 幕：重发、噪声与缓存', mode: '纯网页', stage: '无状态重发账本、7.1× 噪声膨胀、97.4% 前缀缓存、/compact & /clear' },
+  { slug: '05-agent-harness', code: 'EP 05', day: 'Harness · 40m', title: 'note-cli 第 2 幕：循环、MCP 与安全', mode: '纯网页', stage: '10 行护栏省 65%、Pi vs OpenCode 省 57%、L1–L4 阶梯与 GUI 越权' },
+  { slug: '06-build-project', code: 'EP 06', day: '实战 · 60-90m', title: 'note-cli 第 3 幕：从 0 到 1 交付', mode: '本地终端', stage: 'Vibe 63.0× 揭晓、SPEC 范例、Windows 避坑、5 轮止损与 30s Diff' },
+  { slug: '07-extensions', code: 'EP 07', day: '拓展 · 40m', title: '进阶拓展：本地部署、Eval 与 Workflow', mode: '纯网页', stage: '24GB 显存与 MoE、15 图 Eval、代码画布、状态机与三层坐标系收官' },
 ];
 
 export function WeekendMapStage({ onJumpChapter }: WeekendMapStageProps) {
@@ -35,14 +36,14 @@ export function WeekendMapStage({ onJumpChapter }: WeekendMapStageProps) {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-3">
           <div>
             <h4 className="text-base font-bold text-stone-900">
-              周末实战路线总览（主线约 5.5～6 小时 · 点击模块卡片直达）
+              周末实战路线总览（7 集 · 点击模块卡片直达）
             </h4>
             <p className="text-xs text-stone-500">
-              前五个模块（EP 01–EP 05）全部基于实录数据在浏览器内完成，仅 EP 06 需要配置本地 Windows 终端
+              EP 01–05 与 EP 07 全部基于实录数据在浏览器内完成，仅 EP 06 需要配置本地 Windows 终端
             </p>
           </div>
           <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-            快捷键：Space 播放 · ← / → 切幕
+            快捷键：Space 播放/暂停 · ← / → 逐拍切换
           </span>
         </div>
 
@@ -787,7 +788,7 @@ export function SummaryAchievementStage() {
             <strong>LearnHarness</strong>：如果你想进一步研究如何用确定性状态机编排完整的学习与评测流程，推荐课后阅读这类开源项目源码。
           </p>
           <p className="mt-2 leading-relaxed text-stone-600">
-            本手册自身也遵循同样的工程方法：先在 <code>experiments.md</code> 固定统一 Schema，用{' '}
+            本手册自身也遵循同样的工程方法：先固定统一 Schema，再用{' '}
             <code>recorder/</code> 跑完 8 组实验并脱敏，再基于这 15 份静态快照构建双模前端。
           </p>
         </div>

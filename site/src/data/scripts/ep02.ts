@@ -1,10 +1,17 @@
+import { CACHE_HIT_METRICS, CONTEXT_NOISE_METRICS } from '../derivedMetrics.ts';
 import { compileEpisodeScript } from './engine.ts';
+
+const cnClean = CONTEXT_NOISE_METRICS.clean;
+const cnNoisy = CONTEXT_NOISE_METRICS.noisy;
+const chA2 = CACHE_HIT_METRICS.a2;
+const chB2 = CACHE_HIT_METRICS.b2;
+const chB2Uncached = chB2.inputTokens - chB2.cachedTokens;
 
 export const EP02_SCRIPT = compileEpisodeScript(
   {
-    code: 'EP 02',
-    slug: '02-context-cache',
-    title: '上下文：重发、噪声与前缀缓存',
+    code: 'EP 04',
+    slug: '04-context-cache',
+    title: '上下文的真相：重发账本、噪声稀释与前缀缓存',
   },
   [
     {
@@ -41,10 +48,10 @@ export const EP02_SCRIPT = compileEpisodeScript(
     {
       id: 'act1-recap',
       actId: 'resend',
-      label: '01 承接 EP 01',
+      label: '01 承接 EP 02 & 03',
       tag: '实验 01 · 第 1 步',
       durationSec: 4.5,
-      text: '上集我们看到，while 循环每轮都要把对话历史发给云端，因为 HTTP 接口本身没有记忆，回完话转头就忘。',
+      text: '前两集懂了工作台与 KV Cache，现在看现实账单：HTTP 接口没有记忆、算完即忘，所以 Harness 每轮都得把完整历史重新发给云端。',
     },
     {
       id: 'act1-setup',
@@ -134,15 +141,15 @@ export const EP02_SCRIPT = compileEpisodeScript(
       label: 'Clean 组运行',
       tag: 'Clean 组 · 运行中',
       durationSec: 6.5,
-      text: '先看 Clean 组：只送入 2 个核心文件和 3 行报错，一共 443 个 Token，模型正在快速思考、定位问题。',
+      text: `先看 Clean 组：只送入 note-cli 的 2 个核心文件（src/tags.mjs、src/search.mjs）和 3 行报错，一共 ${cnClean.inputTokens} 个 Token，模型正在快速思考定位 #LLM 大小写 Bug。`,
     },
     {
       id: 'act2-clean-verdict',
       actId: 'noise',
       label: 'Clean 组揭晓',
-      tag: 'Clean 组 · 179t 思考',
+      tag: `Clean 组 · ${cnClean.reasoningTokens}t 思考`,
       durationSec: 6.0,
-      text: '干净输入下，模型只用了 179 个思考 Token、3.27 秒，一眼就看穿了大小写不匹配，直接给出 3 行精准的 Diff（代码改动对比）。',
+      text: `干净输入下，模型只用了 ${cnClean.reasoningTokens} 个思考 Token、${cnClean.totalSecStr} 秒，一眼看穿 rawTag 转了小写而 hasTag 严格区分大小写，直接给出精准 Diff。`,
     },
     {
       id: 'act2-noisy-run',
@@ -150,15 +157,15 @@ export const EP02_SCRIPT = compileEpisodeScript(
       label: 'Noisy 组排雷',
       tag: 'Noisy 组 · 逐条排雷',
       durationSec: 7.5,
-      text: '换成 Noisy 组，输入猛增到 8,398 个 Token——注意看模型在给答案前，正被迫一条一条排查你贴进去的那些无关警告。',
+      text: `换成 Noisy 组，输入猛增到 ${cnNoisy.inputTokens.toLocaleString()} 个 Token——注意看模型在给答案前，正被迫一条一条排查 90 条无关警告和 3 轮错误历史。`,
     },
     {
       id: 'act2-noisy-verdict',
       actId: 'noise',
       label: 'Noisy 组揭晓',
-      tag: 'Noisy 组 · 思考 ×7.1',
+      tag: `Noisy 组 · 思考 ×${CONTEXT_NOISE_METRICS.reasoningRatio}`,
       durationSec: 12.0,
-      text: '结果揭晓：思考 Token 从 179 飙到了 1,280，整整暴涨 7.1 倍！因为注意力总量恒定是 100%，噪声把有效线索的权重挤薄了。好，把噪音清理干净了——可前面的规范文档每轮还是在重发，难道每次都得花冤枉钱重算吗？',
+      text: `结果揭晓：思考 Token 从 ${cnClean.reasoningTokens} 升到 ${cnNoisy.reasoningTokens.toLocaleString()}，涨到 ${CONTEXT_NOISE_METRICS.reasoningRatio} 倍，费用涨到 ${CONTEXT_NOISE_METRICS.costRatio} 倍。因为注意力总量固定是 100%，噪声把有效线索的权重挤薄了。清理掉噪音后，note-cli 的长规范文档每轮还在重发，怎么省下这笔费用？`,
     },
 
     // Act 3: cache (88.0 -> 140.0s)
@@ -198,9 +205,9 @@ export const EP02_SCRIPT = compileEpisodeScript(
       id: 'act3-scheme-b-hit',
       actId: 'cache',
       label: '方案 B 命中',
-      tag: '97.9% 命中 · $0.000367',
+      tag: `${chB2.hitRatePct}% 命中 · $${chB2.costUsd.toFixed(6)}`,
       durationSec: 5.0,
-      text: '一字不差！前面 8,960 个 Token 全部命中缓存按 1 折算，只有末尾 193 个新问题按原价算，这一轮只花了 $0.000367。',
+      text: `一字不差！前面 ${chB2.cachedTokens.toLocaleString()} 个 note-cli 规范 Token 全部命中缓存按 1 折算，只有末尾 ${chB2Uncached} 个新问题按原价算，这一轮只花了 $${chB2.costUsd.toFixed(6)}。`,
     },
     {
       id: 'act3-scheme-a-diff',
@@ -214,9 +221,9 @@ export const EP02_SCRIPT = compileEpisodeScript(
       id: 'act3-scheme-a-miss',
       actId: 'cache',
       label: '方案 A 失效',
-      tag: '0.0% 命中 · 贵 7.05×',
+      tag: `0.0% 命中 · 贵 ${CACHE_HIT_METRICS.costRatio}×`,
       durationSec: 4.5,
-      text: '才在第 1 块就对不上了，后面一字未改的 9,168 个 Token 缓存瞬间全废、全部原价重算，单次开销直接贵出 7.05 倍！',
+      text: `才在第 1 块就对不上了，后面一字未改的 ${chA2.inputTokens.toLocaleString()} 个 Token 缓存全部失效、按原价重算，单次开销贵出 ${CACHE_HIT_METRICS.costRatio} 倍。`,
     },
     {
       id: 'act3-20-setup',
@@ -240,7 +247,7 @@ export const EP02_SCRIPT = compileEpisodeScript(
       label: '20 轮账单揭晓',
       tag: '20 轮推演 · 贵 2.8×',
       durationSec: 5.5,
-      text: '跑到第 20 轮答案揭晓：连续 16 轮 0% 命中，累计账单比全程稳定前置多花 2.8 倍——前缀排的顺序，就是真金白银。',
+      text: '跑到第 20 轮可以看到：连续 16 轮 0% 命中，累计费用比稳定前置多出 2.8 倍。前缀怎么排，直接决定账单。',
     },
 
     // Act 4: summary (140.0 -> 156.0s)
@@ -248,9 +255,9 @@ export const EP02_SCRIPT = compileEpisodeScript(
       id: 'act4-summary',
       actId: 'summary',
       label: '04 小结与预告',
-      tag: 'EP 02 · 小结与预告',
+      tag: 'EP 04 · 小结与预告',
       durationSec: 16.0,
-      text: '记住这三条准则：看懂无状态重发账本、清理无关日志防思考膨胀、把静态前缀锁在最前保住缓存。可写代码时总不能全靠人手删日志、排顺序——下一集 EP 03，看本地宿主程序 Harness 怎么用几十行代码自动拦住冗余输出！',
+      text: '记住三条准则与两个日常命令：清噪声用 /clear 重开、长对话用 /compact 压摘要，静态前缀锁最前复用 KV 缓存。下一集 EP 05，看 Agent 与 Harness 怎么用 10 行护栏自动拦住脏日志。',
     },
   ],
 );

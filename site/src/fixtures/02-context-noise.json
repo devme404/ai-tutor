@@ -1,61 +1,61 @@
 {
-  "recorded_at": "2026-12-17",
+  "recorded_at": "2026-12-19",
   "model": "deepseek-flash",
   "reasoning_effort": "low",
-  "root_cause_truth": "checkout.ts 第 5 行将 coupon 转成 toLowerCase()（变成 \"student20\"），而 discount.ts 第 12 行精确比对全大写的 \"STUDENT20\"，导致折扣从未生效。",
+  "root_cause_truth": "src/search.mjs 把用户输入 rawTag 转成了小写（\"  #LLM \" → \"#llm\"），而 src/tags.mjs 里的 hasTag 使用严格区分大小写的 includes() 比对原始标签 \"#LLM\"，导致永远匹配失败返回 []。",
   "clean_group": {
-    "label": "Clean 组：仅 2 个核心文件 + 3 行报错",
-    "prompt_preview": "请定位下面报错的精确根因并只给出最小修改补丁（不超过 10 行代码说明）：\n\nFAIL tests/checkout.test.ts\nAssertionError: expected 10000 to equal 8000\n  at buildReceipt (src/billing/checkout.ts:6:22)\n输入: [{ sku: \"AI-101\", priceCents: 10000, qty: 1, category: \"course\" }], coupon=\"  STUDENT20 \"\n\n// src/billing/discount.ts\nexport interface CartItem {\n  sku: string;\n  priceCents: number;\n  qty: number;\n  category: 'book' | 'electronics' | 'course';\n}\n\nexport function calcDiscountedTotal(items: CartItem[], couponCode?: string): number {\n  const subtotal = items.reduce((sum, item) => sum + item.priceCents * item.qty, 0);\n  if (!couponCode) return subtotal;\n  if (couponCode === 'STUDENT20') {\n    // 仅对 course 类别打 8 折，其余品类不打折\n    const discount = items\n      .filter((i) => i.category === 'course')\n      .reduce((sum, i) => sum + Math.round(i.priceCents * i.qty * 0.2), 0);\n    return subtotal - discount;\n  }\n  return subtotal;\n}\n\n// src/billing/checkout.ts\nimport { calcDiscountedTotal, type CartItem } from './discount.ts';\n\nexport function buildReceipt(items: CartItem[], coupon?: string) {\n  const normalized = coupon ? coupon.trim().toLowerCase() : undefined;\n  const totalCents = calcDiscountedTotal(items, normalized);\n  return {\n    itemCount: items.reduce((n, i) => n + i.qty, 0),\n    couponApplied: normalized ?? null,\n    totalCents,\n  };\n}",
-    "output": "## 根因\n\n`buildReceipt` 把 `coupon` 规范化为**小写**（`.toLowerCase()` → `\"student20\"`），而 `calcDiscountedTotal` 只与**大写**常量 `'STUDENT20'` 比较，因此从未命中折扣分支，返回原始小计 10000 而非 8000。输入中的前后空格已被 `.trim()` 处理，不是问题；问题仅在大小写不一致。\n\n## 最小修改补丁\n\n`src/billing/discount.ts` 中对传入的 coupon 也做归一化（保留 checkout 的输出语义不变）：\n\n```diff\n export function calcDiscountedTotal(items: CartItem[], couponCode?: string): number {\n   const subtotal = items.reduce((sum, item) => sum + item.priceCents * item.qty, 0);\n-  if (!couponCode) return subtotal;\n-  if (couponCode === 'STUDENT20') {\n+  const code = couponCode?.trim().toUpperCase();\n+  if (!code) return subtotal;\n+  if (code === 'STUDENT20') {\n```\n\n（共 3 行改动：新增归一化变量、替换判空、替换比较。）",
+    "label": "Clean 组：仅 2 个 note-cli 核心文件 + 3 行报错",
+    "prompt_preview": "请定位下面 note-cli 报错的精确根因并只给出最小修改补丁（不超过 10 行代码说明）：\n\nFAIL tests/search.test.mjs\nAssertionError: expected [] to include \"notes/01-cache.md\"\n  at filterNotesByTag (src/search.mjs:6:22)\n输入: [{ file: \"notes/01-cache.md\", tags: [\"#LLM\", \"#Cache\"] }], rawTag=\"  #LLM \"\n\n// src/tags.mjs\nexport function extractTags(markdown) {\n  const matches = markdown.match(/#[A-Za-z0-9_-]+/g) ?? [];\n  return [...new Set(matches)];\n}\n\nexport function hasTag(noteTags, targetTag) {\n  if (!targetTag) return false;\n  // 严格区分大小写精确比对\n  return noteTags.includes(targetTag);\n}\n\n// src/search.mjs\nimport { hasTag } from './tags.mjs';\n\nexport function filterNotesByTag(notes, rawTag) {\n  const normalized = rawTag ? rawTag.trim().toLowerCase() : undefined;\n  if (!normalized) return [];\n  return notes\n    .filter((note) => hasTag(note.tags, normalized))\n    .map((note) => note.file);\n}",
+    "output": "## 根因\n\n`filterNotesByTag` 把 `rawTag` 归一化为小写（`\"#llm\"`），但 `note.tags` 中的标签是 `extractTags` 原样保留的大小写（`\"#LLM\"`）。随后 `hasTag` 用 `noteTags.includes(targetTag)` 做**大小写敏感**的精确比对，于是 `\"#LLM\"` vs `\"#llm\"` 永远不相等，返回 `[]`。\n\n两端只归一化了一边，这是 class of bug「大小写不对称」。\n\n## 最小修改补丁\n\n修改 `src/tags.mjs` 中的 `hasTag`，让比对双方都做同样的小写归一化（保持 `filterNotesByTag` 现有行为不变）：\n\n```diff\n export function hasTag(noteTags, targetTag) {\n   if (!targetTag) return false;\n-  // 严格区分大小写精确比对\n-  return noteTags.includes(targetTag);\n+  const target = targetTag.trim().toLowerCase();\n+  return noteTags.some((tag) => tag.toLowerCase() === target);\n }\n```\n\n（若希望标签检索全局大小写不敏感，也可把 `extractTags` 的返回值统一 `.toLowerCase()`；但改 `hasTag` 是最小且不改变已存储数据形状的方案。）",
     "raw_usage": {
-      "prompt_tokens": 443,
-      "completion_tokens": 445,
-      "total_tokens": 888,
+      "prompt_tokens": 305,
+      "completion_tokens": 539,
+      "total_tokens": 844,
       "prompt_tokens_details": {
-        "cached_tokens": 256
+        "cached_tokens": 0
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 179
+        "reasoning_tokens": 245
       },
-      "prompt_cache_hit_tokens": 256,
-      "prompt_cache_miss_tokens": 187
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 305
     },
     "normalized_usage": {
-      "input_tokens": 443,
-      "cached_tokens": 256,
-      "output_tokens": 445,
-      "reasoning_tokens": 179,
-      "cost_usd": 0.000547,
-      "ttft_ms": 262,
-      "total_ms": 3267
+      "input_tokens": 305,
+      "cached_tokens": 0,
+      "output_tokens": 539,
+      "reasoning_tokens": 245,
+      "cost_usd": 0.000675,
+      "ttft_ms": 233,
+      "total_ms": 2250
     }
   },
   "noisy_group": {
-    "label": "Noisy 组：混入 ~6k tokens 无关 npm 警告、失败历史与冗余模块",
-    "prompt_char_length": 27760,
-    "prompt_preview_head": "以下是终端完整构建日志、历史排查备忘录以及项目中的模块代码，请找出最终为什么测试失败并给出修改方案：\n\nnpm warn deprecated @legacy/pkg-1@1.1.4: This package is no longer maintained; please migrate to @modern/core-1 before Node 24.\nnpm warn deprecated @legacy/pkg-2@1.2.4: This package is no longer maintained; please migrate to @modern/core-2 before Node 24.\nnpm warn deprecated @legacy/pkg-3@1.3.4: This package is no longer maintained; please migrate to @modern/core-3 before Node 24.\nnpm warn deprecated @legacy/pkg-4@1.4.4: This package is no longer maintained; please migrate to @modern/core-4 before Node 24.\nnpm warn deprecated @legacy/pkg-5@1.5.4: This package is no longer maintained; please migrate to @modern/core-5 before Node 24.\nnpm warn deprecated @legacy/pkg-6@1.6.4: This package is no longer maintained; please migrate to @modern/core-6 before Node 24.\nnpm warn deprecated @legacy/pkg-7@1.7.4: This package is no longer maintained; please migrate to @modern/core-7 before Node 24.\nnpm warn deprecated @legacy/pkg-8@1.8.4: This package is no longer maintained; please migrate to @modern/core-8 before Node 24.\nnpm warn deprecated @legacy/pkg-9@1.9.4: This package is no longer maintained; please migrate to @modern/core-9 before Node \n... [中间省略数千字符无关警告与冗余模块] ...",
-    "output": "根因很明确：**优惠码在 `checkout.ts` 中被转成了小写，但 `discount.ts` 只匹配大写的 `STUDENT20`，导致折扣分支根本没有进入。**\n\n执行链路：\n\n```ts\n// checkout.ts\nconst normalized = coupon ? coupon.trim().toLowerCase() : undefined;\n// \"  STUDENT20 \" -> \"student20\"\n\nconst totalCents = calcDiscountedTotal(items, normalized);\n```\n\n然后：\n\n```ts\n// discount.ts\nif (couponCode === 'STUDENT20') {\n  // 这里不会执行，因为传入的是 \"student20\"\n}\nreturn subtotal; // 返回 10000\n```\n\n而测试期望：\n\n```ts\n10000 * (1 - 0.2) = 8000\n```\n\n所以断言 `expected 10000 to equal 8000` 失败。\n\n历史排查里的方向和这个无关：\n\n- 不是 `Math.round` 精度问题，`Math.round(10000 * 1 * 0.2) = 2000`。\n- 不是 `category === 'course'` 写错，输入就是 `course`。\n- 不是 `qty` 字符串问题。\n- 不是 `CURRENCY_COUPON_MODE=STRICT` 环境变量问题。\n- npm 的 deprecated warning 不影响该断言。\n\n### 推荐修改\n\n在 `calcDiscountedTotal` 内部统一规范化优惠码，这样调用方传大小写、前后空格都能正确匹配，同时不改 `checkout.ts` 中 `couponApplied` 的现有输出语义。\n\n```ts\nexport function calcDiscountedTotal(items: CartItem[], couponCode?: string): number {\n  const subtotal = items.reduce((sum, item) => sum + item.priceCents * item.qty, 0);\n\n  const normalizedCoupon = couponCode?.trim().toUpperCase();\n  if (!normalizedCoupon) return subtotal;\n\n  if (normalizedCoupon === 'STUDENT20') {\n    // 仅对 course 类别打 8 折，其余品类不打折\n    const discount = items\n      .filter((i) => i.category === 'course')\n      .reduce((sum, i) => sum + Math.round(i.priceCents * i.qty * 0.2), 0);\n    return subtotal - discount;\n  }\n\n  return subtotal;\n}\n```\n\n这样输入：\n\n```ts\ncoupon = \"  STUDENT20 \"\n```\n\n经过 `checkout.ts` 变成 `student20`，再在 `calcDiscountedTotal` 中变成 `STUDENT20`，命中折扣，返回 `8000`。\n\n`checkout.ts` 可以保持当前逻辑不变；如果业务希望 `couponApplied` 也统一为大写，则另行调整，但那属于接口展示语义变更，不是修复本次测试失败的必要修改。",
+    "label": "Noisy 组：混入 90 条 npm 警告、3 次误导历史与 2 个无关旧模块",
+    "prompt_char_length": 28501,
+    "prompt_preview_head": "以下是终端完整构建日志、note-cli 历史排查备忘录以及项目中的模块代码，请找出最终为什么测试失败并给出修改方案：\n\nnpm warn deprecated @legacy/md-plugin-1@1.1.4: This package is no longer maintained; please migrate to @modern/md-core-1 before Node 24.\nnpm warn deprecated @legacy/md-plugin-2@1.2.4: This package is no longer maintained; please migrate to @modern/md-core-2 before Node 24.\nnpm warn deprecated @legacy/md-plugin-3@1.3.4: This package is no longer maintained; please migrate to @modern/md-core-3 before Node 24.\nnpm warn deprecated @legacy/md-plugin-4@1.4.4: This package is no longer maintained; please migrate to @modern/md-core-4 before Node 24.\nnpm warn deprecated @legacy/md-plugin-5@1.5.4: This package is no longer maintained; please migrate to @modern/md-core-5 before Node 24.\nnpm warn deprecated @legacy/md-plugin-6@1.6.4: This package is no longer maintained; please migrate to @modern/md-core-6 before Node 24.\nnpm warn deprecated @legacy/md-plugin-7@1.7.4: This package is no longer maintained; please migrate to @modern/md-core-7 before Node 24.\nnpm warn deprecated @legacy/md-plugin-8@1.8.4: This package is no longer maintained; please migrate to @modern/md-core-8 before Node 24.\nnpm warn deprecated @legacy/md-plugin-9@1.9\n... [中间省略数千字符无关警告与冗余模块] ...",
+    "output": "最终失败与那些 `npm warn deprecated`、BOM、路径分隔符、`exportHtmlTheme*`、`NOTE_THEME_PALETTE_*` 都没有关系；它们只是干扰信息。真正原因是 **查询标签的归一化策略和 `hasTag` 的比较策略不一致**。\n\n### 根因\n\n测试输入：\n\n```js\n[{ file: \"notes/01-cache.md\", tags: [\"#LLM\", \"#Cache\"] }]\nrawTag = \"  #LLM \"\n```\n\n当前 `filterNotesByTag`：\n\n```js\nconst normalized = rawTag ? rawTag.trim().toLowerCase() : undefined;\n// \"  #LLM \" -> \"#llm\"\nreturn notes.filter((note) => hasTag(note.tags, normalized))\n```\n\n然后 `hasTag`：\n\n```js\nreturn noteTags.includes(targetTag);\n```\n\n即实际比较：\n\n```js\n[\"#LLM\", \"#Cache\"].includes(\"#llm\")\n```\n\n数组 `includes` 是严格精确比较，大小写不同，所以返回 `false`，最终 `filterNotesByTag` 返回 `[]`，导致断言：\n\n```text\nexpected [] to include \"notes/01-cache.md\"\n```\n\n失败点就是 `src/search.mjs:6`。\n\n### 为什么历史尝试无效\n\n- 尝试 #1 改 `extractTags` 正则：测试里传入的 `note.tags` 已经是 `[\"#LLM\", \"#Cache\"]`，当前失败路径没有调用 `extractTags`。而且把正则改成 `/[A-Za-z0-9_#-]+/g` 会让没有 `#` 的普通正文也被当标签，破坏标题匹配。\n- 尝试 #2 去 BOM：输入中没有 BOM 问题，标签比较失败是大小写/规范化不一致。\n- 尝试 #3 改路径分隔符：这是路径 glob 问题，和当前标签过滤断言无关。\n\n### 修改方案\n\n统一“标签规范化”逻辑：去掉首尾空白、去掉前导 `#`、统一转小写；`hasTag` 对双方都规范化后比较，而不是只把查询转小写后做严格 `includes`。\n\n`src/tags.mjs`：\n\n```js\nexport function normalizeTag(tag) {\n  if (typeof tag !== 'string') return '';\n  return tag.trim().replace(/^#+/, '').toLowerCase();\n}\n\nexport function extractTags(markdown) {\n  const matches = markdown.match(/#[A-Za-z0-9_-]+/g) ?? [];\n  return [...new Set(matches)];\n}\n\nexport function hasTag(noteTags, targetTag) {\n  const target = normalizeTag(targetTag);\n  if (!target) return false;\n\n  return (noteTags ?? []).some(\n    (noteTag) => normalizeTag(noteTag) === target\n  );\n}\n```\n\n`src/search.mjs`：\n\n```js\nimport { hasTag, normalizeTag } from './tags.mjs';\n\nexport function filterNotesByTag(notes, rawTag) {\n  const normalized = normalizeTag(rawTag);\n  if (!normalized) return [];\n\n  return notes\n    .filter((note) => hasTag(note.tags, normalized))\n    .map((note) => note.file);\n}\n```\n\n这样：\n\n```js\nnormalizeTag(\"#LLM\")   // \"llm\"\nnormalizeTag(\"  #LLM \") // \"llm\"\nnormalizeTag(\"#Cache\") // \"cache\"\n```\n\n查询 `\"  #LLM \"` 时会匹配 `\"#LLM\"`，测试返回：\n\n```js\n[\"notes/01-cache.md\"]\n```\n\n### 不要做的修改\n\n- 不要把 `extractTags` 正则改成 `/[A-Za-z0-9_#-]+/g`。\n- 不要为了这个失败加 BOM 处理。\n- 不要把路径 `/` 强行替换成 `\\`。\n- `npm warn deprecated @legacy/...` 只是弃用警告，不是本次 `AssertionError` 的原因；本次失败纯粹是标签大小写和 `#` 规范化不一致。",
     "raw_usage": {
-      "prompt_tokens": 8398,
-      "completion_tokens": 1893,
-      "total_tokens": 10291,
+      "prompt_tokens": 8967,
+      "completion_tokens": 2624,
+      "total_tokens": 11591,
       "prompt_tokens_details": {
-        "cached_tokens": 8192
+        "cached_tokens": 0
       },
       "completion_tokens_details": {
-        "reasoning_tokens": 1280
+        "reasoning_tokens": 1744
       },
-      "prompt_cache_hit_tokens": 8192,
-      "prompt_cache_miss_tokens": 206
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 8967
     },
     "normalized_usage": {
-      "input_tokens": 8398,
-      "cached_tokens": 8192,
-      "output_tokens": 1893,
-      "reasoning_tokens": 1280,
-      "cost_usd": 0.002367,
-      "ttft_ms": 935,
-      "total_ms": 8384
+      "input_tokens": 8967,
+      "cached_tokens": 0,
+      "output_tokens": 2624,
+      "reasoning_tokens": 1744,
+      "cost_usd": 0.005307,
+      "ttft_ms": 238,
+      "total_ms": 10469
     }
   }
 }

@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { useMemo } from 'react';
+import { CACHE_HIT_METRICS, CONTEXT_NOISE_METRICS } from '../../data/derivedMetrics.ts';
 import cacheFixture from '../../fixtures/02-cache-hit.json';
 import noiseFixture from '../../fixtures/02-context-noise.json';
 import { ExperimentSetupBoard } from './ExplainerPrimitives.tsx';
@@ -122,12 +123,12 @@ export function Act1StatelessCanvas({
             stepTimes={[0, 4.5, 9.0]}
             accent="blue"
             variant="scale"
-            bridgeFrom="承接 EP 01 · while 循环每轮重发 messages[]"
+            bridgeFrom="承接 EP 02–03 · 工作台已搭好，HTTP 接口无状态"
             eyebrow="实验 01 · 无状态账本拆解"
             heading="为什么同一段对话聊得越久，每一轮的单次开销越重？"
             steps={[
               {
-                title: '① 承接 EP 01',
+                title: '① 承接前两集',
                 subtitle: '接口没有记忆',
                 body: '上集看到的 while 循环里，本地代码每轮都会把完整 messages[] 重新打包发给云端——因为 HTTP 接口本身没有记忆，服务端回完就忘。',
                 bullets: [
@@ -423,11 +424,11 @@ export function Act2NoiseCanvas({
       : lerp(4, 12, seg(t, 56.0, 62.5));
 
   const rebuttalLines = [
-    { text: '不是 Math.round 精度问题，Math.round(10000 * 0.2) = 2000', start: 69.5 },
-    { text: "不是 category === 'course' 写错，输入就是 course", start: 70.9 },
-    { text: '不是 qty 字符串类型问题', start: 72.3 },
-    { text: '不是 CURRENCY_COUPON_MODE=STRICT 环境变量问题', start: 73.7 },
-    { text: 'npm deprecated warning 不影响该测试断言', start: 74.9 },
+    { text: '不是 extractTags 正则漏了大写字母，正则本身是对的', start: 69.5 },
+    { text: '不是 UTF-8 BOM 隐藏字节导致比较失败', start: 70.9 },
+    { text: '不是 Windows/Linux glob 路径分隔符差异', start: 72.3 },
+    { text: 'npm deprecated warning 不影响该断言', start: 73.7 },
+    { text: 'src/legacy/exporter.mjs 与 theme-colors.mjs 完全无关', start: 74.9 },
   ];
 
   return (
@@ -456,10 +457,10 @@ export function Act2NoiseCanvas({
               },
               {
                 title: '② 实验怎么设',
-                subtitle: '同一道真题对照',
-                body: '选定同一道真实修复题（checkout.ts 小写转换与 discount.ts 大写常量不匹配），模型同样用 deepseek-flash，只改变输入干净度。',
+                subtitle: '同一道 note-cli 真题对照',
+                body: '选定 note-cli 的真实 Bug（src/search.mjs 把用户输入转成小写，而 src/tags.mjs 区分大小写比对 #LLM），模型同为 deepseek-flash，只改变输入干净度。',
                 bullets: [
-                  'Clean 组：只给 2 个核心文件和 3 行报错 (443t)',
+                  `Clean 组：只给 2 个核心文件和 3 行报错 (${clean.input_tokens}t)`,
                   'Noisy 组：额外塞进 90 条 npm warn 和 3 轮失败历史',
                 ],
               },
@@ -505,10 +506,10 @@ export function Act2NoiseCanvas({
             >
               {isNoisy
                 ? noisyRevealed
-                  ? '思考 Token ×7.1'
+                  ? `思考 Token ×${CONTEXT_NOISE_METRICS.reasoningRatio}`
                   : '模型正在逐条排雷无关警告…'
                 : cleanRevealed
-                  ? '179t 思考 · 3.27s · 3 行精准 Diff'
+                  ? `${clean.reasoning_tokens}t 思考 · ${CONTEXT_NOISE_METRICS.clean.totalSecStr}s · 精准 Diff`
                   : '正在思考并定位问题…'}
             </span>
           </div>
@@ -543,10 +544,10 @@ export function Act2NoiseCanvas({
                       + 90 条 npm warn deprecated @legacy/pkg-1..90
                     </div>
                     <div className="rounded-xl border border-amber-300 bg-amber-50/80 px-3 py-2 text-[11px] font-semibold text-amber-950">
-                      + 3 轮错误历史：Math.round? / qty 类型? / ENV=STRICT?
+                      + 3 轮错误历史：正则漏大写? / UTF-8 BOM? / glob 分隔符?
                     </div>
                     <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[11px] font-semibold text-slate-600">
-                      + 2 个无关冗余模块（443t → {noisy.input_tokens.toLocaleString()}t，放大 19.0×）
+                      + 2 个无关旧模块（{clean.input_tokens}t → {noisy.input_tokens.toLocaleString()}t，放大 {CONTEXT_NOISE_METRICS.inputRatio}×）
                     </div>
                   </div>
                 ) : (
@@ -560,9 +561,9 @@ export function Act2NoiseCanvas({
             <div className="rounded-xl bg-stone-50 px-3.5 py-2.5 text-xs font-medium text-slate-600">
               {isNoisy
                 ? noisyRevealed
-                  ? '附注：实录中 Noisy 组恰好命中服务端 97.5% 缓存，故费用仅涨 4.3×（无缓存时达 7～8×）。'
+                  ? `实录结果：输入膨胀 ${CONTEXT_NOISE_METRICS.inputRatio}×，总费用暴涨 ${CONTEXT_NOISE_METRICS.costRatio}×（$${CONTEXT_NOISE_METRICS.clean.costUsd.toFixed(6)} → $${CONTEXT_NOISE_METRICS.noisy.costUsd.toFixed(6)}）。`
                   : '控制变量：核心 2 个文件与报错完全不变，仅额外混入 90 条无关日志与 3 轮错误历史。'
-                : '两组修复的是同一处 coupon 大小写不匹配 Bug，最终修改方案完全一致。'}
+                : '两组修复的是同一处 note-cli #LLM 标签大小写不匹配 Bug，最终修改方案完全一致。'}
             </div>
           </div>
 
@@ -626,7 +627,7 @@ export function Act2NoiseCanvas({
                       ? '模型真实输出原文节选（被迫逐条反驳你贴进去的干扰项）：'
                       : '模型正在逐条排雷无关警告…'
                     : cleanRevealed
-                      ? '模型真实输出原文节选（179t 思考 · 3.27s · 直接给出 3 行精准 Diff）：'
+                      ? `模型真实输出原文节选（${clean.reasoning_tokens}t 思考 · ${CONTEXT_NOISE_METRICS.clean.totalSecStr}s · 直接给出精准 Diff）：`
                       : '正在思考并定位问题…'}
                 </span>
               </div>
@@ -634,11 +635,11 @@ export function Act2NoiseCanvas({
               {!isNoisy ? (
                 cleanRevealed ? (
                   <pre className="rounded-xl border border-emerald-200 bg-white p-3.5 font-mono text-xs leading-relaxed text-slate-800">
-                    {'// 仅用 179 步思考，直接输出最小修改补丁：\n'}
-                    {'- if (!couponCode) return subtotal;\n'}
-                    {"- if (couponCode === 'STUDENT20') {\n"}
+                    {`// 仅用 ${clean.reasoning_tokens} 步思考，直接输出最小修改补丁：\n`}
+                    {'// src/tags.mjs\n'}
+                    {'- return noteTags.includes(targetTag);\n'}
                     <span className="font-bold text-emerald-700">
-                      {"+ const code = couponCode?.trim().toUpperCase();\n+ if (!code) return subtotal;\n+ if (code === 'STUDENT20') {"}
+                      {'+ const target = targetTag.trim().toLowerCase();\n+ return noteTags.some((t) => t.toLowerCase() === target);'}
                     </span>
                   </pre>
                 ) : (
@@ -647,7 +648,7 @@ export function Act2NoiseCanvas({
                       正在思考并定位问题…
                     </div>
                     <p className="mt-1.5 text-xs font-medium text-slate-500">
-                      正在分析 discount.ts、checkout.ts 与 3 行报错（共 443 tokens）
+                      正在分析 src/tags.mjs、src/search.mjs 与 3 行报错（共 {clean.input_tokens} tokens）
                     </p>
                   </div>
                 )
@@ -815,8 +816,8 @@ export function Act3PrefixCacheCanvas({
               {!scanVerdictRevealed
                 ? '待扫描比对…'
                 : isB
-                  ? `97.9% 命中 · $${bRun2.cost_usd.toFixed(6)}`
-                  : `0.0% 命中 · 贵 7.05×`}
+                  ? `${CACHE_HIT_METRICS.b2.hitRatePct}% 命中 · $${bRun2.cost_usd.toFixed(6)}`
+                  : `0.0% 命中 · 贵 ${CACHE_HIT_METRICS.costRatio}×`}
             </span>
           </div>
 
@@ -880,7 +881,7 @@ export function Act3PrefixCacheCanvas({
           >
             <div className="flex items-center justify-between text-xs font-bold text-slate-500">
               <span>服务端按块从左向右核对前缀（每块 ≈ 896 tokens）</span>
-              <span>末尾新增提问 193 tokens：{lines.b_tail_diff.run2_tail}</span>
+              <span>末尾新增提问 {bRun2.input_tokens - bRun2.cached_tokens} tokens：{lines.b_tail_diff.run2_tail}</span>
             </div>
 
             <div className="relative mt-4 grid grid-cols-12 gap-2">
@@ -899,7 +900,7 @@ export function Act3PrefixCacheCanvas({
                     status = isLine1 ? '一致 ✓' : '命中 ✓';
                   } else if (scanned && isTail) {
                     cls = 'border-blue-400 bg-blue-50 text-blue-900 font-extrabold';
-                    status = '193t 新算';
+                    status = `${bRun2.input_tokens - bRun2.cached_tokens}t 新算`;
                   }
                 } else {
                   if (isLine1 && scanAnim > 0.05) {
@@ -964,7 +965,7 @@ export function Act3PrefixCacheCanvas({
                 {!scanVerdictRevealed
                   ? '待扫描比对…'
                   : isB
-                    ? '193 tokens'
+                    ? `${bRun2.input_tokens - bRun2.cached_tokens} tokens`
                     : `${aRun2.input_tokens.toLocaleString()} tokens`}
               </div>
             </div>
@@ -990,8 +991,8 @@ export function Act3PrefixCacheCanvas({
                 {!scanVerdictRevealed
                   ? '待扫描比对…'
                   : isB
-                    ? `$${bRun2.cost_usd.toFixed(6)} · 97.9%`
-                    : `$${aRun2.cost_usd.toFixed(6)} · 贵 7.05×`}
+                    ? `$${bRun2.cost_usd.toFixed(6)} · ${CACHE_HIT_METRICS.b2.hitRatePct}%`
+                    : `$${aRun2.cost_usd.toFixed(6)} · 贵 ${CACHE_HIT_METRICS.costRatio}×`}
               </div>
             </div>
           </div>
@@ -1181,13 +1182,13 @@ export function Act4SummaryCanvas({
     {
       num: '02',
       title: '清理无效噪声输入',
-      desc: '混入 90 条无关日志后，模型思考 Token 从 179 涨到 1,280（7.1 倍），被迫在答案里逐条排雷。',
+      desc: `混入 90 条无关日志后，模型思考 Token 从 ${CONTEXT_NOISE_METRICS.clean.reasoningTokens} 涨到 ${CONTEXT_NOISE_METRICS.noisy.reasoningTokens.toLocaleString()}（${CONTEXT_NOISE_METRICS.reasoningRatio} 倍），被迫逐条排雷。`,
       start: 142.2,
     },
     {
       num: '03',
       title: '静态前缀锁最前面',
-      desc: '静态规则与文档前置即可复用 97.9% 缓存；动态时间戳放末尾，切勿塞在第 1 行破坏前缀。',
+      desc: `静态 note-cli 规范前置即可复用 ${CACHE_HIT_METRICS.b2.hitRatePct}% 缓存；动态时间戳放末尾，切勿放第 1 行破坏前缀。`,
       start: 144.0,
     },
   ];
@@ -1199,7 +1200,7 @@ export function Act4SummaryCanvas({
       className="pointer-events-none absolute inset-x-0 top-[68px] bottom-[88px] flex flex-col items-center justify-center px-16"
     >
       <span className="rounded-full border border-stone-200 bg-white px-3.5 py-1 font-mono text-xs font-bold text-slate-700">
-        EP 02 · 从三组实验得出的三条工程准则
+        EP 04 · 从三组实验得出的三条工程准则
       </span>
       <h2 className="mt-3 text-3xl font-black text-slate-900">
         管住喂进上下文的每一段文本，才能同时控住账单与推理质量
@@ -1227,7 +1228,7 @@ export function Act4SummaryCanvas({
         className="pointer-events-auto mt-6 flex w-full max-w-[1080px] flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-200 bg-blue-50/85 px-6 py-4"
       >
         <div className="min-w-0 flex-1">
-          <div className="font-mono text-[11px] font-bold text-blue-700">下集预告 · EP 03</div>
+          <div className="font-mono text-[11px] font-bold text-blue-700">下集预告 · EP 05</div>
           <p className="mt-0.5 text-sm font-bold text-slate-900">
             写代码时总不能全靠人手删日志、排顺序——下一集看本地 Harness 如何用几十行代码自动截断冗余输出、管住上下文。
           </p>
@@ -1252,7 +1253,7 @@ export function Act4SummaryCanvas({
             onClick={onNext}
             className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
           >
-            进入 EP 03
+            进入 EP 05
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
