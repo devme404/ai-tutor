@@ -17,13 +17,17 @@ import {
   Play,
   RotateCcw,
   Sparkles,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { CompareModal } from '../CompareModal.tsx';
 import { EPISODES } from '../../data/courseCatalog.ts';
+import { assetUrl } from '../../lib/assets.ts';
 import { easeInOutCubic, formatTimecode } from './motion.ts';
 
 export const QUIZ_STORAGE_KEY = 'ai-weekend-manual:quiz-done:v1';
+const AUDIO_MUTED_STORAGE_KEY = 'ai-weekend-manual:audio-muted:v1';
 
 export interface CanvasAct {
   id: string;
@@ -58,7 +62,10 @@ export type CanvasCaption = string | CaptionObject | null;
 
 export interface CanvasBeat {
   t: number;
+  end?: number;
   label: string;
+  audioSrc?: string;
+  audioDurationSec?: number;
 }
 
 export interface CanvasCheckpointOption {
@@ -131,6 +138,32 @@ interface InteractiveCanvasShellProps {
   onMarkChapterRead: (slug: string) => void;
   onNextChapter?: () => void;
   onOpenHandbook: () => void;
+}
+
+function loadAudioMuted(): boolean {
+  try {
+    return localStorage.getItem(AUDIO_MUTED_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveAudioMuted(muted: boolean): void {
+  try {
+    localStorage.setItem(AUDIO_MUTED_STORAGE_KEY, muted ? '1' : '0');
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
+function findBeatAtTime(list: CanvasBeat[], t: number, duration: number): CanvasBeat | null {
+  if (list.length === 0 || t >= duration) return null;
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i];
+    const bEnd = b.end ?? list[i + 1]?.t ?? duration;
+    if (t >= b.t && t < bEnd) return b;
+  }
+  return null;
 }
 
 export function loadQuizDoneSlugs(): Record<string, boolean> {
@@ -217,6 +250,14 @@ export function InteractiveCanvasShell({
 
   const [playing, setPlaying] = useState(!initialPaused && !resolvedWelcome);
   const [speed, setSpeed] = useState<0.75 | 1 | 1.5>(1);
+  const speedRef = useRef<0.75 | 1 | 1.5>(speed);
+  speedRef.current = speed;
+  const [muted, setMuted] = useState<boolean>(() => loadAudioMuted());
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const preloadAudioRef = useRef<HTMLAudioElement | null>(null);
   const [pausePerBeat, setPausePerBeat] = useState(false);
   const pausePerBeatRef = useRef(pausePerBeat);
   pausePerBeatRef.current = pausePerBeat;
@@ -225,6 +266,17 @@ export function InteractiveCanvasShell({
       ? initialTimeSec
       : 0,
   );
+
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      saveAudioMuted(next);
+      if (!next) {
+        setAudioBlocked(false);
+      }
+      return next;
+    });
+  }, []);
 
   // Predict-Observe-Explain checkpoint state
   const [checkpointPicks, setCheckpointPicks] = useState<Record<string, string>>({});
@@ -259,6 +311,146 @@ export function InteractiveCanvasShell({
   timeRef.current = currentTime;
 
   const hasWelcome = Boolean(resolvedWelcome);
+
+  const beatList = useMemo(
+    () => (beats && beats.length > 0 ? [...beats].sort((a, b) => a.t - b.t) : []),
+    [beats],
+  );
+  const beatListRef = useRef<CanvasBeat[]>(beatList);
+  beatListRef.current = beatList;
+  const currentBeatIdx = useMemo(() => {
+    if (beatList.length === 0) return -1;
+    let idx = 0;
+    for (let i = 0; i < beatList.length; i++) {
+      if (currentTime >= beatList[i].t - 0.15) {
+        idx = i;
+      }
+    }
+    return idx;
+  }, [beatList, currentTime]);
+
+  const activeAudioBeat = useMemo(
+    () => findBeatAtTime(beatList, currentTime, duration),
+    [beatList, currentTime, duration],
+  );
+
+  const shouldPlayAudio =
+    playing && !modalOpen && !hasWelcome && !activeCheckpointId && !muted;
+  const shouldPlayAudioRef = useRef(shouldPlayAudio);
+  shouldPlayAudioRef.current = shouldPlayAudio;
+
+  // Create/destroy client-side audio elements lazily
+  useEffect(() => {
+    if (typeof Audio === 'undefined') return;
+    const main = new Audio();
+    main.preload = 'auto';
+    const preloader = new Audio();
+    preloader.preload = 'auto';
+    audioRef.current = main;
+    preloadAudioRef.current = preloader;
+    return () => {
+      main.pause();
+      main.removeAttribute('src');
+      main.dataset.srcKey = '';
+      main.load();
+      preloader.pause();
+      preloader.removeAttribute('src');
+      preloader.load();
+      audioRef.current = null;
+      preloadAudioRef.current = null;
+    };
+  }, []);
+
+  // Reset audio element cleanly when switching chapters
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.dataset.srcKey = '';
+      audio.removeAttribute('src');
+      audio.load();
+    }
+    const preloader = preloadAudioRef.current;
+    if (preloader) {
+      preloader.pause();
+      preloader.removeAttribute('src');
+      preloader.load();
+    }
+    setAudioBlocked(false);
+  }, [chapterSlug]);
+
+  // Synchronize current beat audio playback & speed
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.playbackRate = speed;
+
+    if (!shouldPlayAudio || !activeAudioBeat?.audioSrc) {
+      if (!audio.paused) audio.pause();
+      return;
+    }
+
+    const offset = Math.max(0, timeRef.current - activeAudioBeat.t);
+    if (
+      activeAudioBeat.audioDurationSec !== undefined &&
+      offset >= activeAudioBeat.audioDurationSec - 0.05
+    ) {
+      if (!audio.paused) audio.pause();
+      return;
+    }
+
+    const resolvedSrc = assetUrl(activeAudioBeat.audioSrc);
+    if (audio.dataset.srcKey !== resolvedSrc) {
+      audio.dataset.srcKey = resolvedSrc;
+      audio.src = resolvedSrc;
+      audio.currentTime = offset;
+      audio.playbackRate = speed;
+      audio
+        .play()
+        .then(() => setAudioBlocked(false))
+        .catch((err) => {
+          if (err && (err as DOMException).name === 'NotAllowedError') {
+            setAudioBlocked(true);
+          }
+        });
+    } else if (!audio.ended) {
+      if (Math.abs(audio.currentTime - offset) > 0.35) {
+        audio.currentTime = offset;
+      }
+      if (audio.paused) {
+        audio.playbackRate = speed;
+        audio
+          .play()
+          .then(() => setAudioBlocked(false))
+          .catch((err) => {
+            if (err && (err as DOMException).name === 'NotAllowedError') {
+              setAudioBlocked(true);
+            }
+          });
+      }
+    }
+  }, [
+    shouldPlayAudio,
+    activeAudioBeat?.audioSrc,
+    activeAudioBeat?.t,
+    activeAudioBeat?.audioDurationSec,
+    chapterSlug,
+    speed,
+  ]);
+
+  // Preload the next beat's MP3 silently
+  useEffect(() => {
+    const preloader = preloadAudioRef.current;
+    if (!preloader || currentBeatIdx < 0) return;
+    const nextAudioSrc = beatList[currentBeatIdx + 1]?.audioSrc;
+    if (!nextAudioSrc) return;
+    const resolvedNext = assetUrl(nextAudioSrc);
+    if (preloader.dataset.srcKey !== resolvedNext) {
+      preloader.dataset.srcKey = resolvedNext;
+      preloader.src = resolvedNext;
+      preloader.load();
+    }
+  }, [chapterSlug, currentBeatIdx, beatList]);
 
   const prevSlugTimeRef = useRef({ chapterSlug, initialTimeSec });
   useEffect(() => {
@@ -320,7 +512,25 @@ export function InteractiveCanvasShell({
       const dt = Math.min(0.1, (now - lastTs) / 1000);
       lastTs = now;
       const prevTime = timeRef.current;
-      const next = Math.min(duration, prevTime + dt * speed);
+      const dtNext = Math.min(duration, prevTime + dt * speedRef.current);
+      let next = dtNext;
+
+      // Zero-drift clock: lock timeline progression to active audio element when playing
+      const audio = audioRef.current;
+      const curBeat = findBeatAtTime(beatListRef.current, prevTime, duration);
+      if (
+        shouldPlayAudioRef.current &&
+        audio &&
+        curBeat?.audioSrc &&
+        audio.dataset.srcKey === assetUrl(curBeat.audioSrc) &&
+        !audio.paused &&
+        !audio.ended &&
+        audio.readyState >= 2
+      ) {
+        const audioPos = curBeat.t + audio.currentTime;
+        const beatEnd = curBeat.end ?? duration;
+        next = Math.max(prevTime, Math.min(beatEnd, audioPos));
+      }
 
       // Pause at unanswered Predict-Observe-Explain checkpoint when crossing its timestamp
       const cpList = checkpointsRef.current;
@@ -329,6 +539,7 @@ export function InteractiveCanvasShell({
           (cp) => !checkpointPicksRef.current[cp.id] && prevTime < cp.at && next >= cp.at,
         );
         if (hit) {
+          audio?.pause();
           timeRef.current = hit.at;
           setCurrentTime(hit.at);
           setPlaying(false);
@@ -343,6 +554,7 @@ export function InteractiveCanvasShell({
           (b) => prevTime < b.t - 0.02 && next >= b.t - 0.02,
         );
         if (nextBeat) {
+          audio?.pause();
           timeRef.current = nextBeat.t;
           setCurrentTime(nextBeat.t);
           setPlaying(false);
@@ -350,12 +562,14 @@ export function InteractiveCanvasShell({
         }
       }
 
+      timeRef.current = next;
       setCurrentTime(next);
       if (!readMarkedRef.current && next >= duration * 0.85) {
         readMarkedRef.current = true;
         onMarkChapterRead(chapterSlug);
       }
       if (next >= duration) {
+        audio?.pause();
         setPlaying(false);
         return;
       }
@@ -430,7 +644,27 @@ export function InteractiveCanvasShell({
     (sec: number) => {
       const clamped = Math.max(0, Math.min(duration, sec));
       setActiveCheckpointId(null);
+      timeRef.current = clamped;
       setCurrentTime(clamped);
+
+      const audio = audioRef.current;
+      if (audio) {
+        const targetBeat = findBeatAtTime(beatListRef.current, clamped, duration);
+        const expectedSrc = targetBeat?.audioSrc ? assetUrl(targetBeat.audioSrc) : '';
+        if (!targetBeat || !expectedSrc || audio.dataset.srcKey !== expectedSrc) {
+          audio.pause();
+        } else {
+          const offset = Math.max(0, clamped - targetBeat.t);
+          if (
+            targetBeat.audioDurationSec !== undefined &&
+            offset >= targetBeat.audioDurationSec - 0.05
+          ) {
+            audio.pause();
+          } else if (audio.readyState >= 1) {
+            audio.currentTime = offset;
+          }
+        }
+      }
     },
     [duration],
   );
@@ -445,6 +679,7 @@ export function InteractiveCanvasShell({
       pause: () => setPlaying(false),
       play: () => {
         if (timeRef.current >= duration - 0.15) {
+          timeRef.current = 0;
           setCurrentTime(0);
         }
         setPlaying(true);
@@ -482,7 +717,10 @@ export function InteractiveCanvasShell({
         if (playing) {
           setPlaying(false);
         } else {
-          if (timeRef.current >= duration - 0.15) setCurrentTime(0);
+          if (timeRef.current >= duration - 0.15) {
+            timeRef.current = 0;
+            setCurrentTime(0);
+          }
           setPlaying(true);
         }
       } else if (e.key === 'ArrowRight') {
@@ -499,6 +737,9 @@ export function InteractiveCanvasShell({
         } else {
           seek(timeRef.current - 3);
         }
+      } else if (e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        toggleMute();
       } else if (e.key.toLowerCase() === 'l') {
         e.preventDefault();
         openModal();
@@ -516,6 +757,7 @@ export function InteractiveCanvasShell({
     duration,
     seek,
     openModal,
+    toggleMute,
   ]);
 
   const handleSelectQuizOption = (qId: string, optIdx: number) => {
@@ -537,23 +779,6 @@ export function InteractiveCanvasShell({
       ? renderControls(currentTime, overrideProg, helpers)
       : null;
 
-  const beatList = useMemo(
-    () => (beats && beats.length > 0 ? [...beats].sort((a, b) => a.t - b.t) : []),
-    [beats],
-  );
-  const beatListRef = useRef<CanvasBeat[]>(beatList);
-  beatListRef.current = beatList;
-  const currentBeatIdx = useMemo(() => {
-    if (beatList.length === 0) return -1;
-    let idx = 0;
-    for (let i = 0; i < beatList.length; i++) {
-      if (currentTime >= beatList[i].t - 0.15) {
-        idx = i;
-      }
-    }
-    return idx;
-  }, [beatList, currentTime]);
-
   const handleStepBeat = (dir: -1 | 1) => {
     if (beatList.length === 0) return;
     onClearOverrides?.();
@@ -574,7 +799,7 @@ export function InteractiveCanvasShell({
   stepBeatRef.current = handleStepBeat;
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-56px)] min-h-[560px] bg-stone-100 select-none">
+    <div className="relative flex flex-col h-[calc(100dvh-56px)] min-h-[560px] bg-stone-100 select-none">
       {isNarrowViewport && !mobileHintDismissed && (
         <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-950 shrink-0">
           <span className="leading-snug">
@@ -885,6 +1110,25 @@ export function InteractiveCanvasShell({
         </div>
       </div>
 
+      {/* Autoplay-blocked audio unlock pill */}
+      {audioBlocked && !muted && playing && !hasWelcome && !modalOpen && (
+        <button
+          type="button"
+          onClick={() => {
+            const audio = audioRef.current;
+            if (!audio) return;
+            audio
+              .play()
+              .then(() => setAudioBlocked(false))
+              .catch(() => {});
+          }}
+          className="absolute bottom-[64px] right-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 hover:bg-amber-100 px-3.5 py-1.5 text-[12px] font-bold text-amber-950 shadow-md backdrop-blur transition-colors cursor-pointer"
+        >
+          <Volume2 className="w-3.5 h-3.5 text-amber-700" />
+          点击开启配音
+        </button>
+      )}
+
       {/* Bottom Transport & Act Scrubber */}
       <div className="h-[54px] shrink-0 bg-white border-t border-stone-200 px-4 flex items-center gap-3 z-20">
         <button
@@ -897,7 +1141,10 @@ export function InteractiveCanvasShell({
             if (playing) {
               setPlaying(false);
             } else {
-              if (currentTime >= duration - 0.15) setCurrentTime(0);
+              if (currentTime >= duration - 0.15) {
+                timeRef.current = 0;
+                setCurrentTime(0);
+              }
               setPlaying(true);
             }
           }}
@@ -954,6 +1201,26 @@ export function InteractiveCanvasShell({
             </button>
           ))}
         </div>
+
+        {/* Voiceover Mute Toggle */}
+        <button
+          type="button"
+          onClick={toggleMute}
+          title="切换配音静音 (M)"
+          aria-label={muted ? '开启配音' : '静音配音'}
+          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+            muted
+              ? 'border-stone-200 bg-stone-100 text-stone-500 hover:bg-stone-200'
+              : 'border-stone-200 bg-stone-50 text-stone-800 hover:bg-stone-100'
+          }`}
+        >
+          {muted ? (
+            <VolumeX className="w-3.5 h-3.5 shrink-0" />
+          ) : (
+            <Volume2 className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+          )}
+          <span className="hidden sm:inline">{muted ? '静音' : '配音'}</span>
+        </button>
 
         {/* Auto-advance vs Pause-per-beat toggle */}
         {beatList.length > 0 && (

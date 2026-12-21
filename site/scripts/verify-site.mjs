@@ -297,6 +297,59 @@ function checkStarterKitAndVisualParity() {
   }
 }
 
+// 8. Verify voiceover manifest and all referenced MP3 assets
+function checkVoiceoverAssets() {
+  const manifestPath = path.join(SRC_DIR, 'data', 'scripts', 'voiceoverManifest.generated.json');
+  if (!fs.existsSync(manifestPath)) {
+    fail('Missing src/data/scripts/voiceoverManifest.generated.json');
+    return;
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  } catch (err) {
+    fail(`Invalid JSON in voiceoverManifest.generated.json: ${err.message}`);
+    return;
+  }
+  if (!manifest || typeof manifest !== 'object' || !manifest.episodes || typeof manifest.episodes !== 'object') {
+    fail('voiceoverManifest.generated.json is missing "episodes" map');
+    return;
+  }
+
+  let totalBeats = 0;
+  for (const [slug, beats] of Object.entries(manifest.episodes)) {
+    if (!beats || typeof beats !== 'object') continue;
+    for (const [beatId, entry] of Object.entries(beats)) {
+      totalBeats++;
+      const audioSrc = String(entry?.audioSrc ?? '');
+      if (!audioSrc) {
+        fail(`Empty audioSrc in voiceoverManifest for ${slug}/${beatId}`);
+        continue;
+      }
+      const rel = audioSrc.replace(/^\/+/, '');
+      const full = path.join(PUBLIC_DIR, rel);
+      if (!fs.existsSync(full)) {
+        fail(`Missing voiceover MP3 referenced in manifest: ${slug}/${beatId} -> ${audioSrc}`);
+        continue;
+      }
+      const size = fs.statSync(full).size;
+      if (size <= 1024) {
+        fail(`Voiceover MP3 too small (${size} bytes): ${slug}/${beatId} -> ${audioSrc}`);
+      }
+      if (typeof entry.audioDurationSec !== 'number' || entry.audioDurationSec <= 0) {
+        fail(`Invalid audioDurationSec for ${slug}/${beatId}`);
+      }
+      if (typeof entry.durationSec !== 'number' || entry.durationSec < entry.audioDurationSec) {
+        fail(`Invalid durationSec (< audioDurationSec) for ${slug}/${beatId}`);
+      }
+    }
+  }
+
+  if (totalBeats !== 230) {
+    fail(`Expected 230 beats in voiceoverManifest.generated.json, found ${totalBeats}`);
+  }
+}
+
 checkModalTabRouting();
 checkStorageKeyUniqueness();
 checkFactualGuards();
@@ -304,6 +357,7 @@ checkPublicAssets();
 checkDerivedMetricsDecoupling();
 checkNoHardcodedCanvasTimestamps();
 checkStarterKitAndVisualParity();
+checkVoiceoverAssets();
 
 if (process.exitCode && process.exitCode !== 0) {
   console.error('Site consistency verification FAILED.');

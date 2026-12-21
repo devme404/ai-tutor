@@ -3,6 +3,20 @@ import type {
   CanvasBeat,
   CanvasCaption,
 } from '../../components/explainer/InteractiveCanvasShell.tsx';
+import voiceoverManifest from './voiceoverManifest.generated.json' with { type: 'json' };
+
+interface VoiceoverManifestEntry {
+  audioSrc: string;
+  audioDurationSec: number;
+  durationSec: number;
+  textHash: string;
+}
+
+interface VoiceoverManifest {
+  episodes?: Record<string, Record<string, VoiceoverManifestEntry>>;
+}
+
+const manifestEpisodes = (voiceoverManifest as VoiceoverManifest).episodes;
 
 export interface ScriptActSpec {
   id: string;
@@ -23,6 +37,7 @@ export interface ScriptBeatSpec {
 }
 
 export type CompiledBeat = ScriptBeatSpec & {
+  audioDurationSec?: number;
   start: number;
   end: number;
 };
@@ -58,11 +73,18 @@ export function compileEpisodeScript(
 
   let cursor = 0;
   for (const spec of beatSpecs) {
+    const entry = manifestEpisodes?.[meta.slug]?.[spec.id];
+    const durationSec = entry ? entry.durationSec : spec.durationSec;
+    const audioSrc = entry ? entry.audioSrc : spec.audioSrc;
+    const audioDurationSec = entry ? entry.audioDurationSec : undefined;
     const start = round1(cursor);
-    cursor += spec.durationSec;
+    cursor += durationSec;
     const end = round1(cursor);
     const compiled: CompiledBeat = {
       ...spec,
+      durationSec,
+      ...(audioSrc ? { audioSrc } : {}),
+      ...(audioDurationSec !== undefined ? { audioDurationSec } : {}),
       start,
       end,
     };
@@ -108,7 +130,12 @@ export function compileEpisodeScript(
 
   const beats: CanvasBeat[] = compiledBeats.map((b) => ({
     t: b.start,
+    end: b.end,
     label: b.label,
+    ...(b.audioSrc ? { audioSrc: b.audioSrc } : {}),
+    ...(b.audioDurationSec !== undefined
+      ? { audioDurationSec: b.audioDurationSec }
+      : {}),
   }));
 
   const getCaption = (t: number): CanvasCaption => {
