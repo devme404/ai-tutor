@@ -78,7 +78,7 @@ export function VibeVsSpecRace({
                 双轨全周期实测回放：模糊指令拉扯 vs. SPEC 先行（{VIBE_SPEC_METRICS.tokenRatio} 倍 Token 差距）
               </h4>
               <p className="text-xs text-stone-500">
-                数据源：真实录制的 04-vibe-disaster.json vs. 04-spec-success.json（同题 Markdown 笔记检索 CLI 全周期）
+                数据源：04-vibe-disaster.json（无边界需求蔓延）vs. 04-spec-success.json（SPEC 最小 v0 切片）· 差距来自范围膨胀与重发雪球叠加
               </p>
             </div>
           </div>

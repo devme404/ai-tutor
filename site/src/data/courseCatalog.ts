@@ -7,11 +7,11 @@ import {
 } from './derivedMetrics.ts';
 import {
   EP01_SCRIPT,
-  EP02_PRINCIPLES_SCRIPT,
   EP02_SCRIPT,
-  EP03_SCRIPT,
   EP04_SCRIPT,
   EP05_SCRIPT,
+  EP07_SCRIPT,
+  EP03_SCRIPT,
   EP06_SCRIPT,
 } from './scripts/index.ts';
 
@@ -47,6 +47,11 @@ export interface EpisodeCatalogItem {
   quiz: EpisodeQuizItem[];
 }
 
+function formatEpisodeDuration(durationSec: number, practiceSuffix?: string): string {
+  const mins = Math.max(1, Math.round(durationSec / 60));
+  return practiceSuffix ? `约 ${mins} min 剧场 + ${practiceSuffix}` : `约 ${mins} min`;
+}
+
 export const EPISODES: EpisodeCatalogItem[] = [
   {
     code: 'EP 01',
@@ -57,7 +62,7 @@ export const EPISODES: EpisodeCatalogItem[] = [
     shortTitle: '体验与全景：今天的 AI 发展到哪了？',
     tagline:
       '12 幕单焦距动画（32 拍）：顾问 vs 数字员工、三元总公式、闭源与开源权重蛋糕比喻、订阅 vs API、主流 3 大工具形态与 30 秒选型清单。',
-    duration: '9 min',
+    duration: formatEpisodeDuration(EP01_SCRIPT.duration),
     mode: '网页',
     chapters: [
       {
@@ -145,13 +150,13 @@ export const EPISODES: EpisodeCatalogItem[] = [
     shortTitle: 'LLM 原理课：一句话在大脑里的完整旅程',
     tagline:
       '12 幕大画布动画（42 拍）：BPE/strawberry 实测、Embedding 地图、苹果自注意力、中间遗忘、无状态 JSON、自回归循环、幻觉解剖与推理草稿纸。',
-    duration: '12 min',
+    duration: formatEpisodeDuration(EP02_SCRIPT.duration),
     mode: '网页',
     chapters: [
       {
         id: 'weights-and-tokens',
-        start: EP02_PRINCIPLES_SCRIPT.actMap['weights-and-tokens'].start,
-        end: EP02_PRINCIPLES_SCRIPT.actMap['weights-and-tokens'].end,
+        start: EP02_SCRIPT.actMap['weights-and-tokens'].start,
+        end: EP02_SCRIPT.actMap['weights-and-tokens'].end,
         label: '01 参数与 Token 积木',
         labId: 'tok',
         summary:
@@ -162,8 +167,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'attention-and-api',
-        start: EP02_PRINCIPLES_SCRIPT.actMap['attention-and-api'].start,
-        end: EP02_PRINCIPLES_SCRIPT.actMap['attention-and-api'].end,
+        start: EP02_SCRIPT.actMap['attention-and-api'].start,
+        end: EP02_SCRIPT.actMap['attention-and-api'].end,
         label: '02 “苹果”注意力与 API 长啥样',
         labId: 'tok',
         summary:
@@ -174,8 +179,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'next-token-hallucination',
-        start: EP02_PRINCIPLES_SCRIPT.actMap['next-token-hallucination'].start,
-        end: EP02_PRINCIPLES_SCRIPT.actMap['next-token-hallucination'].end,
+        start: EP02_SCRIPT.actMap['next-token-hallucination'].start,
+        end: EP02_SCRIPT.actMap['next-token-hallucination'].end,
         label: '03 逐字接龙、温度与幻觉',
         labId: 'evo',
         summary:
@@ -186,8 +191,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'training-evolution',
-        start: EP02_PRINCIPLES_SCRIPT.actMap['training-evolution'].start,
-        end: EP02_PRINCIPLES_SCRIPT.actMap['training-evolution'].end,
+        start: EP02_SCRIPT.actMap['training-evolution'].start,
+        end: EP02_SCRIPT.actMap['training-evolution'].end,
         label: '04 训练演进：4 个阶段',
         labId: 'evo',
         summary:
@@ -232,44 +237,56 @@ export const EPISODES: EpisodeCatalogItem[] = [
     title: 'EP 03：选型与评测 · 判断新模型真强假强',
     shortTitle: '选型与评测：判断新模型真强假强',
     tagline:
-      '聚焦 5 维评测法、4 题真实盲测反转、隐藏思考税与 max_tokens 截断红线，并用日常 90/10 路由表开启 note-cli 贯穿实战（本地部署已迁至 EP 07）。',
-    duration: '25 min',
+      '5 维评测法、1M Token 与 4 列账单直觉、4 题真实盲测（含 Q3 过度思考与 Q4 反转）、max_tokens 截断红线、10 分钟个人试金石与 80/15/5 路由表。',
+    duration: formatEpisodeDuration(EP03_SCRIPT.duration),
     mode: '网页',
     chapters: [
       {
         id: 'eval-dims',
-        start: EP05_SCRIPT.actMap['eval-dims'].start,
-        end: EP05_SCRIPT.actMap['eval-dims'].end,
-        label: '01 评价模型的 5 个维度（两幕细拆）',
+        start: EP03_SCRIPT.actMap['eval-dims'].start,
+        end: EP03_SCRIPT.actMap['eval-dims'].end,
+        label: '01 拆穿跑分与价目表',
         labId: 'ecosystem',
         summary:
-          '以后看任何新模型发布会，只需检查 5 个工程维度：公开跑分 Benchmark（防刷榜/污染）、Arena 盲测（防排版偏差）、有效上下文、速度与真实成本（含思考税）、性格与抗迎合（Sycophancy）。',
+          '看新模型先过 5 个实用维度：公开跑分、Arena 盲测偏差、有效上下文、4 列真实账单（输入/缓存/输出/隐藏思考）与 TTFT/TPS、听话与抗迎合。1M Token 约等于 50～70 万汉字（约 5 本常见技术书）。',
         bullets: [
-          '榜首 1%～2% 分差在日常工程中几乎无感，用自己的小样本实测最诚实。',
+          '榜首 1%～2% 分差日常几乎无感，用自己的小样本实测更可靠。',
         ],
       },
       {
-        id: 'effort-blind',
-        start: EP05_SCRIPT.actMap['effort-blind'].start,
-        end: EP05_SCRIPT.actMap['effort-blind'].end,
-        label: '02 真实盲测与思考税',
+        id: 'blind-arena',
+        start: EP03_SCRIPT.actMap['blind-arena'].start,
+        end: EP03_SCRIPT.actMap['blind-arena'].end,
+        label: '02 4 题盲测主舞台',
         labId: 'blind',
         summary:
-          '盲测 Q4（Node V8 微任务 `1→2→4→5→6→3:Y`）反转揭晓：Slot B（Pro low）仅 `149` 字却答错且最慢 `93.1s`（`$0.0109`）；Slot A（Flash low）答对最快最省（`$0.0090` / `29.6s`）；Slot C（Flash high）烧 `12,031` 隐藏思考（`$0.0138`）。`max_tokens: 350` 会被思考草稿吃满致正文为空。',
+          '按从易到难复盘 4 题真实盲测：Q2（严格 JSON，Pro high 贵 3.9× 慢 3.4×）、Q3（抗迎合 + Flash high 过度思考多 9.2×）、Q1（并发难题 Pro high 给出干净补丁）、Q4（表面最短却答错最慢）。',
         bullets: [
-          '切勿把 `max_tokens` 设得过小，隐藏思考草稿共享同一配额池。',
+          '看盲测永远同时核对 3 件事：答案正误、等待秒数、隐藏思考账单。',
         ],
       },
       {
-        id: 'routing-bridge',
-        start: EP05_SCRIPT.actMap['routing-bridge'].start,
-        end: EP05_SCRIPT.actMap['routing-bridge'].end,
-        label: '03 路由清单 → note-cli 实战',
+        id: 'effort-budget',
+        start: EP03_SCRIPT.actMap['effort-budget'].start,
+        end: EP03_SCRIPT.actMap['effort-budget'].end,
+        label: '03 思考档位与截断红线',
         labId: 'effort',
         summary:
-          '记住两句云端物理直觉（KV 暂存与稀疏 MoE）与 80/15/5 日常路由清单，正式开启 `note-cli` 贯穿实战主线（本地 24GB 显存部署已迁至 EP 07）。',
+          '养成“先低后高”习惯防过度思考：日常清晰任务默认 `low`，跨文件架构/并发难题或卡住时再升 `high`。开高思考时切勿把 `max_tokens` 卡太紧（350 会被思考草稿吃满导致正文为空）。',
         bullets: [
-          'EP 04 → EP 05 → EP 06 全程围绕同一个 `note-cli` 项目展开。',
+          '隐藏 `reasoning_tokens` 与可见正文共享同一 `max_tokens` 配额池。',
+        ],
+      },
+      {
+        id: 'personal-eval-routing',
+        start: EP03_SCRIPT.actMap['personal-eval-routing'].start,
+        end: EP03_SCRIPT.actMap['personal-eval-routing'].end,
+        label: '04 10 分钟自测与路由表',
+        labId: 'ecosystem',
+        summary:
+          '用 4 道常用小题组成“10 分钟个人试金石”测任何新模型；记住 KV Cache 与稀疏 MoE 两句直觉，并按 80% / 15% / 5% 路由表分配日常任务，开启 `note-cli` 实战主线。',
+        bullets: [
+          '本课实录采用 DeepSeek 官方 API 快照，评测方法适用于任何厂商模型。',
         ],
       },
     ],
@@ -298,6 +315,18 @@ export const EPISODES: EpisodeCatalogItem[] = [
         explanation:
           '盲测不能只看表面简洁或模型徽章，必须同时核对结论正误、耗时和隐藏的 `reasoning_tokens` 账单。',
       },
+      {
+        id: 'ep03m-q3',
+        question: '面对新模型发布和日常任务，以下哪种做法最符合“防过度思考 + 个人试金石”原则？',
+        options: [
+          '只看发布会跑分海报，所有日常对话默认锁在最高思考档 `high`',
+          '准备 4 道常用小题（总结/纯 JSON/错前提/真难题）自己测一遍；日常任务先开 `low`，卡住或遇难题再升 `high`',
+          '把所有简单 JSON 提取都交给最贵的旗舰模型，以确保不出任何差错',
+        ],
+        correctIdx: 1,
+        explanation:
+          '实测 Q2 与 Q3 证明：简单活上开贵档或 `high` 会多花 3～4 倍钱且更慢；先低后高配合自己的 4 题小样本实测最稳妥。',
+      },
     ],
   },
   {
@@ -309,13 +338,13 @@ export const EPISODES: EpisodeCatalogItem[] = [
     shortTitle: 'note-cli 第 1 幕：重发、噪声与缓存',
     tagline:
       `围绕 note-cli #LLM 标签 Bug 与规范归档：无状态重发雪球、90 条噪声 ${CONTEXT_NOISE_METRICS.reasoningRatio}× 思考膨胀、前缀缓存 ${CACHE_HIT_METRICS.b2.hitRatePct}% vs 0%，以及 /compact & /clear。`,
-    duration: '30 min',
+    duration: formatEpisodeDuration(EP04_SCRIPT.duration),
     mode: '网页',
     chapters: [
       {
         id: 'ledger',
-        start: EP02_SCRIPT.actMap.resend.start,
-        end: EP02_SCRIPT.actMap.resend.end,
+        start: EP04_SCRIPT.actMap.resend.start,
+        end: EP04_SCRIPT.actMap.resend.end,
         label: '01 多轮重发账本',
         labId: 'cost',
         summary:
@@ -326,8 +355,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'dilution',
-        start: EP02_SCRIPT.actMap.noise.start,
-        end: EP02_SCRIPT.actMap.noise.end,
+        start: EP04_SCRIPT.actMap.noise.start,
+        end: EP04_SCRIPT.actMap.noise.end,
         label: '02 噪声与思考膨胀',
         labId: 'noise',
         summary:
@@ -338,8 +367,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'cache',
-        start: EP02_SCRIPT.actMap.cache.start,
-        end: EP02_SCRIPT.actMap.cache.end,
+        start: EP04_SCRIPT.actMap.cache.start,
+        end: EP04_SCRIPT.actMap.cache.end,
         label: '03 前缀缓存与崩塌',
         labId: 'cache',
         summary:
@@ -349,13 +378,25 @@ export const EPISODES: EpisodeCatalogItem[] = [
         ],
       },
       {
+        id: 'good-context',
+        start: EP04_SCRIPT.actMap['good-context'].start,
+        end: EP04_SCRIPT.actMap['good-context'].end,
+        label: '04 好上下文与长资料喂法',
+        labId: 'cost',
+        summary:
+          '正面搭好上下文的 4 块积木（目标、现状与限制、例子/反例、怎么算完成）；小资料直接全文放上书桌，大资料（几十个文件/百页 PDF）先用搜索或 RAG 查出最相关几段再摆上书桌。',
+        bullets: [
+          '给 1 段喜欢的参考例子，往往比堆很多形容词更管用。',
+        ],
+      },
+      {
         id: 'end',
-        start: EP02_SCRIPT.actMap.summary.start,
-        end: EP02_SCRIPT.actMap.summary.end,
-        label: '04 /compact、/clear 与小结',
+        start: EP04_SCRIPT.actMap.summary.start,
+        end: EP04_SCRIPT.actMap.summary.end,
+        label: '05 /compact、/clear 与落盘法则',
         labId: 'quiz',
         summary:
-          '提炼黄金排布铁律（静态前置、动态后置、最小充分上下文）与日常 2 个必用命令：长任务用 `/compact` 压缩摘要，换任务或绕 5 轮用 `/clear` 重开。',
+          '方向对但对话太长用 `/compact` 压缩摘要继续；方向歪了或换新任务用 `/clear` 清零重开；压缩一定会丢细节，所以长期规矩必须写进 `SPEC.md` / `AGENTS.md` 固定在最前面。',
         bullets: [
           '下集 EP 05 看 Harness 如何用 10 行代码自动拦住冗余日志。',
         ],
@@ -386,6 +427,18 @@ export const EPISODES: EpisodeCatalogItem[] = [
         explanation:
           '清空历史可以瞬间把 100% 注意力重新汇聚到核心问题上，并截断滚雪球重发账单。',
       },
+      {
+        id: 'ep04c-q3',
+        question: '面对上百页 PDF 或几十个代码文件，为什么推荐先用搜索 / RAG 而不是全塞进上下文窗口？',
+        options: [
+          '因为大资料全塞会摊薄固定的 100% 注意力并抬高每轮重发账单；先检索出最相关几段更准更省',
+          '因为 RAG 会让模型自动学会新知识，无需再放任何原文',
+          '因为只要用了 RAG，`/compact` 就永远不会丢失任何细节',
+        ],
+        correctIdx: 0,
+        explanation:
+          '小且紧密的资料可全文直给；大资料先检索挑出相关片段再上桌，能同时守住注意力集中度和费用。',
+      },
     ],
   },
   {
@@ -397,13 +450,13 @@ export const EPISODES: EpisodeCatalogItem[] = [
     shortTitle: 'note-cli 第 2 幕：Agent、Harness 与安全',
     tagline:
       `给 note-cli 装上手脚：4 步 while 循环护栏省 ${MINI_AGENT_METRICS.savedTokensPct}%、Pi 对比 OpenCode 省 ${HARNESS_METRICS.piSavedTokensPct}%、Node 24/26 TS 升级去噪检索与 GUI 越权红线。`,
-    duration: '40 min',
+    duration: formatEpisodeDuration(EP05_SCRIPT.duration),
     mode: '网页',
     chapters: [
       {
         id: 'mini-guard',
-        start: EP03_SCRIPT.actMap['mini-guard'].start,
-        end: EP03_SCRIPT.actMap['mini-guard'].end,
+        start: EP05_SCRIPT.actMap['mini-guard'].start,
+        end: EP05_SCRIPT.actMap['mini-guard'].end,
         label: '01 输出截断护栏',
         labId: 'mini',
         summary:
@@ -414,8 +467,8 @@ export const EPISODES: EpisodeCatalogItem[] = [
       },
       {
         id: 'harness-diff',
-        start: EP03_SCRIPT.actMap['harness-diff'].start,
-        end: EP03_SCRIPT.actMap['harness-diff'].end,
+        start: EP05_SCRIPT.actMap['harness-diff'].start,
+        end: EP05_SCRIPT.actMap['harness-diff'].end,
         label: '02 主流 Harness 与 MCP 税',
         labId: 'harness',
         summary:
@@ -425,27 +478,39 @@ export const EPISODES: EpisodeCatalogItem[] = [
         ],
       },
       {
+        id: 'ext-map',
+        start: EP05_SCRIPT.actMap['ext-map'].start,
+        end: EP05_SCRIPT.actMap['ext-map'].end,
+        label: '03 厘清 MCP、Skills 与子代理',
+        labId: 'ladder',
+        summary:
+          '用日常比喻分清 4 个高频词：Tool Calling（标准插座）、MCP（现成扩展坞，插满会吃前缀税）、Skills（按需翻开的说明书）、Sub-agents（用干净书桌外出查资料、只带回 1 页结论的小助手）。',
+        bullets: [
+          '子代理最大的价值不是“多聪明”，而是不把你的主对话撑爆。',
+        ],
+      },
+      {
         id: 'tools-search',
-        start: EP03_SCRIPT.actMap['tools-search'].start,
-        end: EP03_SCRIPT.actMap['tools-search'].end,
-        label: '03 L1–L4 阶梯与检索去噪',
+        start: EP05_SCRIPT.actMap['tools-search'].start,
+        end: EP05_SCRIPT.actMap['tools-search'].end,
+        label: '04 L1–L4 阶梯、去噪与 L3 浏览器',
         labId: 'search',
         summary:
-          `统一 4 级工具阶梯：L1 本地文件/Shell → L2 Web Search/Fetch 去噪 → L3 浏览器 DOM/Playwright → L4 Computer Use 视觉 GUI。note-cli 升级 Node 24/26 TS 实测：去噪正文仅 \`${WEB_SEARCH_METRICS.withDocsInput.toLocaleString()}t\`（整页 HTML 约 \`1/${WEB_SEARCH_METRICS.compressionRatio}\`）。`,
+          `统一 4 级工具阶梯：L1 本地文件/Shell → L2 Web 去噪（仅 \`${WEB_SEARCH_METRICS.withDocsInput.toLocaleString()}t\`）→ L3 浏览器 DOM/Playwright（前端验收眼睛，自动抓 console.error 与截图）→ L4 Computer Use 视觉 GUI。`,
         bullets: [
           '能用确定性 CLI / DOM 解决的，绝不退化到慢且易错的视觉点击。',
         ],
       },
       {
         id: 'security-cu',
-        start: EP03_SCRIPT.actMap['security-cu'].start,
-        end: EP03_SCRIPT.actMap['security-cu'].end,
-        label: '04 注入风险与 GUI 误点',
+        start: EP05_SCRIPT.actMap['security-cu'].start,
+        end: EP05_SCRIPT.actMap['security-cu'].end,
+        label: '05 桌面代理与日常安全雷区',
         labId: 'cu',
         summary:
-          '不可信网页数据混入 `messages[]` 会引发间接提示词注入；L4 Computer Use 第 4 帧突发 Windows 防火墙弹窗，视觉模型未问人类直接点 `(651, 378)` 放行（6 帧 `7,026t` / `$0.002508`）。',
+          'L4 第 4 帧在仅允许输出 `(x, y)` 坐标、无 `ask_human` 门禁设定下直接点 `(651, 378)` 放行弹窗；同时警惕第一周最常见的 3 个雷区：没先 `git commit` 就大改、泄露 `.env` 密钥、盲开免审批模式。',
         bullets: [
-          '安全底线：输出必截断、数据不升格为指令、GUI 隔离沙盒 + 高危操作人工审批。',
+          '安全底线：输出必截断、数据不升格为指令、Harness 层硬编码审批门禁。',
         ],
       },
     ],
@@ -474,6 +539,18 @@ export const EPISODES: EpisodeCatalogItem[] = [
         explanation:
           '模型分不清业务界面与系统授权边界，高危弹窗必须强制由人类审批。',
       },
+      {
+        id: 'ep05h-q3',
+        question: '你想让 Agent 去翻 30 个陌生文件查清一个问题，但又不想把主对话窗口塞满无关代码，最适合用哪个机制？',
+        options: [
+          '把所有 30 个文件都永久塞进全局 System Prompt',
+          'Sub-agents（子代理）：开一个全新干净窗口出去查资料，只带回一页精炼结论',
+          '把全局闲置 MCP 数量增加到 20 个',
+        ],
+        correctIdx: 1,
+        explanation:
+          'Sub-agents 拥有独立干净的上下文窗口，脏探索留在子窗口用完即弃；Skills 负责按需读说明，MCP 负责接外部服务。',
+      },
     ],
   },
   {
@@ -484,68 +561,68 @@ export const EPISODES: EpisodeCatalogItem[] = [
     title: 'EP 06：note-cli 第 3 幕 · 实战交付真项目',
     shortTitle: 'note-cli 第 3 幕：实战交付真项目',
     tagline:
-      '兑现 63.0× 悬念：附完整 SPEC.md 范例、第一条 Prompt、Windows 避坑卡、15 行 AGENTS.md、5 轮止损与 note-cli 30 秒 Diff 审查。',
-    duration: '60–90 min',
+      '拆解 63.0× 实录（需求蔓延 vs SPEC v0）、AI 反问法起草 SPEC、真实开工五步节拍、报错 3 件套、5 轮止损、AGENTS.md 与 30 秒 Diff 审查。',
+    duration: formatEpisodeDuration(EP06_SCRIPT.duration, '60 min 实战'),
     mode: '本地终端',
     chapters: [
       {
         id: 'spec-gate',
         start: EP06_SCRIPT.actMap['spec-gate'].start,
         end: EP06_SCRIPT.actMap['spec-gate'].end,
-        label: '01 揭晓 63.0× 与 SPEC 切片',
+        label: '01 写好半页 SPEC（含 63.0× 实录）',
         labId: 'race',
         summary:
-          '同用纯净 `Pi + deepseek-flash` 写笔记检索 CLI：模糊催改 `160` 步耗 `4,525,053t`（`$0.1590`）；半页 `SPEC.md` + `v0` 存档 + `node --test` 仅 `38` 步 `71,781t`（`$0.0076`，差 `63.0×` 省 `98.4%`）。',
+          '非等交付基准，对照“无边界许愿蔓延”（`160` 步、`4,525,053t`）与“SPEC 最小 v0 切片”（`38` 步、`71,781t`，差 `63.0×`）；并教你用“AI 反问法”搭好 SPEC 的 4 栏（重点写死「不做什么」）。',
         bullets: [
-          '同一 Bug 绕 5 轮不收敛立刻 `git checkout` 回滚并 `/clear` 开新会话。',
+          '不知道怎么起草 SPEC 时，让 AI 先反问你 3–5 个边界问题。',
+        ],
+      },
+      {
+        id: 'plan-loop',
+        start: EP06_SCRIPT.actMap['plan-loop'].start,
+        end: EP06_SCRIPT.actMap['plan-loop'].end,
+        label: '02 真实开工五步节拍',
+        labId: 'starter',
+        summary:
+          '从第 0 分钟按 5 步推进：`git init` 先存档 → Plan Mode 出不超过 10 行计划 → 10 秒核对边界 → 写最小 v0 跑 `node --test` → 绿灯立刻 `git commit` 后再增量加功能。',
+        bullets: [
+          '每次只推一个小目标，永远站在干净的 git 存档点上出发。',
         ],
       },
       {
         id: 'prob-diff',
         start: EP06_SCRIPT.actMap['prob-diff'].start,
         end: EP06_SCRIPT.actMap['prob-diff'].end,
-        label: '02 概率衰减与假绿灯排查',
+        label: '03 报错排障、止损与防假绿灯',
         labId: 'verify',
         summary:
-          '无测试把关时 `0.82^10 ≈ 13.7%` 迅速衰减；即便测试全绿也要防范 Reward Hacking 假绿灯（在 10 行 Diff 中抓出 `DIR_NOT_FOUND` 被吞错返回 `{ ok: true, files: [] }`）。',
+          '无校验时 `0.82^10 ≈ 13.7%` 衰减；报错别发“快修”，改用“命令 + 完整红字报错 + 预期 vs 实际”3 件套；绕 5 轮不收敛立刻 `git checkout .` + `/clear`；并排查 10 行 Diff 中的假绿灯。',
         bullets: [
-          '绿灯不是终点，必须用人眼核对错误分支、边界与测试断言是否被削弱。',
+          '测试全绿不是终点，务必核对错误分支与返回值是否被吞错。',
         ],
       },
       {
         id: 'agents-diff',
         start: EP06_SCRIPT.actMap['agents-diff'].start,
         end: EP06_SCRIPT.actMap['agents-diff'].end,
-        label: '03 AGENTS.md 与 30s 审查',
+        label: '04 AGENTS.md 与 30 秒审查',
         labId: 'starter',
         summary:
-          '根目录放 15 行 `AGENTS.md`（静态前置保缓存），配合 30 秒 Diff 三步审查法：① `package.json` 防幻觉包 → ② `test` 文件防假绿灯 → ③ 核心分支边界。',
+          '根目录放 15–30 行 `AGENTS.md`（静态前缀保缓存，第 25 步读入后一次跑绿），提交前 30 秒扫 3 处（`package.json` → `test` → 错误分支与 `.env`）。回扣 EP 03 的 80/15/5 路由。',
         bullets: [
-          '动手前先发“先出不超过 10 行计划，别立刻写代码”的 Plan Mode 指令。',
-        ],
-      },
-      {
-        id: 'tier-cost',
-        start: EP06_SCRIPT.actMap['tier-cost'].start,
-        end: EP06_SCRIPT.actMap['tier-cost'].end,
-        label: '04 实战模型路由清单',
-        labId: 'race',
-        summary:
-          '日常 90% 编码用主力 Flash + SPEC + 单测；高价 Pro 仅留给复杂架构与疑难并发排障（EP 03 盲测中 `Pro low` 仍耗时 `93.1s` 答错）。',
-        bullets: [
-          '没有规范与单测闭环，盲目换贵模型只会成倍放大账单。',
+          '项目老改乱先查 SPEC 和单测，别盲目切更贵的旗舰模型。',
         ],
       },
       {
         id: 'starter-finale',
         start: EP06_SCRIPT.actMap['starter-finale'].start,
         end: EP06_SCRIPT.actMap['starter-finale'].end,
-        label: '05 3 选 1 终端实战起步',
+        label: '05 Windows 起步与 3 选 1 实战',
         labId: 'missions',
         summary:
           '在 Windows Terminal（Node 22+ & Git，注意 PowerShell `$env:` vs Git Bash `export`）使用 Starter Kit 从 3 个项目任选 1 个跑通 `node --test` 与 `git commit` 闭环。',
         bullets: [
-          '完成后进入 EP 07 解锁多模态 Eval 与确定性 Workflow，并用三层坐标系收官。',
+          '完成后进入 EP 07 解锁按需选修的本地部署、多模态 Eval 与 Workflow。',
         ],
       },
     ],
@@ -574,6 +651,18 @@ export const EPISODES: EpisodeCatalogItem[] = [
         explanation:
           'PowerShell 使用 `$env:KEY="val"`，而 Git Bash / macOS / Linux 使用 `export KEY="val"`；混用会导致环境变量未生效。',
       },
+      {
+        id: 'ep06b-q3',
+        question: '当 `node --test` 跑出报错时，以下哪种问法最容易让 Coding Agent 一次修对？',
+        options: [
+          '只发一句“报错了，快帮我修一下”',
+          '发“排错 3 件套”：跑了哪条命令 + 完整红字报错原文 + 预期结果与实际结果差在哪',
+          '直接把报错截图裁掉前半段发过去',
+        ],
+        correctIdx: 1,
+        explanation:
+          '信息不完整会让模型靠猜盲改；给全命令、完整报错与预期差异，通常一轮就能精准定位最小改动。',
+      },
     ],
   },
   {
@@ -581,54 +670,30 @@ export const EPISODES: EpisodeCatalogItem[] = [
     slug: '07-extensions',
     group: '阶段三 · 动手实战与进阶',
     day: '拓展',
-    title: 'EP 07：进阶拓展 · 本地部署、Eval 与 Workflow',
-    shortTitle: '进阶拓展：本地部署、Eval 与 Workflow',
+    title: 'EP 07：进阶拓展 · Eval、Workflow、多模态与毕业路线图',
+    shortTitle: '进阶拓展：Eval、Workflow 与毕业路线图',
     tagline:
-      '按需选修工具箱：本地 24GB 显存部署与 MoE 计算器、15 图强类型 Eval（2/15 → 15/15）、代码画布、3 节点确定性 Workflow 与三层坐标系收官。',
-    duration: '40 min',
+      '按实用顺序收纳 4 块拓展拼图：15 图微型 Eval、3 节点确定性 Workflow、代码画布 vs 生图、按需选修的本地部署，最后用三层坐标系与毕业路线图收官。',
+    duration: formatEpisodeDuration(EP07_SCRIPT.duration),
     mode: '网页',
     chapters: [
       {
-        id: 'local-deploy',
-        start: EP04_SCRIPT.actMap['local-deploy'].start,
-        end: EP04_SCRIPT.actMap['local-deploy'].end,
-        label: '01 本地部署与算力底层',
-        labId: 'moe',
-        summary:
-          '仅在内网涉密/离线/学硬件时需要：`32B Q4` 权重占 `18.0 GB`，24GB 单卡 4K 安全、32K/128K KV 爆表 OOM；`TPS ≈ 显存带宽 ÷ 单字激活权重`，671B MoE 仅激活 37B。',
-        bullets: [
-          '云端 Prefix Cache 打 1 折的物理真身正是复用了算好的 KV 中间矩阵。',
-        ],
-      },
-      {
         id: 'vision-eval',
-        start: EP04_SCRIPT.actMap['vision-eval'].start,
-        end: EP04_SCRIPT.actMap['vision-eval'].end,
-        label: '02 15 图多模态 Eval',
+        start: EP07_SCRIPT.actMap['vision-eval'].start,
+        end: EP07_SCRIPT.actMap['vision-eval'].end,
+        label: '01 微型 Eval 批量质检',
         labId: 'vision',
         summary:
-          '把多模态当“图片 → 强类型 JSON”解析器：v1 漏禁代码块围栏被 `JSON.parse` 拒收 13 张仅 `2/15`；v2 补 3 行硬约束直达 `15/15`，费用反降至 `$0.0079`。',
+          '把多模态当“图片 → 强类型 JSON”解析器：v1 漏禁代码块围栏被 `JSON.parse` 拒收 13 张仅 `2/15`；v2 补 3 行硬约束达 `15/15`（`$0.0079`）。生产可用 Structured Outputs 兜底格式，Eval 核心价值是批量暴露肉眼漏看的问题。',
         bullets: [
           '调 Prompt 绝不靠肉眼抽查一两张，用固定 Dataset + Ground Truth + 硬 Scorer。',
         ],
       },
       {
-        id: 'code-visual',
-        start: EP04_SCRIPT.actMap['code-visual'].start,
-        end: EP04_SCRIPT.actMap['code-visual'].end,
-        label: '03 代码驱动可视化',
-        labId: 'visual',
-        summary:
-          '对比扩散生图（字易糊、无法交互）与代码画布：把确定性渲染骨架固定下来，让模型只输出轻量 JSON 数据载荷或局部补丁，零布局漂移且支持交互滑块。',
-        bullets: [
-          '内置实测单文件 `05-code-visual.html` 可直接拖动滑块体验。',
-        ],
-      },
-      {
         id: 'workflow',
-        start: EP04_SCRIPT.actMap.workflow.start,
-        end: EP04_SCRIPT.actMap.workflow.end,
-        label: '04 确定性 Workflow 状态机',
+        start: EP07_SCRIPT.actMap.workflow.start,
+        end: EP07_SCRIPT.actMap.workflow.end,
+        label: '02 确定性 Workflow 状态机',
         labId: 'workflow',
         summary:
           '步骤固定且需封顶成本的 `parseBudget` 产线用 3 节点 TS 状态机锁死：「拆解 → 生成 → 独立审查」。Step `#4` 检出 `$1,,000` 与 `NaN` 漏洞打回重写，Step `#6` 过关（`$0.0167`）。',
@@ -637,15 +702,39 @@ export const EPISODES: EpisodeCatalogItem[] = [
         ],
       },
       {
+        id: 'code-visual',
+        start: EP07_SCRIPT.actMap['code-visual'].start,
+        end: EP07_SCRIPT.actMap['code-visual'].end,
+        label: '03 多模态输出分工（代码 vs 生图）',
+        labId: 'visual',
+        summary:
+          '扩散生图适合氛围插画，精确图表容易字糊；把确定性渲染骨架固定下来，让模型只输出轻量 JSON 数据载荷，像素级清晰且支持交互滑块。',
+        bullets: [
+          '内置实测单文件 `05-code-visual.html` 可直接拖动滑块体验。',
+        ],
+      },
+      {
+        id: 'local-deploy',
+        start: EP07_SCRIPT.actMap['local-deploy'].start,
+        end: EP07_SCRIPT.actMap['local-deploy'].end,
+        label: '04 本地部署与 24GB 显存（选修）',
+        labId: 'moe',
+        summary:
+          '按需选修：日常用云端即可，涉及内网隐私/离线/学硬件时再看。`32B Q4` 权重占 `18.0 GB`，24GB 单卡 4K 安全、32K/128K KV 爆表 OOM；671B MoE 仅激活 37B。',
+        bullets: [
+          '云端 Prefix Cache 打 1 折的物理真身正是复用了算好的 KV 中间矩阵。',
+        ],
+      },
+      {
         id: 'summary',
-        start: EP04_SCRIPT.actMap.summary.start,
-        end: EP04_SCRIPT.actMap.summary.end,
-        label: '05 三层坐标系收官',
+        start: EP07_SCRIPT.actMap.summary.start,
+        end: EP07_SCRIPT.actMap.summary.end,
+        label: '05 毕业路线图与结课',
         labId: 'quiz',
         summary:
-          '带走不过时的三层个人坐标系——模型层（词表/推理/多模态/性价比）→ 上下文层（窗口/注意力/缓存/压缩）→ Harness 与编排层（工具阶梯/MCP/Eval/Workflow），消化未来任何 AI 新发布。',
+          '回顾三层个人坐标系，带走下周立刻能做的 3 件小事（4 题试金石、15 行 AGENTS.md + 压/清习惯、EP 06 挑 1 题跑通闭环）以及后续 3 条进阶分支。',
         bullets: [
-          '看完别忘回 EP 06 用一个真实小项目把知识练成肌肉记忆。',
+          '工具和榜单会一直换，先把直觉和动手习惯留下来。',
         ],
       },
     ],
@@ -765,12 +854,24 @@ export const CHEAT_SHEET_SECTIONS: CheatSheetSection[] = [
         detail: '同样 `Slot C (Flash high)` 在常规题 Q1 仅 `$0.0022`，但在陷阱题 Q4 因烧 `12,031` 隐藏思考 Token 飙至 `$0.0138`；`max_tokens` 包含思考草稿，设太小会导致正文为空。',
       },
       {
-        label: '日常主力 vs 重型推理',
-        detail: '90% 编码用快模型 + `SPEC.md` + 单测；复杂架构与疑难并发再切 Pro，不盲目硬堆高价档。',
+        label: '好上下文 4 积木 & 长资料 RAG',
+        detail: '目标、现状与限制、1 个例子/反例、怎么算完成；小资料全文直给，大资料先搜索或 RAG 查出相关几段再上桌。',
+      },
+      {
+        label: 'Tool Calling / MCP / Skills / Sub-agents',
+        detail: '标准插座 / 现成扩展坞（闲置吃前缀税） / 按需翻开的说明书 / 带干净书桌只带回 1 页结论的小助手。',
+      },
+      {
+        label: '日常 80% / 15% / 5% 路由 + 10 分钟试金石',
+        detail: '80% 日常快档 + SPEC + 单测，15% 难题切旗舰推理，5% 长多模态；新模型用 4 题（总结/纯 JSON/错前提/真难题）测对不对、听不听话、等多久、暗账贵不贵。',
+      },
+      {
+        label: 'AI 反问法写 SPEC & 排错 3 件套',
+        detail: '先让 AI 反问 3–5 个边界问题起草半页 `SPEC.md`（写清不做什么）；报错时给全「命令 + 完整红字 + 预期 vs 实际」。',
       },
       {
         label: '开工节拍 & 5 轮止损',
-        detail: '半页 `SPEC.md`（含不做什么）→ 先 Plan 再 Write → 最小 `v0` + `git commit` → 绕 5 轮立刻 `git checkout` + `/clear`。',
+        detail: '先 `git init` 存档 → Plan ≤10 行 → 最小 `v0` + `node --test` + `git commit` → 绕 5 轮立刻 `git checkout .` + `/clear`。',
       },
       {
         label: '30 秒 Diff 安全审查三步法',
@@ -784,25 +885,26 @@ export const CHEAT_SHEET_MARKDOWN = `# AI 工程入门与实战（7 集）· 一
 
 ## 一、三层认知坐标系（跟上未来 AI 发展）
 - **① 模型层（大脑）**：词表倍率、MoE 激活、KV 显存、多模态、推理预算、幻觉（概率接龙天生特征）
-- **② 上下文层（工作台）**：System/Tools/History/User 四拼图、Attention 总和恒 100%、前缀缓存精确匹配、\`/compact\` & \`/clear\`
-- **③ Harness 与编排层（手脚与流程）**：4 步 while 循环、输出截断、局部 Diff、MCP 税、Eval 硬判分、确定性 Workflow
+- **② 上下文层（工作台）**：System/User 分工、Attention 总和恒 100%、好上下文 4 积木、小资料全塞 / 大资料 RAG、\`/compact\` & \`/clear\`
+- **③ Harness 与编排层（手脚与流程）**：Tool Calling（插座）/ MCP（扩展坞）/ Skills（说明书）/ Sub-agents（干净书桌助手）、Eval、Workflow
 
 ## 二、核心工程公式
 - **无状态多轮累计输入**：\`∑(t=1..N) [B + (t-1)Δ]\`（输出与 \`reasoning_tokens\` 单价为输入 3～5×）
 - **Decode 吐字上限**：\`TPS ≈ 显存带宽 ÷ 激活权重GB\`
-- **KV Cache 显存**：\`2 × L × n_kv × d_head × seq_len × bytes\`
+- **KV Cache 显存（进阶参考）**：\`2 × L × n_kv × d_head × seq_len × bytes\`
 - **多步概率衰减**：\`0.82^10 ≈ 13.7%\` → 必须用客观测试闭环纠偏
 
 ## 三、工具 4 级优先级阶梯
 1. **L1 本地文件与 Shell CLI**（首选，局部 Diff + 长日志头尾截断）
 2. **L2 Web Search / Fetch 去噪**（剥 HTML 标签后再注入）
-3. **L3 浏览器 DOM / Playwright**（抓实时 DOM 与 Console 报错）
+3. **L3 浏览器 DOM / Playwright**（前端验收眼睛，抓 DOM、\`console.error\` 与截图）
 4. **L4 视觉 GUI**（最后兜底，沙盒隔离 + 授权人工确认）
 
-## 四、模型路由与实战习惯
-- **警惕隐藏思考税**：实录 \`Slot C (Flash high)\` 在常规题 Q1 仅 \`$0.0022\`，在陷阱题 Q4 烧 \`12,031\` 思考 Token 升至 \`$0.0138\`；\`max_tokens\` 包含思考草稿
-- **开工节拍**：半页 \`SPEC.md\`（写清不做什么）→ 先 Plan 再 Write → 最小 \`v0\` + \`node --test\` + \`git commit\`
-- **5 轮止损闸门**：绕 5 轮不收敛立刻 \`git checkout\` + \`/clear\` 开新会话
-- **15 行 \`AGENTS.md\`**：静态前置既守规矩又保前缀缓存命中
-- **30 秒 Diff 审查法**：① \`package.json\` 防幻觉包 → ② \`test\` 防假绿灯 → ③ 核心分支与 \`.env\` 红线
+## 四、选型与实战速查
+- **10 分钟个人试金石**：总结 / 纯 JSON / 错前提 / 真难题 → 查对不对、听不听话、等多久、暗账贵不贵
+- **统一路由（80/15/5）**：80% 日常快档 + SPEC + 单测 / 15% 跨文件重构与疑难 Bug 用旗舰推理 / 5% 多模态强项模型
+- **警惕隐藏思考税 & 截断**：先低后高防过度思考；\`max_tokens\` 包含思考草稿，开 \`high\` 别卡太紧
+- **AI 反问法写 SPEC**：先让 AI 问 3–5 个边界问题再生成半页 \`SPEC.md\`（写清「不做什么」）
+- **开工节拍 & 排错 3 件套**：\`git init\` 存档 → Plan ≤10 行 → \`v0\` + \`node --test\` + \`commit\`；报错给「命令 + 完整红字 + 预期 vs 实际」
+- **5 轮止损 & 30 秒 Diff**：绕 5 轮立刻 \`git checkout .\` + \`/clear\`；提交前查 \`package.json\` → \`test\` → 错误分支与 \`.env\`
 `;

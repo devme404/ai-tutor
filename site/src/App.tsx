@@ -19,11 +19,8 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
+import { isValidElement, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
 
-import { ApiMetricsComparator } from './components/ApiMetricsComparator.tsx';
-import { AttentionDilutionStage } from './components/AttentionDilutionStage.tsx';
-import { BlindTestArena } from './components/BlindTestArena.tsx';
 import { CheatSheetModal } from './components/CheatSheetModal.tsx';
 import { CodeBlock } from './components/CodeBlock.tsx';
 import { CodeVisualEmbed } from './components/CodeVisualEmbed.tsx';
@@ -36,49 +33,93 @@ import {
   TheaterEntryContext,
 } from './components/explainer/InteractiveCanvasShell.tsx';
 import { LlmEvolutionTimeline } from './components/LlmEvolutionTimeline.tsx';
+import { AttentionDilutionStage } from './components/AttentionDilutionStage.tsx';
 import { SceneIndexModal } from './components/SceneIndexModal.tsx';
 import { StarterKitPanel } from './components/StarterKitPanel.tsx';
-import { TokenizerMoeCalc } from './components/TokenizerMoeCalc.tsx';
 import { ToolLadderInteractive } from './components/ToolLadderInteractive.tsx';
-import { TraceViewer } from './components/TraceViewer.tsx';
-import { VibeVsSpecRace } from './components/VibeVsSpecRace.tsx';
-import { VisionEvalBoard } from './components/VisionEvalBoard.tsx';
-import {
-  EffortQuantStage,
-  MissionProjectsStage,
-  SummaryAchievementStage,
-  VerifiabilityStage,
-  WeekendMapStage,
-} from './components/stages/ExtraStages.tsx';
 import { EPISODES, type EpisodeCatalogItem } from './data/courseCatalog.ts';
 import snapshot from './data/ecosystem-snapshot.json';
 import { ALL_LABS, useExploredLabs } from './lib/progress.ts';
 
-import Chapter00 from './content/00_setup.mdx';
-import Chapter01Principles from './content/01_llm_principles.mdx';
-import Chapter01 from './content/01_llm_basics.mdx';
-import Chapter02 from './content/02_context_cache.mdx';
-import Chapter03 from './content/03_agent_harness.mdx';
-import Chapter04 from './content/04_build_with_agent.mdx';
-import Chapter05 from './content/05_extensions.mdx';
+function WidgetLoadingFallback() {
+  return (
+    <div className="not-prose my-4 flex items-center justify-center rounded-xl border border-stone-200 bg-stone-50/80 px-4 py-6 text-xs font-medium text-stone-500">
+      正在加载交互实验组件…
+    </div>
+  );
+}
 
-const MDX_BY_SLUG: Record<string, typeof Chapter00> = {
-  '01-landscape': Chapter00,
-  '02-principles': Chapter01Principles,
-  '03-models-eval': Chapter01,
-  '04-context-cache': Chapter02,
-  '05-agent-harness': Chapter03,
-  '06-build-project': Chapter04,
-  '07-extensions': Chapter05,
+function withWidgetSuspense<P extends object>(LazyComp: LazyExoticComponent<ComponentType<P>>) {
+  return function SuspendedWidget(props: P) {
+    return (
+      <Suspense fallback={<WidgetLoadingFallback />}>
+        <LazyComp {...props} />
+      </Suspense>
+    );
+  };
+}
+
+const TokenizerMoeCalc = withWidgetSuspense(
+  lazy(() => import('./components/TokenizerMoeCalc.tsx').then((m) => ({ default: m.TokenizerMoeCalc }))),
+);
+const BlindTestArena = withWidgetSuspense(
+  lazy(() => import('./components/BlindTestArena.tsx').then((m) => ({ default: m.BlindTestArena }))),
+);
+const ApiMetricsComparator = withWidgetSuspense(
+  lazy(() => import('./components/ApiMetricsComparator.tsx').then((m) => ({ default: m.ApiMetricsComparator }))),
+);
+const TraceViewer = withWidgetSuspense(
+  lazy(() => import('./components/TraceViewer.tsx').then((m) => ({ default: m.TraceViewer }))),
+);
+const VisionEvalBoard = withWidgetSuspense(
+  lazy(() => import('./components/VisionEvalBoard.tsx').then((m) => ({ default: m.VisionEvalBoard }))),
+);
+const VibeVsSpecRace = withWidgetSuspense(
+  lazy(() => import('./components/VibeVsSpecRace.tsx').then((m) => ({ default: m.VibeVsSpecRace }))),
+);
+const EffortQuantStage = withWidgetSuspense(
+  lazy(() => import('./components/stages/ExtraStages.tsx').then((m) => ({ default: m.EffortQuantStage }))),
+);
+const MissionProjectsStage = withWidgetSuspense(
+  lazy(() => import('./components/stages/ExtraStages.tsx').then((m) => ({ default: m.MissionProjectsStage }))),
+);
+const SummaryAchievementStage = withWidgetSuspense(
+  lazy(() => import('./components/stages/ExtraStages.tsx').then((m) => ({ default: m.SummaryAchievementStage }))),
+);
+const VerifiabilityStage = withWidgetSuspense(
+  lazy(() => import('./components/stages/ExtraStages.tsx').then((m) => ({ default: m.VerifiabilityStage }))),
+);
+const WeekendMapStage = withWidgetSuspense(
+  lazy(() => import('./components/stages/ExtraStages.tsx').then((m) => ({ default: m.WeekendMapStage }))),
+);
+
+const Chapter01 = lazy(() => import('./content/01_landscape.mdx'));
+const Chapter02 = lazy(() => import('./content/02_principles.mdx'));
+const Chapter03 = lazy(() => import('./content/03_models_eval.mdx'));
+const Chapter04 = lazy(() => import('./content/04_context_cache.mdx'));
+const Chapter05 = lazy(() => import('./content/05_agent_harness.mdx'));
+const Chapter06 = lazy(() => import('./content/06_build_project.mdx'));
+const Chapter07 = lazy(() => import('./content/07_extensions.mdx'));
+
+type ChapterComponent = typeof Chapter01;
+
+const MDX_BY_SLUG: Record<string, ChapterComponent> = {
+  '01-landscape': Chapter01,
+  '02-principles': Chapter02,
+  '03-models-eval': Chapter03,
+  '04-context-cache': Chapter04,
+  '05-agent-harness': Chapter05,
+  '06-build-project': Chapter06,
+  '07-extensions': Chapter07,
 };
 
 interface ChapterItem extends EpisodeCatalogItem {
-  Component: typeof Chapter00;
+  Component: ChapterComponent;
 }
 
 const CHAPTERS: ChapterItem[] = EPISODES.map((ep) => ({
   ...ep,
-  Component: MDX_BY_SLUG[ep.slug] ?? Chapter00,
+  Component: MDX_BY_SLUG[ep.slug] ?? Chapter01,
 }));
 
 function extractCodeProps(children: ReactNode): { code: string; language: string } | null {
@@ -780,7 +821,15 @@ export function App() {
               <div className="p-6 sm:p-10">
                 <div ref={articleRef} className="prose-editorial">
                   <MDXProvider components={MDX_COMPONENTS}>
-                    <ActiveComponent />
+                    <Suspense
+                      fallback={
+                        <div className="not-prose flex min-h-[240px] items-center justify-center rounded-xl border border-stone-200 bg-stone-50/60 text-xs font-medium text-stone-500">
+                          正在加载本章讲义…
+                        </div>
+                      }
+                    >
+                      <ActiveComponent />
+                    </Suspense>
                   </MDXProvider>
                 </div>
 

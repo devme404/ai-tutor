@@ -8,12 +8,12 @@ const PUBLIC_DIR = path.join(SITE_DIR, 'public');
 
 const SLUG_TO_CANVAS = {
   '01-landscape': 'Ep01InteractiveCanvas.tsx',
-  '02-principles': 'Ep02PrinciplesCanvas.tsx',
-  '03-models-eval': 'Ep05InteractiveCanvas.tsx',
-  '04-context-cache': 'Ep02InteractiveCanvas.tsx',
-  '05-agent-harness': 'Ep03InteractiveCanvas.tsx',
+  '02-principles': 'Ep02InteractiveCanvas.tsx',
+  '03-models-eval': 'Ep03InteractiveCanvas.tsx',
+  '04-context-cache': 'Ep04InteractiveCanvas.tsx',
+  '05-agent-harness': 'Ep05InteractiveCanvas.tsx',
   '06-build-project': 'Ep06InteractiveCanvas.tsx',
-  '07-extensions': 'Ep04InteractiveCanvas.tsx',
+  '07-extensions': 'Ep07InteractiveCanvas.tsx',
 };
 
 function fail(msg) {
@@ -127,24 +127,24 @@ function checkStorageKeyUniqueness() {
 
 // 3. Anti-hallucination & consistency regression guard
 function checkFactualGuards() {
-  const ep05Banned = ['完整网页', '单页应用', '极简占位文本', '网页排版'];
+  const ep03Banned = ['完整网页', '单页应用', '极简占位文本', '网页排版'];
   for (const rel of [
-    'src/components/explainer/Ep05InteractiveCanvas.tsx',
+    'src/components/explainer/Ep03InteractiveCanvas.tsx',
     'src/data/courseCatalog.ts',
   ]) {
     const text = readText(rel);
-    for (const term of ep05Banned) {
+    for (const term of ep03Banned) {
       if (text.includes(term)) {
         fail(`Banned Q4 factual drift phrase "${term}" found in ${rel}`);
       }
     }
   }
 
-  const ep04Banned = ['ui_screen', 'code_diff'];
-  const ep04Text = readText('src/components/explainer/Ep04InteractiveCanvas.tsx');
-  for (const term of ep04Banned) {
-    if (ep04Text.includes(term)) {
-      fail(`Banned fabricated vision category "${term}" found in Ep04InteractiveCanvas.tsx`);
+  const ep07Banned = ['ui_screen', 'code_diff'];
+  const ep07Text = readText('src/components/explainer/Ep07InteractiveCanvas.tsx');
+  for (const term of ep07Banned) {
+    if (ep07Text.includes(term)) {
+      fail(`Banned fabricated vision category "${term}" found in Ep07InteractiveCanvas.tsx`);
     }
   }
 
@@ -158,10 +158,10 @@ function checkFactualGuards() {
     }
   }
 
-  // Ensure old conflicting L1 tool ladder definition does not reappear in Ep03InteractiveCanvas.tsx
-  const ep03CanvasText = readText('src/components/explainer/Ep03InteractiveCanvas.tsx');
-  if (ep03CanvasText.includes('只读探查')) {
-    fail('Conflicting legacy L1 tool ladder phrase "只读探查" found in Ep03InteractiveCanvas.tsx');
+  // Ensure old conflicting L1 tool ladder definition does not reappear in Ep05InteractiveCanvas.tsx
+  const ep05CanvasText = readText('src/components/explainer/Ep05InteractiveCanvas.tsx');
+  if (ep05CanvasText.includes('只读探查')) {
+    fail('Conflicting legacy L1 tool ladder phrase "只读探查" found in Ep05InteractiveCanvas.tsx');
   }
 
   // Ensure removed AI IDE / Cursor and fragmented legacy experiment names do not reappear
@@ -236,10 +236,74 @@ function checkPublicAssets() {
   }
 }
 
+// 5. Verify derivedMetrics.ts does not import fixtures/ directly and generated JSON is valid
+function checkDerivedMetricsDecoupling() {
+  const dmText = readText(path.join('src', 'data', 'derivedMetrics.ts'));
+  if (dmText.includes('fixtures/')) {
+    fail('src/data/derivedMetrics.ts must NOT import fixtures/ directly; use derivedMetrics.generated.json');
+  }
+  const genPath = path.join(SITE_DIR, 'src', 'data', 'derivedMetrics.generated.json');
+  if (!fs.existsSync(genPath)) {
+    fail('Missing src/data/derivedMetrics.generated.json (run scripts/generate-derived-metrics.mjs)');
+    return;
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(genPath, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || !parsed.VIBE_SPEC_METRICS) {
+      fail('src/data/derivedMetrics.generated.json is missing expected metric keys');
+    }
+  } catch (err) {
+    fail(`Invalid JSON in src/data/derivedMetrics.generated.json: ${err.message}`);
+  }
+}
+
+// 6. Verify explainer canvases do not contain hardcoded numeric seg(t, <num>) timestamps
+function checkNoHardcodedCanvasTimestamps() {
+  const explainerDir = path.join(SRC_DIR, 'components', 'explainer');
+  const files = fs
+    .readdirSync(explainerDir)
+    .filter((f) => /^Ep0\d(?:InteractiveCanvas|Acts)\.tsx$/.test(f));
+  const pattern = /\bseg\(\s*t(?:Raw)?\s*,\s*\d/;
+  for (const filename of files) {
+    const text = readText(path.join('src', 'components', 'explainer', filename));
+    const lines = text.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      if (pattern.test(lines[i])) {
+        fail(`Hardcoded numeric seg() timestamp in ${filename}:${i + 1}: ${lines[i].trim()}`);
+      }
+    }
+  }
+}
+
+// 7. Verify 05-code-visual.html dual-write parity and StarterKitPanel agent.mjs fixes
+function checkStarterKitAndVisualParity() {
+  const fixtureHtmlPath = path.join(SITE_DIR, 'src', 'fixtures', '05-code-visual.html');
+  const publicHtmlPath = path.join(PUBLIC_DIR, 'assets', '05-code-visual.html');
+  if (!fs.existsSync(fixtureHtmlPath) || !fs.existsSync(publicHtmlPath)) {
+    fail('Missing src/fixtures/05-code-visual.html or public/assets/05-code-visual.html');
+  } else {
+    const a = fs.readFileSync(fixtureHtmlPath);
+    const b = fs.readFileSync(publicHtmlPath);
+    if (!a.equals(b)) {
+      fail('src/fixtures/05-code-visual.html and public/assets/05-code-visual.html differ byte-for-byte');
+    }
+  }
+
+  const starterText = readText(path.join('src', 'components', 'StarterKitPanel.tsx'));
+  for (const marker of ['mkdirSync', 'err.stdout', 'err.stderr', 'truncateLog']) {
+    if (!starterText.includes(marker)) {
+      fail(`StarterKitPanel.tsx embedded agent.mjs missing expected fix marker "${marker}"`);
+    }
+  }
+}
+
 checkModalTabRouting();
 checkStorageKeyUniqueness();
 checkFactualGuards();
 checkPublicAssets();
+checkDerivedMetricsDecoupling();
+checkNoHardcodedCanvasTimestamps();
+checkStarterKitAndVisualParity();
 
 if (process.exitCode && process.exitCode !== 0) {
   console.error('Site consistency verification FAILED.');

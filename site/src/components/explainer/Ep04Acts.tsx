@@ -1,10 +1,14 @@
 import { ArrowRight } from 'lucide-react';
 import { useMemo } from 'react';
 import { CACHE_HIT_METRICS, CONTEXT_NOISE_METRICS } from '../../data/derivedMetrics.ts';
+import { EP04_SCRIPT } from '../../data/scripts/ep04.ts';
 import cacheFixture from '../../fixtures/02-cache-hit.json';
 import noiseFixture from '../../fixtures/02-context-noise.json';
 import { ExperimentSetupBoard } from './ExplainerPrimitives.tsx';
 import { easeInOutCubic, easeOutCubic, fadeWindow, lerp, seg, spring } from './motion.ts';
+
+const BM = EP04_SCRIPT.beatMap;
+const AM = EP04_SCRIPT.actMap;
 
 interface Sim20Point {
   turn: number;
@@ -86,14 +90,23 @@ export function Act1StatelessCanvas({
     return rows;
   }, [priceIn, priceOut]);
 
-  const actOpacity = fadeWindow(t, -0.5, -0.1, 41.55, 42.05);
+  const actEnd = AM['resend'].end;
+  const actOpacity = fadeWindow(t, -0.5, -0.1, actEnd - 0.45, actEnd + 0.05);
   if (actOpacity <= 0.005) return null;
 
-  const showSetupBoard = manualTurn === null && t < 12.05;
-  const stageVis = manualTurn !== null ? 1 : fadeWindow(t, 11.6, 12.1, 41.55, 42.05);
+  const turn1Start = BM['act1-turn-1'].start;
+  const turn3Start = BM['act1-turn-3'].start;
+  const showSetupBoard = manualTurn === null && t < turn1Start + 0.05;
+  const stageVis = manualTurn !== null ? 1 : fadeWindow(t, turn1Start - 0.4, turn1Start + 0.1, actEnd - 0.45, actEnd + 0.05);
 
-  const stepBoundaries = [12.0, 17.5, 22.5, 28.0, 34.5];
-  const lastStepT = stepBoundaries.filter((b) => t >= b).slice(-1)[0] ?? 12.0;
+  const stepBoundaries = [
+    turn1Start,
+    BM['act1-turn-2'].start,
+    turn3Start,
+    BM['act1-turn-5'].start,
+    BM['act1-turn-10'].start,
+  ];
+  const lastStepT = stepBoundaries.filter((b) => t >= b).slice(-1)[0] ?? turn1Start;
   const pulseP =
     manualTurn !== null
       ? easeOutCubic(overrideProg)
@@ -105,7 +118,7 @@ export function Act1StatelessCanvas({
         ? 1
         : 0
       : activeTurn >= 3
-        ? easeOutCubic(seg(t, 22.5, 23.3))
+        ? easeOutCubic(seg(t, turn3Start, turn3Start + 0.8))
         : 0;
 
   const curRow = turnsData[activeTurn - 1];
@@ -118,9 +131,9 @@ export function Act1StatelessCanvas({
         <div className="pointer-events-none absolute inset-x-10 top-[72px] bottom-[148px] z-20">
           <ExperimentSetupBoard
             t={t}
-            start={0}
-            end={12.0}
-            stepTimes={[0, 4.5, 9.0]}
+            start={AM['resend'].start}
+            end={turn1Start}
+            stepTimes={[BM['act1-recap'].start, BM['act1-setup'].start, BM['act1-goal'].start]}
             accent="blue"
             variant="scale"
             bridgeFrom="承接 EP 02–03 · 工作台已搭好，HTTP 接口无状态"
@@ -379,33 +392,40 @@ export function Act2NoiseCanvas({
   manualNoise: 'clean' | 'noisy' | null;
   overrideProg: number;
 }) {
-  const actOpacity = fadeWindow(t, 41.55, 42.05, 87.55, 88.05);
+  const noiseStart = AM['noise'].start;
+  const noiseEnd = AM['noise'].end;
+  const cleanRun = BM['act2-clean-run'];
+  const cleanVerdict = BM['act2-clean-verdict'];
+  const noisyRun = BM['act2-noisy-run'];
+  const noisyVerdict = BM['act2-noisy-verdict'];
+
+  const actOpacity = fadeWindow(t, noiseStart - 0.45, noiseStart + 0.05, noiseEnd - 0.45, noiseEnd + 0.05);
   if (actOpacity <= 0.005) return null;
 
-  const showSetupBoard = manualNoise === null && t < 56.05;
-  const stageVis = manualNoise !== null ? 1 : fadeWindow(t, 55.6, 56.1, 87.55, 88.05);
+  const showSetupBoard = manualNoise === null && t < cleanRun.start + 0.05;
+  const stageVis = manualNoise !== null ? 1 : fadeWindow(t, cleanRun.start - 0.4, cleanRun.start + 0.1, noiseEnd - 0.45, noiseEnd + 0.05);
 
   const clean = noiseFixture.clean_group.normalized_usage;
   const noisy = noiseFixture.noisy_group.normalized_usage;
 
   const isNoisy = group === 'noisy';
-  const cleanRevealed = manualNoise === 'clean' || t >= 62.5;
-  const noisyRevealed = manualNoise === 'noisy' || t >= 76.0;
+  const cleanRevealed = manualNoise === 'clean' || t >= cleanVerdict.start;
+  const noisyRevealed = manualNoise === 'noisy' || t >= noisyVerdict.start;
   const resultRevealed = isNoisy ? noisyRevealed : cleanRevealed;
 
   const transP =
     manualNoise !== null
       ? easeOutCubic(overrideProg)
       : isNoisy
-        ? easeOutCubic(seg(t, 68.5, 70.0))
-        : easeOutCubic(seg(t, 56.0, 57.5));
+        ? easeOutCubic(seg(t, noisyRun.start, noisyRun.start + 1.5))
+        : easeOutCubic(seg(t, cleanRun.start, cleanRun.start + 1.5));
 
   const reasonAnimP =
     manualNoise !== null
       ? easeOutCubic(overrideProg)
       : isNoisy
-        ? easeOutCubic(seg(t, 76.0, 77.6))
-        : easeOutCubic(seg(t, 62.5, 63.8));
+        ? easeOutCubic(seg(t, noisyVerdict.start, noisyVerdict.start + 1.6))
+        : easeOutCubic(seg(t, cleanVerdict.start, cleanVerdict.start + 1.3));
 
   const targetReason = isNoisy ? noisy.reasoning_tokens : clean.reasoning_tokens;
   const targetInput = isNoisy ? noisy.input_tokens : clean.input_tokens;
@@ -417,19 +437,25 @@ export function Act2NoiseCanvas({
       ? lerp(clean.reasoning_tokens, targetReason, reasonAnimP)
       : lerp(0, targetReason, reasonAnimP),
   );
+  const noisyThoughtStart = noisyRun.start + Math.min(1.0, (noisyRun.end - noisyRun.start) * 0.14);
   const barPct = resultRevealed
     ? (curReason / noisy.reasoning_tokens) * 100
     : isNoisy
-      ? lerp((clean.reasoning_tokens / noisy.reasoning_tokens) * 100, 48, seg(t, 69.5, 76.0))
-      : lerp(4, 12, seg(t, 56.0, 62.5));
+      ? lerp((clean.reasoning_tokens / noisy.reasoning_tokens) * 100, 48, seg(t, noisyThoughtStart, noisyVerdict.start))
+      : lerp(4, 12, seg(t, cleanRun.start, cleanVerdict.start));
 
-  const rebuttalLines = [
-    { text: '不是 extractTags 正则漏了大写字母，正则本身是对的', start: 69.5 },
-    { text: '不是 UTF-8 BOM 隐藏字节导致比较失败', start: 70.9 },
-    { text: '不是 Windows/Linux glob 路径分隔符差异', start: 72.3 },
-    { text: 'npm deprecated warning 不影响该断言', start: 73.7 },
-    { text: 'src/legacy/exporter.mjs 与 theme-colors.mjs 完全无关', start: 74.9 },
+  const rebuttalTexts = [
+    '不是 extractTags 正则漏了大写字母，正则本身是对的',
+    '不是 UTF-8 BOM 隐藏字节导致比较失败',
+    '不是 Windows/Linux glob 路径分隔符差异',
+    'npm deprecated warning 不影响该断言',
+    'src/legacy/exporter.mjs 与 theme-colors.mjs 完全无关',
   ];
+  const rebuttalSpan = Math.max(1, noisyVerdict.start - noisyThoughtStart);
+  const rebuttalLines = rebuttalTexts.map((text, idx) => ({
+    text,
+    start: noisyThoughtStart + (rebuttalSpan * idx) / rebuttalTexts.length,
+  }));
 
   return (
     <div style={{ opacity: actOpacity }} className="pointer-events-none absolute inset-0">
@@ -437,9 +463,9 @@ export function Act2NoiseCanvas({
         <div className="pointer-events-none absolute inset-x-10 top-[72px] bottom-[148px] z-20">
           <ExperimentSetupBoard
             t={t}
-            start={42.0}
-            end={56.0}
-            stepTimes={[42.0, 47.0, 51.5]}
+            start={noiseStart}
+            end={cleanRun.start}
+            stepTimes={[BM['act2-question'].start, BM['act2-controls'].start, BM['act2-metrics'].start]}
             accent="rose"
             variant="detective"
             bridgeFrom="承接上一幕 · 重发只是字数按等差级数变多"
@@ -675,7 +701,7 @@ export function Act2NoiseCanvas({
             </div>
 
             <div className="text-xs font-semibold text-slate-500">
-              {isNoisy && noisyRevealed && t >= 82.0 && manualNoise === null
+              {isNoisy && noisyRevealed && t >= (noisyVerdict.start + noisyVerdict.end) / 2 && manualNoise === null
                 ? '桥接下一幕：好，把噪音清理干净了——可前面的规范文档依然每轮都在重发，难道每次都要重算吗？'
                 : '注意力分配总和恒为 100%，无关噪声会把有效信息分到的权重挤薄，迫使模型花费更多计算量去排除干扰。'}
             </div>
@@ -687,7 +713,7 @@ export function Act2NoiseCanvas({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  ACT 3: Prefix Cache Scan (102.0-124.0s) + 20-Turn Curves (124.0-140.0s)   */
+/*  ACT 3: Prefix Cache Scan + 20-Turn Curves (beat-driven via EP04_SCRIPT) */
 /* -------------------------------------------------------------------------- */
 export function Act3PrefixCacheCanvas({
   t,
@@ -704,41 +730,53 @@ export function Act3PrefixCacheCanvas({
   manual20Mode: 'stable' | 'once' | 'dynamic' | null;
   overrideProg: number;
 }) {
-  const actOpacity = fadeWindow(t, 87.55, 88.05, 139.55, 140.05);
+  const cacheStart = AM['cache'].start;
+  const cacheEnd = AM['cache'].end;
+  const bScan = BM['act3-scheme-b-scan'];
+  const bHit = BM['act3-scheme-b-hit'];
+  const aDiff = BM['act3-scheme-a-diff'];
+  const aMiss = BM['act3-scheme-a-miss'];
+  const simSetup = BM['act3-20-setup'];
+  const simDraw = BM['act3-20-draw'];
+  const simVerdict = BM['act3-20-verdict'];
+
+  const actOpacity = fadeWindow(t, cacheStart - 0.45, cacheStart + 0.05, cacheEnd - 0.45, cacheEnd + 0.05);
   if (actOpacity <= 0.005) return null;
 
-  const showSetupBoard = manual20Mode === null && manualScheme === null && t < 102.05;
+  const showSetupBoard = manual20Mode === null && manualScheme === null && t < bScan.start + 0.05;
   const scanVis =
     manual20Mode !== null
       ? 0
       : manualScheme !== null
         ? 1
-        : fadeWindow(t, 101.6, 102.1, 123.5, 124.2);
+        : fadeWindow(t, bScan.start - 0.4, bScan.start + 0.1, simSetup.start - 0.5, simSetup.start + 0.2);
   const curvesVis =
     manualScheme !== null
       ? 0
       : manual20Mode !== null
         ? 1
-        : fadeWindow(t, 123.5, 124.2, 139.55, 140.05);
+        : fadeWindow(t, simSetup.start - 0.5, simSetup.start + 0.2, cacheEnd - 0.45, cacheEnd + 0.05);
 
   const aRun2 = cacheFixture.groups.group_a_broken_prefix.runs[1].normalized_usage;
   const bRun2 = cacheFixture.groups.group_b_stable_prefix.runs[1].normalized_usage;
   const lines = cacheFixture.prefix_preview_lines;
 
   const isB = scheme === 'B';
+  const bScanDur = bScan.end - bScan.start;
+  const aDiffDur = aDiff.end - aDiff.start;
   const scanAnim =
     manualScheme !== null
       ? easeInOutCubic(overrideProg)
       : isB
-        ? easeInOutCubic(seg(t, 103.5, 107.8))
-        : easeInOutCubic(seg(t, 114.8, 118.5));
+        ? easeInOutCubic(seg(t, bScan.start + bScanDur * 0.22, bScan.end - bScanDur * 0.1))
+        : easeInOutCubic(seg(t, aDiff.start + aDiffDur * 0.22, aDiff.end - aDiffDur * 0.15));
 
   const scanVerdictRevealed =
-    manualScheme !== null ? overrideProg >= 0.85 : isB ? t >= 108.5 : t >= 119.5;
+    manualScheme !== null ? overrideProg >= 0.85 : isB ? t >= bHit.start : t >= aMiss.start;
 
   const curveDraw =
-    manual20Mode !== null ? easeInOutCubic(overrideProg) : easeInOutCubic(seg(t, 129.0, 134.5));
-  const curvesVerdictRevealed = manual20Mode !== null || t >= 134.5;
+    manual20Mode !== null ? easeInOutCubic(overrideProg) : easeInOutCubic(seg(t, simDraw.start, simVerdict.start));
+  const curvesVerdictRevealed = manual20Mode !== null || t >= simVerdict.start;
 
   return (
     <div style={{ opacity: actOpacity }} className="pointer-events-none absolute inset-0">
@@ -746,9 +784,9 @@ export function Act3PrefixCacheCanvas({
         <div className="pointer-events-none absolute inset-x-10 top-[72px] bottom-[148px] z-20">
           <ExperimentSetupBoard
             t={t}
-            start={88.0}
-            end={102.0}
-            stepTimes={[88.0, 93.0, 97.5]}
+            start={cacheStart}
+            end={bScan.start}
+            stepTimes={[BM['act3-goal'].start, BM['act3-schemes'].start, BM['act3-rule'].start]}
             accent="emerald"
             variant="scale"
             bridgeFrom="承接上一幕 · 清理噪音后，规范文档依然每轮重发"
@@ -1019,7 +1057,7 @@ export function Act3PrefixCacheCanvas({
             >
               {curvesVerdictRevealed
                 ? '累计多花 2.8×'
-                : t < 129.0
+                : t < simDraw.start
                   ? '20 轮对照 · 设定变量'
                   : '三条曲线推演中…'}
             </span>
@@ -1156,7 +1194,104 @@ export function Act3PrefixCacheCanvas({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  ACT 4: Calm Summary & Next Transition (140.0 - 156.0s)                    */
+/*  ACT 4: Good Context 4 Blocks + Small vs RAG (beat-driven via EP04_SCRIPT) */
+/* -------------------------------------------------------------------------- */
+export function Act4GoodContextCanvas({ t }: { t: number }) {
+  const actStart = AM['good-context'].start;
+  const actEnd = AM['good-context'].end;
+  const actOpacity = fadeWindow(t, actStart - 0.45, actStart + 0.05, actEnd - 0.45, actEnd + 0.05);
+  if (actOpacity <= 0.005) return null;
+
+  const isRagScene = t >= BM['act4-rag-intro'].start;
+
+  return (
+    <div
+      style={{ opacity: actOpacity }}
+      className="pointer-events-none absolute inset-x-10 top-[76px] bottom-[152px] flex flex-col justify-between gap-3"
+    >
+      <div className="border-b border-stone-200 pb-2.5">
+        <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+          ACT 04 · {isRagScene ? '长资料喂法：全塞 vs 检索（RAG）' : '正面搭好上下文的 4 块积木'}
+        </div>
+        <h2 className="mt-0.5 text-[24px] font-black text-slate-900">
+          {isRagScene
+            ? '小资料直接全放上书桌；大资料先查出相关几段再摆上去'
+            : '不用背提示词咒语，把这 4 件事说清楚就够用'}
+        </h2>
+      </div>
+
+      {!isRagScene ? (
+        <div className="flex flex-1 flex-col justify-between gap-3 min-h-0">
+          <div className="grid grid-cols-4 gap-4">
+            {[
+              { num: '01', title: '最终目标', desc: '这段输出给谁看、打算拿来做什么。' },
+              { num: '02', title: '现状与限制', desc: '字数、语气、技术栈、哪些事情不要做。' },
+              { num: '03', title: '1 个例子/反例', desc: '放一段你喜欢的参考写法，比形容词管用。' },
+              { num: '04', title: '怎么算完成', desc: '输出格式、分几栏，或一句验收标准。' },
+            ].map((b) => (
+              <div key={b.num} className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
+                <div className="font-mono text-xs font-black text-emerald-700">积木 {b.num}</div>
+                <h4 className="mt-1.5 text-[17px] font-black text-slate-900">{b.title}</h4>
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-slate-600">{b.desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid flex-1 grid-cols-12 gap-4 min-h-0">
+            <div className="col-span-5 rounded-2xl border border-rose-200 bg-rose-50/55 p-4 flex flex-col justify-center">
+              <div className="font-mono text-[11px] font-bold text-rose-700">常见含糊问法</div>
+              <div className="mt-2 rounded-xl bg-white border border-rose-200 px-3.5 py-2.5 text-[14px] font-bold text-slate-800">
+                “帮我润色一下这段周报”
+              </div>
+              <p className="mt-2 text-[12px] text-slate-600">缺少读者对象、字数和格式，结果常啰嗦又不像你要的。</p>
+            </div>
+            <div className="col-span-7 rounded-2xl border border-emerald-300 bg-emerald-50/55 p-4 flex flex-col justify-center">
+              <div className="font-mono text-[11px] font-bold text-emerald-800">4 块积木清晰问法</div>
+              <div className="mt-2 rounded-xl bg-white border border-emerald-200 px-3.5 py-2.5 text-[13px] leading-relaxed font-medium text-slate-800">
+                给<strong>非技术老板看</strong>（目标），<strong>控制在 200 字内</strong>（限制），参考下面这段<strong>简洁语气</strong>（例子），按<strong>本周完成 / 下周计划两栏输出</strong>（完成标准）。
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid flex-1 grid-cols-2 gap-5 min-h-0">
+          <div className="rounded-3xl border border-sky-200 bg-white p-6 flex flex-col justify-between shadow-xs">
+            <div>
+              <span className="inline-flex rounded-full bg-sky-50 border border-sky-200 px-3 py-0.5 text-[11.5px] font-bold text-sky-800">
+                资料小且关系紧密
+              </span>
+              <h3 className="mt-3 text-[21px] font-black text-slate-900">直接全文放上书桌</h3>
+              <p className="mt-2 text-[13.5px] leading-relaxed text-slate-600">
+                比如 2～3 个关联小文件、一份两页说明书或一段短报错。总字数不多，全文直给最省心，不会漏掉前后呼应。
+              </p>
+            </div>
+            <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 font-mono text-[12px] text-sky-950">
+              [File A] + [File B] + [报错 3 行] → 全部进窗口 → 精准理解
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-emerald-300 bg-white p-6 flex flex-col justify-between shadow-xs">
+            <div>
+              <span className="inline-flex rounded-full bg-emerald-600 px-3 py-0.5 text-[11.5px] font-bold text-white">
+                几十个文件 / 上百页 PDF
+              </span>
+              <h3 className="mt-3 text-[21px] font-black text-slate-900">先检索，再上桌（RAG）</h3>
+              <p className="mt-2 text-[13.5px] leading-relaxed text-slate-600">
+                别硬塞满窗口——那会摊薄 100% 注意力。先用搜索工具或 RAG（检索增强）挑出最相关的几段，再把那几段摆给模型看。
+              </p>
+            </div>
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 font-mono text-[12px] text-emerald-950">
+              100 页资料库 → 搜索挑出 3 段相关内容 → 只把 3 段摆上书桌
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  ACT 5: /compact vs /clear + Write Long-term Rules to Disk                 */
 /* -------------------------------------------------------------------------- */
 export function Act4SummaryCanvas({
   t,
@@ -1169,30 +1304,15 @@ export function Act4SummaryCanvas({
   onReplay: () => void;
   onNext: () => void;
 }) {
-  const actOpacity = fadeWindow(t, 139.5, 140.1, 999, 1000);
+  const sumStart = AM['summary'].start;
+  const sumDur = AM['summary'].end - sumStart;
+  const actOpacity = fadeWindow(t, sumStart - 0.5, sumStart + 0.1, AM['summary'].end + 999, AM['summary'].end + 1000);
   if (actOpacity <= 0.005) return null;
 
-  const cards = [
-    {
-      num: '01',
-      title: '无状态历史重发',
-      desc: '每轮都要重发前面的 messages[]，总输入按等差级数滚雪球；输出与思考草稿单价更是输入的 4 倍以上。',
-      start: 140.4,
-    },
-    {
-      num: '02',
-      title: '清理无效噪声输入',
-      desc: `混入 90 条无关日志后，模型思考 Token 从 ${CONTEXT_NOISE_METRICS.clean.reasoningTokens} 涨到 ${CONTEXT_NOISE_METRICS.noisy.reasoningTokens.toLocaleString()}（${CONTEXT_NOISE_METRICS.reasoningRatio} 倍），被迫逐条排雷。`,
-      start: 142.2,
-    },
-    {
-      num: '03',
-      title: '静态前缀锁最前面',
-      desc: `静态 note-cli 规范前置即可复用 ${CACHE_HIT_METRICS.b2.hitRatePct}% 缓存；动态时间戳放末尾，切勿放第 1 行破坏前缀。`,
-      start: 144.0,
-    },
-  ];
-  const ctaP = spring(t, 146.0, { duration: 0.55 });
+  const p1 = spring(t, sumStart + sumDur * 0.02, { duration: 0.45 });
+  const p2 = spring(t, sumStart + sumDur * 0.18, { duration: 0.45 });
+  const p3 = spring(t, sumStart + sumDur * 0.35, { duration: 0.45 });
+  const ctaP = spring(t, sumStart + sumDur * 0.48, { duration: 0.5 });
 
   return (
     <div
@@ -1200,37 +1320,55 @@ export function Act4SummaryCanvas({
       className="pointer-events-none absolute inset-x-0 top-[68px] bottom-[88px] flex flex-col items-center justify-center px-16"
     >
       <span className="rounded-full border border-stone-200 bg-white px-3.5 py-1 font-mono text-xs font-bold text-slate-700">
-        EP 04 · 从三组实验得出的三条工程准则
+        EP 04 · /compact、/clear 与长期规矩落盘
       </span>
-      <h2 className="mt-3 text-3xl font-black text-slate-900">
-        管住喂进上下文的每一段文本，才能同时控住账单与推理质量
+      <h2 className="mt-2.5 text-[28px] font-black text-slate-900">
+        什么时候压、什么时候清、什么要写进文件？
       </h2>
 
       <div className="mt-5 grid w-full max-w-[1080px] grid-cols-3 gap-5">
-        {cards.map((c) => {
-          const p = spring(t, c.start, { duration: 0.5 });
-          return (
-            <div
-              key={c.num}
-              style={{ opacity: p, transform: `translateY(${lerp(18, 0, p)}px)` }}
-              className="rounded-3xl border border-stone-200 bg-white p-5 shadow-xs"
-            >
-              <div className="font-mono text-sm font-black text-blue-600">{c.num}</div>
-              <h4 className="mt-1.5 text-lg font-black text-slate-900">{c.title}</h4>
-              <p className="mt-2 text-xs leading-relaxed font-medium text-slate-600">{c.desc}</p>
-            </div>
-          );
-        })}
+        <div
+          style={{ opacity: p1, transform: `translateY(${lerp(16, 0, p1)}px)` }}
+          className="rounded-3xl border border-sky-200 bg-white p-5 shadow-xs"
+        >
+          <div className="font-mono text-sm font-black text-sky-700">/compact · 压摘要继续</div>
+          <h4 className="mt-1.5 text-lg font-black text-slate-900">方向对，只是对话太长</h4>
+          <p className="mt-2 text-xs leading-relaxed font-medium text-slate-600">
+            任务推进顺利但历史堆得太厚、重发变贵时，把前面压成简短摘要继续往下做。
+          </p>
+        </div>
+
+        <div
+          style={{ opacity: p2, transform: `translateY(${lerp(16, 0, p2)}px)` }}
+          className="rounded-3xl border border-rose-200 bg-white p-5 shadow-xs"
+        >
+          <div className="font-mono text-sm font-black text-rose-700">/clear · 清零重开</div>
+          <h4 className="mt-1.5 text-lg font-black text-slate-900">方向歪了，或换新任务</h4>
+          <p className="mt-2 text-xs leading-relaxed font-medium text-slate-600">
+            绕了几轮没收敛、上下文里堆满报错和失败试错时，直接清零重开，把 100% 注意力还给新起点。
+          </p>
+        </div>
+
+        <div
+          style={{ opacity: p3, transform: `translateY(${lerp(16, 0, p3)}px)` }}
+          className="rounded-3xl border border-emerald-300 bg-emerald-50/55 p-5 shadow-xs"
+        >
+          <div className="font-mono text-sm font-black text-emerald-800">落盘法则 · 写进文件</div>
+          <h4 className="mt-1.5 text-lg font-black text-slate-900">压缩一定会丢细节</h4>
+          <p className="mt-2 text-xs leading-relaxed font-medium text-slate-700">
+            长期规矩别指望靠聊天记录记住——写进 <code className="font-mono">SPEC.md</code> 或 <code className="font-mono">AGENTS.md</code>，固定在静态前缀最前面。
+          </p>
+        </div>
       </div>
 
       <div
-        style={{ opacity: ctaP, transform: `translateY(${lerp(16, 0, ctaP)}px)` }}
-        className="pointer-events-auto mt-6 flex w-full max-w-[1080px] flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-200 bg-blue-50/85 px-6 py-4"
+        style={{ opacity: ctaP, transform: `translateY(${lerp(14, 0, ctaP)}px)` }}
+        className="pointer-events-auto mt-5 flex w-full max-w-[1080px] flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-200 bg-blue-50/85 px-6 py-3.5"
       >
         <div className="min-w-0 flex-1">
-          <div className="font-mono text-[11px] font-bold text-blue-700">下集预告 · EP 05</div>
+          <div className="font-mono text-[11px] font-bold text-blue-700">下集预告 · EP 05（note-cli 第 2 幕）</div>
           <p className="mt-0.5 text-sm font-bold text-slate-900">
-            写代码时总不能全靠人手删日志、排顺序——下一集看本地 Harness 如何用几十行代码自动截断冗余输出、管住上下文。
+            手动删日志、敲命令还是麻烦——下一集看 Agent 与 Harness 如何用 10 行护栏代码自动拦住冗余输出、管住上下文。
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
@@ -1239,7 +1377,7 @@ export function Act4SummaryCanvas({
             onClick={onOpenQuiz}
             className="rounded-xl border border-blue-300 bg-white px-4 py-2 text-xs font-extrabold text-blue-700 hover:bg-blue-50 cursor-pointer"
           >
-            做 2 题概念自测
+            做 3 题概念自测
           </button>
           <button
             type="button"

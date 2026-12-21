@@ -11,6 +11,15 @@ const OUT_HTML = path.resolve(
   'fixtures',
   '05-code-visual.html',
 );
+const OUT_PUBLIC_HTML = path.resolve(
+  import.meta.dirname,
+  '..',
+  '..',
+  'site',
+  'public',
+  'assets',
+  '05-code-visual.html',
+);
 
 async function main() {
   console.log('Running Exp 08B: Generating single-file HTML/SVG/Canvas visual animation...');
@@ -54,8 +63,10 @@ async function main() {
   }
   fs.mkdirSync(path.dirname(OUT_HTML), { recursive: true });
   fs.writeFileSync(OUT_HTML, html + '\n', 'utf8');
+  fs.mkdirSync(path.dirname(OUT_PUBLIC_HTML), { recursive: true });
+  fs.writeFileSync(OUT_PUBLIC_HTML, html + '\n', 'utf8');
   console.log(
-    `Saved site/src/fixtures/05-code-visual.html (${html.length} chars, tokens=${res.normalized_usage.input_tokens}+${res.normalized_usage.output_tokens})`,
+    `Saved site/src/fixtures/05-code-visual.html & site/public/assets/05-code-visual.html (${html.length} chars, tokens=${res.normalized_usage.input_tokens}+${res.normalized_usage.output_tokens})`,
   );
 }
 

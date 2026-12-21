@@ -17,6 +17,7 @@ import {
   Play,
   RotateCcw,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { CompareModal } from '../CompareModal.tsx';
 import { EPISODES } from '../../data/courseCatalog.ts';
@@ -186,6 +187,16 @@ export function InteractiveCanvasShell({
 }: InteractiveCanvasShellProps) {
   const theaterEntry = useTheaterEntry();
   const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+  const [isNarrowViewport, setIsNarrowViewport] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 768,
+  );
+  const [mobileHintDismissed, setMobileHintDismissed] = useState(false);
+
+  useEffect(() => {
+    const onResize = () => setIsNarrowViewport(window.innerWidth < 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     setWelcomeDismissed(false);
@@ -564,6 +575,30 @@ export function InteractiveCanvasShell({
 
   return (
     <div className="flex flex-col h-[calc(100dvh-56px)] min-h-[560px] bg-stone-100 select-none">
+      {isNarrowViewport && !mobileHintDismissed && (
+        <div className="flex items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-950 shrink-0">
+          <span className="leading-snug">
+            手机竖屏看 16:9 剧场画布偏小，建议横屏观看，或切换为手机友好的参考手册模式。
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenHandbook}
+              className="rounded-md bg-stone-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-stone-800 cursor-pointer"
+            >
+              切到手册
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileHintDismissed(true)}
+              aria-label="关闭提示"
+              className="rounded-md p-1 text-amber-800 hover:bg-amber-100 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
       {/* Main 16:9 Stage Viewport */}
       <div
         ref={viewportRef}

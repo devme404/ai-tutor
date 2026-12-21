@@ -119,6 +119,8 @@ async function runVibeDisaster(apiKey: string, fromExisting = false) {
     model: 'deepseek-flash',
     harness: 'pi-v1.10.0',
     userPrompt: p1,
+    // NOTE: outcome: 'failed' reflects unbounded scope creep across 3 vague turns without automated verification,
+    // not an identical-deliverable apples-to-apples benchmark against SPEC v0.
     outcome: 'failed',
     outcomeSummary: '3 轮模糊拉扯从头至尾消耗大量 Token 并反复修改接口，缺少明确边界与自动化验收',
   });
@@ -233,7 +235,7 @@ async function runSpecSuccess(apiKey: string, fromExisting = false) {
 
 async function main() {
   const fromExisting = process.argv.includes('--from-session');
-  console.log(`Running Exp 07: Fair full-cycle Vibe vs Spec (${fromExisting ? 'from existing session' : 'live'})...`);
+  console.log(`Running Exp 07: Unbounded Vibe Creep vs Scoped Spec v0 (${fromExisting ? 'from existing session' : 'live'})...`);
   const apiKey = fromExisting ? '' : loadApiKey();
   await runVibeDisaster(apiKey, fromExisting);
   await runSpecSuccess(apiKey, fromExisting);

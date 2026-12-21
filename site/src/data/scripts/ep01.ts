@@ -1,4 +1,3 @@
-import { HARNESS_METRICS } from '../derivedMetrics.ts';
 import { compileEpisodeScript } from './engine.ts';
 
 export const EP01_SCRIPT = compileEpisodeScript(
@@ -76,8 +75,8 @@ export const EP01_SCRIPT = compileEpisodeScript(
       actId: 'ai-shift',
       label: 'Agent 真实录屏（1）',
       tag: 'Scene 1B · Agent 真实录屏（1）',
-      durationSec: 17.0,
-      text: '现在换成本地终端里的 Coding Agent。在下面这段真实录屏里，我们只打了一句话，让 OpenCode 去修 note-cli 的报错。它第一步没有凭空猜，而是先自己执行 npm test，直接读到了 DIR_NOT_FOUND 和 EMPTY_DIR 两条失败用例。',
+      durationSec: 24.5,
+      text: '先看一眼最终效果预览（EP 04 开始我们倒带从头拆解全过程）。下面这段真实录屏里，我们只打了一句话，让 OpenCode 去修 note-cli 的报错。它先自己执行 npm test，直接读到了 DIR_NOT_FOUND 和 EMPTY_DIR 两条失败用例。',
     },
     {
       id: 'a1-agent-2',
@@ -134,7 +133,7 @@ export const EP01_SCRIPT = compileEpisodeScript(
       actId: 'models-landscape',
       label: '闭源阵营（2）',
       tag: 'Scene 2A · 闭源阵营（2）',
-      durationSec: 20.0,
+      durationSec: 28,
       text: 'Anthropic 的 Claude（Opus 5.5 / Fable 5.2）在跨文件代码修改和按要求执行细节上很稳定，配合自家的 Claude Code 适合重度写代码；Google 的 Gemini（Gemini 4 Neon / Helium）强在原生多模态和长文档，直接传几百页 PDF 或长视频很方便。',
     },
     {
@@ -142,7 +141,7 @@ export const EP01_SCRIPT = compileEpisodeScript(
       actId: 'models-landscape',
       label: '开源权重阵营',
       tag: 'Scene 2B · 开源权重阵营',
-      durationSec: 18.0,
+      durationSec: 25.5,
       text: '除了闭源，开源权重阵营把使用门槛拉低了很多。像 DeepSeek（V4-Pro / V4.1-Flash）和通义千问（Qwen4-Max / 35B），能力接近第一梯队，但 API 价格只有闭源旗舰的几十分之一。这门课里的全部实录数据，都是用 DeepSeek 官方 API 跑出来的。',
     },
     {
@@ -248,8 +247,8 @@ export const EP01_SCRIPT = compileEpisodeScript(
       actId: 'tools-landscape',
       label: '开源 Harness：Pi',
       tag: 'Scene 3C · 开源 Harness：Pi',
-      durationSec: 20.0,
-      text: `另一个代表是 Pi，走极简路线：默认只带 read、write、edit、bash 4 个基础工具，上下文里发了什么一眼就能看清。在我们同一份 note-cli 跨文件修 Bug 实录里，Pi 首轮前缀只有 ${HARNESS_METRICS.pi.firstInputTokens.toLocaleString()}t（OpenCode 为 ${HARNESS_METRICS.opencode.firstInputTokens.toLocaleString()}t），总 Token 省了 ${HARNESS_METRICS.piSavedTokensPct}%。`,
+      durationSec: 25.5,
+      text: '另一个代表是 Pi，走极简路线：默认只带 read、write、edit、bash 4 个基础工具，上下文里发了什么一眼就能看清。它和全功能 OpenCode 同题实测到底能省多少，我们留到 EP 05 揭晓。',
     },
     {
       id: 'a3-playbook-1',
@@ -290,7 +289,7 @@ export const EP01_SCRIPT = compileEpisodeScript(
       actId: 'roadmap',
       label: '7 集课程地图',
       tag: '7 集课程地图',
-      durationSec: 17.0,
+      durationSec: 21.5,
       text: '后面 6 集就是逐个回答这些问题：EP 02 讲大模型基本原理；EP 03 讲怎么看评测和选模型；EP 04 到 EP 06 围绕同一个 note-cli 项目讲上下文、Harness 和本地实战；EP 07 补充本地部署、多模态评测和工作流。',
     },
     {

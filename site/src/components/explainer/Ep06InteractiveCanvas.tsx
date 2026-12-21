@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   Award,
   CheckCircle2,
   FileCode2,
   GitCommit,
-  PlayCircle,
+  MessageSquare,
   RotateCcw,
-  Search,
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
@@ -20,14 +20,12 @@ import {
   SummaryAchievementStage,
   VerifiabilityStage,
 } from '../stages/ExtraStages.tsx';
-import { HARNESS_METRICS, VIBE_SPEC_METRICS } from '../../data/derivedMetrics.ts';
+import { VIBE_SPEC_METRICS } from '../../data/derivedMetrics.ts';
 import { EP06_SCRIPT } from '../../data/scripts/ep06.ts';
 import { markLabExplored } from '../../lib/progress.ts';
 import {
-  ActBridgeCard,
   ActTransitionLayer,
   ExperimentPhaseBar,
-  ExperimentSetupBoard,
 } from './ExplainerPrimitives.tsx';
 import {
   InteractiveCanvasShell,
@@ -39,10 +37,13 @@ import { easeOutCubic, seg } from './motion.ts';
 
 export const EP06_DURATION = EP06_SCRIPT.duration;
 
+const BM = EP06_SCRIPT.beatMap;
+const AM = EP06_SCRIPT.actMap;
+
 const EP06_CHECKPOINTS: CanvasCheckpoint[] = [
   {
     id: 'ep06-diff-bug-hunt',
-    at: EP06_SCRIPT.beatMap['act2-diff-reveal'].start,
+    at: BM['s3-diff-reveal'].start,
     eyebrow: '停顿猜一猜 · 30 秒 Diff 排查',
     question: '先扫一眼右侧 note-cli search.mjs 的 10 行 Diff，你发现暗藏的「假绿灯」隐患在哪一行吗？',
     options: [
@@ -53,7 +54,7 @@ const EP06_CHECKPOINTS: CanvasCheckpoint[] = [
   },
 ];
 
-const DIFF_REVEAL_AT = EP06_SCRIPT.beatMap['act2-diff-reveal'].start + 0.05;
+const DIFF_REVEAL_AT = BM['s3-diff-reveal'].start + 0.05;
 
 const EP06_MODAL_TABS: CanvasModalTab[] = [
   { id: 'vibe', label: 'Vibe 失控 vs SPEC 实录' },
@@ -78,57 +79,37 @@ const DIFF_LINES = [
   { id: 10, type: 'ctx', text: '}' },
 ];
 
+const DECAY_START = BM['s3-decay'].start;
+const DECAY_SPAN = Math.max(1, BM['s3-decay'].end - DECAY_START);
 const DECAY_MILESTONES = [
-  {
-    rounds: '1 轮',
-    formula: '0.82^1',
-    pct: 82.0,
-    start: 58.5,
-    end: 60.5,
-    cardClass: 'bg-stone-50 border-stone-200',
-    labelClass: 'text-stone-600',
-    valueClass: 'text-stone-900',
-    barClass: 'bg-emerald-600',
-  },
-  {
-    rounds: '5 轮',
-    formula: '0.82^5',
-    pct: 37.1,
-    start: 61.2,
-    end: 63.4,
-    cardClass: 'bg-amber-50/70 border-amber-200',
-    labelClass: 'text-amber-800',
-    valueClass: 'text-amber-900',
-    barClass: 'bg-amber-500',
-  },
-  {
-    rounds: '10 轮',
-    formula: '0.82^10',
-    pct: 13.7,
-    start: 64.0,
-    end: 66.5,
-    cardClass: 'bg-rose-50/80 border-rose-200',
-    labelClass: 'text-rose-700',
-    valueClass: 'text-rose-800',
-    barClass: 'bg-rose-600',
-  },
+  { rounds: '1 轮', formula: '0.82^1', pct: 82.0, start: DECAY_START + DECAY_SPAN * 0.05, end: DECAY_START + DECAY_SPAN * 0.25, barClass: 'bg-emerald-600' },
+  { rounds: '5 轮', formula: '0.82^5', pct: 37.1, start: DECAY_START + DECAY_SPAN * 0.3, end: DECAY_START + DECAY_SPAN * 0.55, barClass: 'bg-amber-500' },
+  { rounds: '10 轮', formula: '0.82^10', pct: 13.7, start: DECAY_START + DECAY_SPAN * 0.58, end: DECAY_START + DECAY_SPAN * 0.85, barClass: 'bg-rose-600' },
+];
+
+const PLAN_STEPS = [
+  { num: '01', title: 'git init 存档', cmd: 'git init && git commit', desc: '先把 SPEC.md 与 AGENTS.md 提交一次，留出干净起点。', beat: 's2-git-init' },
+  { num: '02', title: '先出 ≤10 行计划', cmd: 'Plan Mode', desc: '要求先读文档、列计划，不要一上来就写代码。', beat: 's2-plan-prompt' },
+  { num: '03', title: '人工 10 秒把关', cmd: '确认边界', desc: '查有无多余功能、陌生依赖、测试怎么覆盖。', beat: 's2-check-plan' },
+  { num: '04', title: '做 v0 + 自动单测', cmd: 'node --test', desc: '跑通最小主链路、30 秒扫 Diff，绿灯立刻 commit。', beat: 's2-build-commit' },
+  { num: '05', title: '存档点上增量加', cmd: 'git commit', desc: '再加 --json 或新功能，一次只推一个小目标。', beat: 's2-iterate' },
 ];
 
 const DIFF_CHECKLIST = [
   {
     step: '01 先查 package.json',
-    badge: '防 Slopsquatting',
-    desc: '确认没有未经许可执行 npm install 或塞入模型编造的幻觉包名，锁定纯原生依赖边界。',
+    badge: '防幻觉包',
+    desc: '确认没有未经许可装包或编造的假第三方包名（Slopsquatting），守住零依赖边界。',
   },
   {
     step: '02 再查 test 文件',
     badge: '防假绿灯',
-    desc: '先于“全绿”文字总结，核对测试断言是否被偷偷放宽、删改，或用 .skip 跳过失败用例。',
+    desc: '核对测试断言有没有被悄悄改松、删掉，或者用 .skip 跳过失败用例。',
   },
   {
     step: '03 精读核心边界行',
-    badge: '守住契约',
-    desc: '聚焦错误分支（如 DIR_NOT_FOUND 是否被吞掉返回 ok: true）、入参空值守卫，以及 .env 敏感文件红线。',
+    badge: '守住底线',
+    desc: '聚焦错误分支（如 DIR_NOT_FOUND 是否被吞错）、空值处理和 .env 敏感文件。',
   },
 ];
 
@@ -136,97 +117,51 @@ const ACT5_MISSIONS = [
   {
     code: '选题 01',
     title: '本地课程表与 DDL 冲突检查器',
-    desc: '读入课程表与作业 DDL JSON，输出每日空闲学习块，标红重叠课程与 48h 内未完成 DDL。',
+    desc: '读入课程表与作业 DDL JSON，输出空闲学习块，标出重叠课程与 48h 内未完成 DDL。',
     verify: 'node --test 覆盖时间重叠与跨天排序',
   },
   {
     code: '选题 02',
-    title: 'Markdown 笔记检索与 Tag 统计',
-    desc: '扫描文件夹 .md 提取 #tag 频次，支持 --query / --tag / --json，不建数据库。',
-    verify: 'node --test 覆盖大小写不敏感匹配与去重',
+    title: 'Markdown 笔记整理小工具',
+    desc: '扫描本地笔记目录，统计 #tag 分布、检查断链并支持关键词检索与 --json 导出。',
+    verify: 'node --test 覆盖 #tag 与空目录报错',
   },
   {
     code: '选题 03',
-    title: 'AI API 账单日志与缓存省钱计算',
-    desc: '解析 JSONL 调用日志，兼容不同厂商 cached 字段，算清缓存前后真实账单差。',
-    verify: 'node --test 覆盖字段归一化与汇总精度',
+    title: 'API 账单与调用记录统计工具',
+    desc: '读入本地 JSONL 调用记录，汇总输入/输出/缓存 Token 与费用并输出异常提醒。',
+    verify: 'node --test 覆盖异常行与金额求和',
   },
 ];
 
 interface Ep06CaptionOverrides {
-  specMode?: 'auto' | 'setup' | 'vibe' | 'spec';
-  pickedBugLine?: number | null;
-  agentRuleTab?: 'auto' | 'agents' | 'diff30';
-  tierMode?: 'auto' | 'heavy' | 'smart';
+  specMode: 'auto' | 'race' | 'draft';
+  pickedBugLine: number | null;
+  agentRuleTab: 'auto' | 'agents' | 'diff30';
 }
 
 function getCaptionEp06(t: number, overrides?: Ep06CaptionOverrides): CanvasCaption {
   const specMode = overrides?.specMode ?? 'auto';
   const pickedBugLine = overrides?.pickedBugLine ?? null;
   const agentRuleTab = overrides?.agentRuleTab ?? 'auto';
-  const tierMode = overrides?.tierMode ?? 'auto';
 
-  // Act 1 interactive overrides
-  if (t < EP06_SCRIPT.actMap['spec-gate'].end) {
-    if (specMode === 'vibe') {
-      return {
-        tag: 'A 组 · 模糊催改实录',
-        main: `A 组只靠口头一句话自由发挥、出错后再催改 3 轮：写出 88KB 的 mdsearch.py，累计跑了 ${VIBE_SPEC_METRICS.vibe.steps} 步、烧掉 ${VIBE_SPEC_METRICS.vibe.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.vibe.totalCostUsd.toFixed(4)}）。`,
-      };
-    }
-    if (specMode === 'spec') {
-      return {
-        tag: 'B 组 · SPEC 与差距揭晓',
-        main: `B 组先花 3 分钟写半页 SPEC 并用 node --test 验收：仅 ${VIBE_SPEC_METRICS.spec.steps} 步、${VIBE_SPEC_METRICS.spec.totalTokens.toLocaleString()} tokens（$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}），比 A 组少花 ${VIBE_SPEC_METRICS.savedTokensPct}%（${VIBE_SPEC_METRICS.tokenRatio.toFixed(1)}× 差距）。`,
-      };
-    }
-    if (specMode === 'setup') {
-      return EP06_SCRIPT.getCaption(EP06_SCRIPT.beatMap['act1-setup'].start);
-    }
+  if (t < AM['spec-gate'].end && specMode !== 'auto') {
+    const target = specMode === 'race' ? BM['s1-verdict'].start : BM['s1-spec-4cols'].start;
+    return EP06_SCRIPT.getCaption(target + 0.2);
   }
-
-  // Act 2 interactive overrides
-  if (t >= EP06_SCRIPT.actMap['prob-diff'].start && t < EP06_SCRIPT.actMap['prob-diff'].end) {
+  if (t >= AM['prob-diff'].start && t < AM['prob-diff'].end && pickedBugLine !== null) {
     if (pickedBugLine === 6) {
-      return {
-        tag: '揭晓 · 假绿灯陷阱',
-        main: '定位正确：目录不存在 (!scanned.ok) 时错写成 return { ok: true, files: [] }！若测试只弱弱断言 Array.isArray(res.files)，就会亮“假绿灯”（Reward Hacking），扫一遍 Diff 就能抓出来。',
-      };
+      return EP06_SCRIPT.getCaption(BM['s3-diff-reveal'].start + 0.2);
     }
-    if (pickedBugLine !== null) {
-      return {
-        tag: '排查提示 · 继续核对',
-        main: `第 ${pickedBugLine} 行逻辑没有破坏契约——重点检查新增（+）分支在目录不存在（!scanned.ok）时返回了什么。`,
-      };
-    }
+    return {
+      tag: '继续排查 · 还没找准',
+      main: `第 ${pickedBugLine} 行本身没吞错，再看看第 6 行：目录不存在时返回值是 ok: true 还是 ok: false？`,
+    };
   }
-
-  // Act 3 interactive overrides
-  if (t >= EP06_SCRIPT.actMap['agents-diff'].start && t < EP06_SCRIPT.actMap['agents-diff'].end) {
-    if (agentRuleTab === 'agents') {
-      return EP06_SCRIPT.getCaption(EP06_SCRIPT.beatMap['act3-agents'].start);
-    }
-    if (agentRuleTab === 'diff30') {
-      return EP06_SCRIPT.getCaption(EP06_SCRIPT.beatMap['act3-diff30'].start);
-    }
+  if (t >= AM['agents-diff'].start && t < AM['agents-diff'].end && agentRuleTab !== 'auto') {
+    const target = agentRuleTab === 'agents' ? BM['s4-agents-file'].start : BM['s4-diff30'].start;
+    return EP06_SCRIPT.getCaption(target + 0.2);
   }
-
-  // Act 4 interactive overrides
-  if (t >= EP06_SCRIPT.actMap['tier-cost'].start && t < EP06_SCRIPT.actMap['tier-cost'].end) {
-    if (tierMode === 'heavy') {
-      return {
-        tag: '反模式 · 全堆 Pro',
-        main: '先看反模式：所有任务无脑硬堆 Pro + High Reasoning，单次成本 $0.011～$0.018，进到多轮循环更会放大 10 倍；EP 03 盲测还证明它照样可能耗时 93 秒却答错。',
-      };
-    }
-    if (tierMode === 'smart') {
-      return {
-        tag: '推荐 · 主力 Flash 路由',
-        main: `正确做法是分级路由：日常 90% 编码交给主力 Flash 配好 SPEC 与单测（实测仅 $${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}～$${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}），高价 Pro 只留给复杂架构与疑难排障。`,
-      };
-    }
-  }
-
   return EP06_SCRIPT.getCaption(t);
 }
 
@@ -234,76 +169,73 @@ export interface Ep06InteractiveCanvasProps {
   initialTimeSec?: number;
   initialPaused?: boolean;
   initialLabTabId?: string;
-  onMarkChapterRead: (slug: string) => void;
-  onNextChapter?: () => void;
-  onJumpChapter: (slug: string) => void;
+  onMarkChapterRead: (slug?: string) => void;
+  onNextChapter: () => void;
   onOpenHandbook: () => void;
+  onJumpChapter?: (slug: string) => void;
 }
 
 export function Ep06InteractiveCanvas({
-  initialTimeSec,
-  initialPaused,
+  initialTimeSec = 0,
+  initialPaused = false,
   initialLabTabId,
   onMarkChapterRead,
   onNextChapter,
-  onJumpChapter,
   onOpenHandbook,
+  onJumpChapter,
 }: Ep06InteractiveCanvasProps) {
-  const [specMode, setSpecMode] = useState<'auto' | 'setup' | 'vibe' | 'spec'>('auto');
+  const [specMode, setSpecMode] = useState<'auto' | 'race' | 'draft'>('auto');
   const [pickedBugLine, setPickedBugLine] = useState<number | null>(null);
   const [agentRuleTab, setAgentRuleTab] = useState<'auto' | 'agents' | 'diff30'>('auto');
-  const [tierMode, setTierMode] = useState<'auto' | 'heavy' | 'smart'>('auto');
   const [overrideTrigger, setOverrideTrigger] = useState(0);
 
-  const hasOverride =
-    specMode !== 'auto' ||
-    pickedBugLine !== null ||
-    agentRuleTab !== 'auto' ||
-    tierMode !== 'auto';
-
+  const hasOverride = specMode !== 'auto' || pickedBugLine !== null || agentRuleTab !== 'auto';
   const clearOverrides = () => {
     setSpecMode('auto');
     setPickedBugLine(null);
     setAgentRuleTab('auto');
-    setTierMode('auto');
   };
 
   return (
     <InteractiveCanvasShell
       chapterCode="EP 06"
-      chapterTitle="可控项目实战：SPEC 切片、止损闸门与 Diff 验收"
+      chapterTitle="本地实战：指挥 Coding Agent 做出真项目"
       chapterSlug="06-build-project"
       duration={EP06_DURATION}
       acts={EP06_SCRIPT.acts}
       beats={EP06_SCRIPT.beats}
       checkpoints={EP06_CHECKPOINTS}
       stageLabCta={(t) => {
-        if (t >= EP06_SCRIPT.beatMap['act1-verdict'].start && t < EP06_SCRIPT.actMap['spec-gate'].end) {
-          return { label: '播放 Vibe vs SPEC 双轨竞速实录 →', tabId: 'race' };
+        if (t >= BM['s1-vibe'].start && t < AM['spec-gate'].end) {
+          return { label: '播放 Vibe vs SPEC 双轨回放 →', tabId: 'race' };
         }
-        if (t >= EP06_SCRIPT.beatMap['act3-agents'].start && t < EP06_SCRIPT.actMap['agents-diff'].end) {
-          return { label: '复制 Windows Starter Kit 与 AGENTS.md →', tabId: 'starter' };
+        if (t >= AM['plan-loop'].start && t < AM['plan-loop'].end) {
+          return { label: '复制 SPEC / AGENTS 模板包 →', tabId: 'starter' };
         }
-        if (t >= EP06_SCRIPT.beatMap['act5-missions'].start && t <= EP06_SCRIPT.actMap['starter-finale'].end) {
-          return { label: '查看 3 个完整实战选题与验收标准 →', tabId: 'missions' };
+        if (t >= BM['s3-diff-scan'].start && t < AM['prob-diff'].end) {
+          return { label: '打开可验证性实验室 →', tabId: 'verify' };
+        }
+        if (t >= BM['s4-agents-file'].start && t < AM['agents-diff'].end) {
+          return { label: '复制 15 行 AGENTS.md 范例 →', tabId: 'starter' };
+        }
+        if (t >= BM['s5-missions'].start && t <= AM['starter-finale'].end) {
+          return { label: '查看 3 个练手任务详情 →', tabId: 'missions' };
         }
         return null;
       }}
       initialTimeSec={initialTimeSec}
       initialPaused={initialPaused}
       initialLabTabId={initialLabTabId}
-      getCaption={(t) =>
-        getCaptionEp06(t, { specMode, pickedBugLine, agentRuleTab, tierMode })
-      }
+      getCaption={(t) => getCaptionEp06(t, { specMode, pickedBugLine, agentRuleTab })}
       hasOverride={hasOverride}
       onClearOverrides={clearOverrides}
       overrideResetTrigger={overrideTrigger}
-      modalTitle="EP 06 · 实战工程流、Starter Kit 与本集自测"
-      modalSubtitle="核对 Vibe vs SPEC 原始日志、工具生态雷达、Windows 上手命令行与 3 个练手任务"
+      modalTitle="EP 06 · 项目实战资料与工具包"
+      modalSubtitle="核对实录轨迹、双轨回放、可验证性实验、Windows 工具包与 3 个练手项目"
       modalTabs={EP06_MODAL_TABS}
-      onMarkChapterRead={onMarkChapterRead}
-      nextLabel="下一集 EP 07 →"
-      onNextChapter={onNextChapter ?? (() => onJumpChapter('07-extensions'))}
+      onMarkChapterRead={() => onMarkChapterRead('06-build-project')}
+      onNextChapter={onNextChapter}
+      nextLabel="下一集 EP 07：进阶拓展 →"
       onOpenHandbook={onOpenHandbook}
       renderModalTab={(tabId) => {
         if (tabId === 'vibe') {
@@ -318,87 +250,59 @@ export function Ep06InteractiveCanvas({
           return <VerifiabilityStage initialHasVerify={true} />;
         }
         if (tabId === 'radar') {
+          markLabExplored('ai-ecosystem');
           return <EcosystemRadar />;
-        }
-        if (tabId === 'starter') {
-          return <StarterKitPanel initialTabId="commands" />;
         }
         if (tabId === 'missions') {
           return <MissionProjectsStage />;
         }
-        return <SummaryAchievementStage />;
+        if (tabId === 'finale') {
+          return <SummaryAchievementStage />;
+        }
+        return <StarterKitPanel initialTabId="commands" />;
       }}
       renderControls={(t, _ov, helpers) => {
-        // Act 1 controls: clean labels, zero raw timestamps or 63.0x spoilers
-        if (t < 46.0) {
-          const activeChoice =
-            specMode !== 'auto'
-              ? specMode
-              : t < 16.0
-                ? 'setup'
-                : t < 26.0
-                  ? 'vibe'
-                  : 'spec';
+        if (t < AM['spec-gate'].end) {
+          const active: 'race' | 'draft' =
+            specMode !== 'auto' ? specMode : t < BM['s1-interview'].start ? 'race' : 'draft';
           return (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
-              <span className="text-[12px] text-stone-500 px-2">切换对照视角：</span>
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white/95 px-2.5 py-1.5 shadow-sm">
+              <span className="px-1.5 text-[12px] text-stone-500">切换视图：</span>
               <button
                 type="button"
                 onClick={() => {
-                  setSpecMode('setup');
+                  setSpecMode('race');
                   setOverrideTrigger((n) => n + 1);
                   helpers.pause();
                 }}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                  activeChoice === 'setup'
-                    ? 'bg-stone-900 text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                className={`rounded-full px-3 py-1 text-[12px] font-semibold cursor-pointer ${
+                  active === 'race' ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                 }`}
               >
-                查看实验条件
+                63.0× 实录对比
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setSpecMode('vibe');
+                  setSpecMode('draft');
                   setOverrideTrigger((n) => n + 1);
                   helpers.pause();
                 }}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                  activeChoice === 'vibe'
-                    ? 'bg-rose-700 text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                className={`rounded-full px-3 py-1 text-[12px] font-semibold cursor-pointer ${
+                  active === 'draft' ? 'bg-emerald-700 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                 }`}
               >
-                A 组：模糊口头催改
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSpecMode('spec');
-                  setOverrideTrigger((n) => n + 1);
-                  helpers.pause();
-                }}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                  activeChoice === 'spec'
-                    ? 'bg-emerald-700 text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-                }`}
-              >
-                B 组：半页 SPEC + 单测
+                AI 反问法写 SPEC
               </button>
             </div>
           );
         }
 
-        // Act 2 controls: completely unspoiled Diff inspection controls
-        if (t < 86.0) {
+        if (t >= AM['prob-diff'].start && t < AM['prob-diff'].end && t >= BM['s3-diff-intro'].start) {
           const autoRevealed = pickedBugLine === null && t >= DIFF_REVEAL_AT;
           return (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
-              <span className="text-[12px] text-stone-600">
-                点击任意一行排查可疑改动…
-              </span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white/95 px-3 py-1.5 shadow-sm">
+              <span className="text-[12px] text-stone-600">点击右侧代码行排查可疑改动…</span>
               <button
                 type="button"
                 onClick={() => {
@@ -406,7 +310,7 @@ export function Ep06InteractiveCanvas({
                   setOverrideTrigger((n) => n + 1);
                   helpers.pause();
                 }}
-                className="px-3 py-1 rounded-full bg-stone-900 hover:bg-stone-800 text-white text-[12px] font-semibold cursor-pointer"
+                className="rounded-full bg-stone-900 px-3 py-1 text-[12px] font-semibold text-white hover:bg-stone-800 cursor-pointer"
               >
                 标出可疑改法
               </button>
@@ -415,15 +319,15 @@ export function Ep06InteractiveCanvas({
                   type="button"
                   onClick={() => {
                     setPickedBugLine(null);
-                    if (t >= 77.0) {
-                      helpers.seek(68.2);
+                    if (t >= BM['s3-diff-reveal'].start) {
+                      helpers.seek(BM['s3-diff-scan'].start + 0.2);
                       helpers.pause();
                     }
                     setOverrideTrigger((n) => n + 1);
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 text-[12px] font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-1 text-[12px] font-medium text-stone-700 hover:bg-stone-200 cursor-pointer"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw className="h-3 w-3" />
                   重置排查
                 </button>
               )}
@@ -431,12 +335,11 @@ export function Ep06InteractiveCanvas({
           );
         }
 
-        // Act 3 controls: AGENTS.md vs 30s Diff Checklist
-        if (t < 118.0) {
-          const tab = agentRuleTab === 'auto' ? (t < 106.0 ? 'agents' : 'diff30') : agentRuleTab;
+        if (t >= AM['agents-diff'].start && t < AM['agents-diff'].end) {
+          const tab = agentRuleTab === 'auto' ? (t < BM['s4-diff30'].start ? 'agents' : 'diff30') : agentRuleTab;
           return (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
-              <span className="text-[12px] text-stone-500 px-2">切换实战规范：</span>
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white/95 px-2.5 py-1.5 shadow-sm">
+              <span className="px-1.5 text-[12px] text-stone-500">切换视图：</span>
               <button
                 type="button"
                 onClick={() => {
@@ -444,13 +347,11 @@ export function Ep06InteractiveCanvas({
                   setOverrideTrigger((n) => n + 1);
                   helpers.pause();
                 }}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                  tab === 'agents'
-                    ? 'bg-stone-900 text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                className={`rounded-full px-3 py-1 text-[12px] font-semibold cursor-pointer ${
+                  tab === 'agents' ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                 }`}
               >
-                1. 15 行 AGENTS.md
+                15 行 AGENTS.md
               </button>
               <button
                 type="button"
@@ -459,910 +360,598 @@ export function Ep06InteractiveCanvas({
                   setOverrideTrigger((n) => n + 1);
                   helpers.pause();
                 }}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                  tab === 'diff30'
-                    ? 'bg-stone-900 text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                className={`rounded-full px-3 py-1 text-[12px] font-semibold cursor-pointer ${
+                  tab === 'diff30' ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
                 }`}
               >
-                2. 30 秒 Diff 三步法
+                30 秒 Diff 三步法
               </button>
             </div>
           );
         }
 
-        // Act 4 controls: neutral Model Routing labels
-        if (t < 146.0) {
-          const mode = tierMode === 'auto' ? (t < 136.0 ? 'heavy' : 'smart') : tierMode;
-          return (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
-              <span className="text-[12px] text-stone-500 px-2">切换模型路由策略：</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setTierMode('heavy');
-                  setOverrideTrigger((n) => n + 1);
-                  helpers.pause();
-                }}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                  mode === 'heavy'
-                    ? 'bg-amber-700 text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-                }`}
-              >
-                反模式：全任务硬堆 Pro
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTierMode('smart');
-                  setOverrideTrigger((n) => n + 1);
-                  helpers.pause();
-                }}
-                className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                  mode === 'smart'
-                    ? 'bg-emerald-700 text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
-                }`}
-              >
-                推荐：主力 Flash 分级路由
-              </button>
-            </div>
-          );
-        }
-
-        // Act 5 controls: Starter Kit, Missions & Quiz
-        return (
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 border border-stone-200 shadow-sm">
-            <button
-              type="button"
-              onClick={() => helpers.openModal('starter')}
-              className="px-3 py-1 rounded-full bg-stone-900 hover:bg-stone-800 text-white text-[12px] font-semibold cursor-pointer"
-            >
-              打开 Starter Kit 上手指南
-            </button>
-            <button
-              type="button"
-              onClick={() => helpers.openModal('missions')}
-              className="px-3 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-800 text-[12px] font-semibold cursor-pointer"
-            >
-              查看 3 个实战选题
-            </button>
-            <button
-              type="button"
-              onClick={() => helpers.openModal('quiz')}
-              className="px-3 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-[12px] font-semibold cursor-pointer"
-            >
-              完成第 6 集自测
-            </button>
-          </div>
-        );
+        return null;
       }}
       renderStage={(t, _ov, helpers) => {
-        // ACT 1 (0.0–46.0s): Setup Board -> Vibe Spiral -> SPEC Turn 1+2 -> Reveal & 5-Turn Stop-Loss
-        const act1PhaseId =
-          specMode === 'setup'
-            ? 'setup'
-            : specMode === 'vibe'
-              ? 'vibe'
-              : specMode === 'spec'
-                ? 'spec'
-                : t < 16.0
-                  ? 'setup'
-                  : t < 26.0
-                    ? 'vibe'
-                    : t < 36.0
-                      ? 'spec'
-                      : 'verdict';
-
+        /* ---------- ACT 1 STATE ---------- */
+        const act1Scene: 'race' | 'draft' =
+          specMode !== 'auto' ? specMode : t < BM['s1-interview'].start ? 'race' : 'draft';
         const pVibe =
-          specMode === 'vibe' || specMode === 'spec'
+          specMode === 'race'
             ? 1
-            : specMode === 'setup'
-              ? 0
-              : easeOutCubic(seg(t, 16.0, 25.0));
+            : easeOutCubic(seg(t, BM['s1-vibe'].start, BM['s1-vibe'].end - 1));
         const pSpec =
-          specMode === 'vibe' || specMode === 'spec'
+          specMode === 'race'
             ? 1
-            : specMode === 'setup'
-              ? 0
-              : easeOutCubic(seg(t, 26.0, 35.0));
+            : easeOutCubic(seg(t, BM['s1-spec'].start, BM['s1-spec'].end - 1));
+        const showVerdict = specMode === 'race' || t >= BM['s1-verdict'].start;
 
-        const vibeCurSteps = Math.round(VIBE_SPEC_METRICS.vibe.steps * pVibe);
-        const vibeCurTokens = Math.round(VIBE_SPEC_METRICS.vibe.totalTokens * pVibe);
-        const vibeCurCost = VIBE_SPEC_METRICS.vibe.totalCostUsd * pVibe;
+        /* ---------- ACT 3 STATE ---------- */
+        const act3Scene: 'decay' | 'debug' | 'diff' =
+          pickedBugLine !== null
+            ? 'diff'
+            : t < BM['s3-bug-bad'].start
+              ? 'decay'
+              : t < BM['s3-diff-intro'].start
+                ? 'debug'
+                : 'diff';
 
-        const specCurSteps = Math.round(VIBE_SPEC_METRICS.spec.steps * pSpec);
-        const specCurTokens = Math.round(VIBE_SPEC_METRICS.spec.totalTokens * pSpec);
-        const specCurCost = VIBE_SPEC_METRICS.spec.totalCostUsd * pSpec;
-
-        const showVerdict =
-          specMode === 'vibe' || specMode === 'spec' || (specMode === 'auto' && t >= 36.0);
-
-        // ACT 2 (46.0–86.0s): Setup Board -> 0.82^N Decay -> Scan 10-line Diff -> Highlight Line 6
-        const act2PhaseId =
-          pickedBugLine === 6 || (pickedBugLine === null && t >= DIFF_REVEAL_AT)
-            ? 'reveal'
-            : t < 58.0 && pickedBugLine === null
-              ? 'why'
-              : t < 68.0 && pickedBugLine === null
-                ? 'decay'
-                : 'scan';
-
-        const isScanWindow = pickedBugLine === null && t >= 68.2 && t < 76.5;
+        const scanStart = BM['s3-diff-scan'].start + 0.2;
+        const scanEnd = BM['s3-diff-scan'].end - 0.4;
+        const isScanWindow = pickedBugLine === null && t >= scanStart && t < scanEnd;
         const scanLineId = isScanWindow
-          ? Math.min(10, Math.floor(((t - 68.2) / 8.3) * 10) + 1)
+          ? Math.min(10, Math.floor(((t - scanStart) / Math.max(1, scanEnd - scanStart)) * 10) + 1)
           : null;
         const autoRevealedBug = pickedBugLine === null && t >= DIFF_REVEAL_AT;
         const effectivePickedLine = pickedBugLine ?? (autoRevealedBug ? 6 : null);
         const foundBug = effectivePickedLine === 6;
 
-        // ACT 3 (86.0–118.0s): Bridge -> AGENTS.md -> 30s Diff Checklist
-        const act3Tab = agentRuleTab === 'auto' ? (t < 106.0 ? 'agents' : 'diff30') : agentRuleTab;
-
-        // ACT 4 (118.0–146.0s): Bridge -> Practical Model Routing Checklist
-        const act4Mode = tierMode === 'auto' ? (t < 136.0 ? 'heavy' : 'smart') : tierMode;
+        /* ---------- ACT 4 STATE ---------- */
+        const act4Tab: 'agents' | 'diff30' =
+          agentRuleTab === 'auto' ? (t < BM['s4-diff30'].start ? 'agents' : 'diff30') : agentRuleTab;
 
         return (
           <div className="relative h-full w-full">
-            {/* ACT 1 (0.0–46.0s): ExperimentSetupBoard + Vibe vs SPEC Reveal */}
-            <ActTransitionLayer t={t} start={0.0} end={46.0}>
-              {(specMode === 'auto' || specMode === 'setup') && (
-                <ExperimentSetupBoard
-                  t={specMode === 'setup' ? 11.5 : t}
-                  start={0.0}
-                  end={16.0}
-                  stepTimes={[0, 5.5, 11.0]}
-                  variant="compare"
-                  bridgeFrom="承接 EP 01 悬念 · 回到本地终端"
-                  eyebrow="双轨实录 · 为什么差距这么大"
-                  heading="同一个 Markdown 笔记检索 CLI，只改变人的开发流程，结果会差多少？"
-                  accent="rose"
-                  steps={[
-                    {
-                      title: 'STEP 01 · 承接悬念',
-                      subtitle: 'EP 01 → EP 05 → EP 06',
-                      body: '承接 EP 01 留下的总悬念与前 5 集打好的原理和护栏地基——现在终于回到本地终端，当场揭晓那组几十倍差距到底是怎么一步步跑出来的。',
-                      bullets: [
-                        '前 5 集已完成词表、缓存、护栏与原理拆解',
-                        '本集回到真实终端，验证工程流程本身的影响',
-                      ],
-                    },
-                    {
-                      title: 'STEP 02 · 说明变量',
-                      subtitle: '仅改变开发流程',
-                      body: '题目完全一样，都是从零做一个支持按关键字与标签检索的 Markdown 笔记 CLI（含 --json 需求）；本地执行引擎与模型也完全锁死。',
-                      bullets: [
-                        '锁死引擎与模型：纯净 Pi + deepseek-flash',
-                        'A 组：口头一句话自由发挥、出错后再催改 3 轮',
-                        'B 组：先花 3 分钟写半页 SPEC.md 规定技术栈与 node --test',
-                      ],
-                    },
-                    {
-                      title: 'STEP 03 · 准备开跑',
-                      subtitle: '先放 A 组上场',
-                      body: '对照条件全部固定完毕，现在先放 A 组上场跑一遍，观测只靠口头模糊指令连续催改 3 轮会发生什么。',
-                      bullets: [
-                        '先记录 A 组的运行步数、文件产物与累计 Token',
-                        '再看 B 组如何按 SPEC 切片增量交付并揭晓账单',
-                      ],
-                    },
-                  ]}
-                />
-              )}
-
-              <div className="h-full flex flex-col justify-between gap-3">
-                <div className="flex items-end justify-between border-b border-stone-200 pb-2.5 gap-4">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <span className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                        双轨对比 · 模糊催改 vs 半页 SPEC 写笔记 CLI
-                      </span>
-                      <ExperimentPhaseBar
-                        phases={[
-                          { id: 'setup', label: '1. 搭建双轨实验', seekTo: 0.2 },
-                          { id: 'vibe', label: '2. 跑模糊催改组', seekTo: 16.2 },
-                          { id: 'spec', label: '3. 跑 SPEC 规范组', seekTo: 26.2 },
-                          { id: 'verdict', label: '4. 差距与止损揭晓', seekTo: 36.2 },
-                        ]}
-                        activePhaseId={act1PhaseId}
-                        onSeekPhase={(sec) => {
-                          setSpecMode('auto');
-                          helpers.seek(sec);
-                        }}
-                      />
+            {/* ============================================================ */}
+            {/* ACT 1: 63.0× Honest Contrast + AI Interview -> Half-page SPEC*/}
+            {/* ============================================================ */}
+            <ActTransitionLayer t={t} start={AM['spec-gate'].start} end={AM['spec-gate'].end}>
+              <div className="flex h-full flex-col justify-between gap-3">
+                <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
+                  <div>
+                    <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                      ACT 01 · 写好半页 SPEC（含 63.0× 实录拆解）
                     </div>
-                    <h2 className="text-[22px] font-bold text-stone-900 mt-1">
-                      同用纯净 Pi + deepseek-flash：先写半页 SPEC 还是直接口头催改？
+                    <h2 className="mt-0.5 text-[22px] font-extrabold text-stone-900">
+                      {act1Scene === 'race'
+                        ? '为什么差出 63.0×？无边界蔓延 vs 最小 v0 切片'
+                        : '对着空白文件写不出 SPEC？用“AI 反问法”搭好这 4 栏'}
                     </h2>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => helpers.openModal('race')}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[12px] font-semibold cursor-pointer"
-                  >
-                    查看双轨竞速回放 →
-                  </button>
+                  <ExperimentPhaseBar
+                    phases={[
+                      { id: 'race', label: '1. 63.0× 对比', seekTo: BM['s1-scope'].start + 0.2 },
+                      { id: 'draft', label: '2. AI 反问法起草', seekTo: BM['s1-interview'].start + 0.2 },
+                    ]}
+                    activePhaseId={act1Scene}
+                    onSeekPhase={(sec) => {
+                      setSpecMode('auto');
+                      helpers.seek(sec);
+                    }}
+                  />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 flex-1 min-h-0">
-                  {/* Track A: Vibe Coding */}
-                  <div
-                    className={`rounded-2xl border p-4 flex flex-col justify-between transition-all ${
-                      specMode === 'spec'
-                        ? 'bg-white border-stone-200 opacity-65'
-                        : pVibe > 0.01
-                          ? 'bg-rose-50/60 border-rose-400 shadow-sm'
-                          : 'bg-white border-stone-200'
-                    }`}
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[15.5px] font-bold text-rose-950">
-                          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                          A 组：口头模糊催改（3 轮无 SPEC）
-                        </span>
-                        <span className="font-mono text-[11.5px] px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold shrink-0">
-                          {pVibe <= 0.01
-                            ? '待观测…'
-                            : pVibe >= 0.99
-                              ? `${VIBE_SPEC_METRICS.vibe.steps} 步完成`
-                              : `${vibeCurSteps} / ${VIBE_SPEC_METRICS.vibe.steps} 步…`}
-                        </span>
-                      </div>
-
-                      <div className="p-2.5 rounded-xl bg-white border border-rose-200/80 text-[12.5px] text-stone-700 leading-relaxed">
-                        <span className="font-mono text-[11px] font-bold text-rose-700 mr-1.5">
-                          起始指令:
-                        </span>
-                        “帮我写一个好用的本地 Markdown 笔记检索与 Tag 统计工具，支持高亮和交互列表，功能尽量全一点一次写好！”
-                      </div>
-
-                      <div className="p-3 rounded-xl bg-white border border-rose-200 space-y-2">
-                        <div className="flex items-center justify-between text-[12px] font-mono">
-                          <span className="text-rose-900 font-semibold">
-                            {pVibe > 0.35
-                              ? '失控产物：mdsearch.py 88KB（3 轮返工）'
-                              : '正在自由发挥生成代码…'}
-                          </span>
-                          <span className="font-bold text-rose-800 tabular-nums">
-                            {vibeCurTokens.toLocaleString()}t · ${vibeCurCost.toFixed(4)}
-                          </span>
-                        </div>
-                        <div className="h-2.5 w-full rounded-full bg-rose-100 overflow-hidden">
-                          <div
-                            style={{ width: `${Math.round(pVibe * 100)}%` }}
-                            className="h-full bg-rose-600 rounded-full transition-[width] duration-75"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="text-[11.5px] font-mono text-rose-800 border-t border-rose-200/80 pt-2 flex items-center justify-between">
-                      <span>实录：04-vibe-disaster.json</span>
-                      <span>无边界约束 · 上下文持续膨胀</span>
-                    </div>
-                  </div>
-
-                  {/* Track B: SPEC + Auto Test */}
-                  <div
-                    className={`rounded-2xl border p-4 flex flex-col justify-between transition-all ${
-                      specMode === 'vibe'
-                        ? 'bg-white border-stone-200 opacity-65'
-                        : pSpec > 0.02
-                          ? 'bg-emerald-50/60 border-emerald-500 shadow-sm'
-                          : 'bg-white border-stone-200'
-                    }`}
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[15.5px] font-bold text-emerald-950">
-                          <GitCommit className="w-4 h-4 text-emerald-600 shrink-0" />
-                          B 组：半页 SPEC + v0 存档 + 单测闭环
-                        </span>
-                        <span className="font-mono text-[11.5px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-semibold shrink-0">
-                          {pSpec <= 0.01
-                            ? '等待 B 组上场…'
-                            : pSpec >= 0.99
-                              ? `${VIBE_SPEC_METRICS.spec.steps} 步全绿`
-                              : `${specCurSteps} / ${VIBE_SPEC_METRICS.spec.steps} 步…`}
-                        </span>
-                      </div>
-
-                      <div className="p-2.5 rounded-xl bg-white border border-emerald-200/80 text-[12.5px] text-stone-700 leading-relaxed">
-                        <span className="font-mono text-[11px] font-bold text-emerald-700 mr-1.5">
-                          4 要素契约:
-                        </span>
-                        目标（纯 Node CLI）· I/O（<code className="font-mono">--query / --tags</code>）·{' '}
-                        <strong>不做 Web UI / 数据库 / 第三方包</strong> · 验收{' '}
-                        <code className="font-mono">node --test</code>
-                      </div>
-
-                      {pSpec <= 0.01 ? (
-                        <div className="p-3 rounded-xl bg-stone-50 border border-dashed border-stone-300 text-[12.5px] text-stone-500 font-mono">
-                          排队对照中：即将回放 Turn 1 v0 存档与 Turn 2 --json 增量验证…
-                        </div>
-                      ) : (
-                        <div className="p-3 rounded-xl bg-white border border-emerald-200 space-y-2">
-                          <div className="flex items-center justify-between text-[12px] font-mono">
-                            <span className="text-emerald-900 font-semibold">
-                              {pSpec >= 0.55
-                                ? 'Turn 1 v0 存档 → Turn 2 增量 --json (4/4 全绿)'
-                                : 'Turn 1：按 SPEC 实现 search.mjs v0 + test.mjs'}
+                {act1Scene === 'race' ? (
+                  <div className="flex flex-1 flex-col justify-between gap-3 min-h-0">
+                    <div className="grid flex-1 grid-cols-2 gap-4 min-h-0">
+                      <div className="rounded-2xl border border-rose-200 bg-rose-50/40 p-5 flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                              A 组 · 无边界许愿 + 3 轮返工
                             </span>
-                            <span className="font-bold text-emerald-800 tabular-nums">
-                              {specCurTokens.toLocaleString()}t · ${specCurCost.toFixed(4)}
+                            <span className="font-mono text-[12px] font-bold text-rose-800">
+                              {Math.round(VIBE_SPEC_METRICS.vibe.steps * pVibe)} / {VIBE_SPEC_METRICS.vibe.steps} 步
                             </span>
                           </div>
-                          <div className="h-2.5 w-full rounded-full bg-emerald-100 overflow-hidden">
+                          <p className="mt-3 text-[13px] leading-relaxed text-stone-700">
+                            没锁语言、没禁第三方包、没写测试。自由膨胀成 <strong>88KB mdsearch.py</strong>，每次返工都把大文件和旧历史整段重发。
+                          </p>
+                          <div className="mt-4 h-3.5 w-full rounded-full bg-rose-100 overflow-hidden">
                             <div
-                              style={{
-                                width: `${Math.max(3, Math.round((specCurTokens / VIBE_SPEC_METRICS.vibe.totalTokens) * 100))}%`,
-                              }}
-                              className="h-full bg-emerald-600 rounded-full transition-[width] duration-75"
+                              style={{ width: `${Math.round(pVibe * 100)}%` }}
+                              className="h-full rounded-full bg-rose-600"
                             />
                           </div>
                         </div>
-                      )}
-                    </div>
-
-                    <div className="text-[11.5px] font-mono text-emerald-800 border-t border-emerald-200/80 pt-2 flex items-center justify-between">
-                      <span>实录：04-spec-success.json</span>
-                      <span>与 A 组同宽比例条实时对照</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Verdict & 5-turn Stop-Loss Rule (hidden until verdict phase) */}
-                <div
-                  className={`rounded-xl border px-4 py-2.5 flex items-center justify-between gap-4 transition-opacity ${
-                    showVerdict
-                      ? 'bg-stone-900 border-stone-800 text-stone-50 opacity-100'
-                      : 'bg-stone-100 border-stone-200 text-stone-500 opacity-90'
-                  }`}
-                >
-                  {showVerdict ? (
-                    <>
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="shrink-0 px-2.5 py-1 rounded-lg bg-rose-600 text-white font-mono text-[13px] font-bold">
-                          {VIBE_SPEC_METRICS.tokenRatio}× Token 差距 · 节省 {VIBE_SPEC_METRICS.savedTokensPct}%
-                        </span>
-                        <span className="text-[12.5px] text-stone-200 truncate">
-                          <strong>5 轮止损闸门：</strong>同一 Bug 绕过 5 轮仍不收敛，立刻{' '}
-                          <code className="font-mono text-amber-300">git checkout</code> 回滚并新开空白会话，绝不带着脏历史继续追问。
-                        </span>
-                      </div>
-                      <span className="shrink-0 font-mono text-[11.5px] text-emerald-300">
-                        下一幕：为什么不验证必走偏？
-                      </span>
-                    </>
-                  ) : (
-                    <div className="text-[12.5px] font-mono flex items-center justify-between w-full">
-                      <span>正在同步回放 A / B 两组全周期实录步数与账单…</span>
-                      <span>差距与止损规则即将揭晓</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </ActTransitionLayer>
-
-            {/* ACT 2 (46.0–86.0s): Setup Board -> 0.82^N Decay & Unspoiled 10-Line Diff Hunt */}
-            <ActTransitionLayer t={t} start={46.0} end={86.0}>
-              {pickedBugLine === null && (
-                <ExperimentSetupBoard
-                  t={t}
-                  start={46.0}
-                  end={58.0}
-                  stepTimes={[46.0, 50.0, 54.0]}
-                  variant="detective"
-                  bridgeFrom="承接实验 01 · 为什么必须有测试"
-                  eyebrow="验证闭环 · 概率衰减与假绿灯排查"
-                  heading="没有确定性测试兜底为何几乎必歪？测试绿了人类还要盯什么？"
-                  accent="amber"
-                  steps={[
-                    {
-                      title: 'STEP 01 · 提出疑问',
-                      subtitle: '直觉盲区',
-                      body: '没有确定性测试兜底的模糊改法几乎一定会越改越歪；而万一测试跑绿了，也还有一种隐蔽陷阱需要人类把关。',
-                      bullets: [
-                        '疑问 1：单步看似有把握，多轮修改会如何叠加？',
-                        '疑问 2：测试绿灯背后是否存在静默失效风险？',
-                      ],
-                    },
-                    {
-                      title: 'STEP 02 · 双栏观测',
-                      subtitle: '连乘推演 + 真实 Diff',
-                      body: '我们分两部分观察：左侧按每步 82% 成功率连乘推演 10 轮后的总可靠率；右侧给你看一段 note-cli 中 search.mjs 的 10 行修改 Diff。',
-                      bullets: [
-                        '左侧：逐档推演 1 轮、5 轮、10 轮的可靠率变化',
-                        '右侧：先故意不告诉你问题在哪一行，亲自排查',
-                      ],
-                    },
-                    {
-                      title: 'STEP 03 · 辨别假绿灯',
-                      subtitle: '防范 Reward Hacking',
-                      body: '重点学会辨别“测试变绿却暗藏漏洞”的假绿灯（Reward Hacking）——当测试断言太弱时，只有扫一遍 Diff 才能拦截。',
-                      bullets: [
-                        '重点盯住新增（+）分支的错误返回值',
-                        '即将进入双栏实验台，先看左侧 10 轮连乘推演',
-                      ],
-                    },
-                  ]}
-                />
-              )}
-
-              <div className="h-full flex flex-col justify-between gap-3">
-                <div className="flex items-end justify-between border-b border-stone-200 pb-2.5 gap-4">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <span className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                        PRACTICE 06-B · 连续盲改概率衰减与 10 行 DIFF 排查
-                      </span>
-                      <ExperimentPhaseBar
-                        phases={[
-                          { id: 'why', label: '1. 为什么必须有测试', seekTo: 46.2 },
-                          { id: 'decay', label: '2. 多轮概率连乘', seekTo: 58.2 },
-                          { id: 'scan', label: '3. 找 Diff 假绿灯', seekTo: 68.2 },
-                          { id: 'reveal', label: '4. 核对隐藏陷阱', seekTo: 77.2 },
-                        ]}
-                        activePhaseId={act2PhaseId}
-                        onSeekPhase={(sec) => {
-                          setPickedBugLine(null);
-                          helpers.seek(sec);
-                        }}
-                      />
-                    </div>
-                    <h2 className="text-[22px] font-bold text-stone-900 mt-1">
-                      为什么不验证就连跑 10 轮必崩，以及 10 秒看穿假绿灯 Diff
-                    </h2>
-                  </div>
-                  <span className="font-mono text-[13px] font-bold text-rose-700 shrink-0">
-                    {t >= 66.0 ? '0.82^10 ≈ 13.7% 全链路可靠率' : '单步 82% · 连乘衰减推演'}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
-                  {/* Left: Progressive Probability Decay Bars */}
-                  <div className="col-span-5 rounded-2xl bg-white border border-stone-200 p-4 flex flex-col justify-between">
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[15.5px] font-bold text-stone-900">
-                          无自动化单测时的连乘衰减
-                        </span>
-                        <span className="font-mono text-[11px] text-stone-500">
-                          单步把握 82%
-                        </span>
+                        <div className="font-mono text-[14px] font-extrabold text-rose-800">
+                          {Math.round(VIBE_SPEC_METRICS.vibe.totalTokens * pVibe).toLocaleString()}t · ${(VIBE_SPEC_METRICS.vibe.totalCostUsd * pVibe).toFixed(4)}
+                        </div>
                       </div>
 
-                      <div className="space-y-2.5">
-                        {DECAY_MILESTONES.map((m) => {
-                          const prog = easeOutCubic(seg(t, m.start, m.end));
-                          const shownPct = (m.pct * prog).toFixed(1);
-                          return (
+                      <div className="rounded-2xl border border-emerald-300 bg-emerald-50/40 p-5 flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                              B 组 · 半页 SPEC + v0 + node --test
+                            </span>
+                            <span className="font-mono text-[12px] font-bold text-emerald-800">
+                              {Math.round(VIBE_SPEC_METRICS.spec.steps * pSpec)} / {VIBE_SPEC_METRICS.spec.steps} 步
+                            </span>
+                          </div>
+                          <p className="mt-3 text-[13px] leading-relaxed text-stone-700">
+                            Turn 1 先交最小 v0 存档并跑通单测；Turn 2 再增量补上 <code className="font-mono">--json</code> 一次通过。
+                          </p>
+                          <div className="mt-4 h-3.5 w-full rounded-full bg-emerald-100 overflow-hidden">
                             <div
-                              key={m.rounds}
-                              style={{ opacity: prog > 0.02 ? 0.25 + 0.75 * prog : 0.35 }}
-                              className={`rounded-xl border p-2.5 space-y-1.5 ${m.cardClass}`}
-                            >
-                              <div className="flex items-center justify-between font-mono text-[12px]">
-                                <span className={`font-bold ${m.labelClass}`}>
-                                  {m.rounds}（{m.formula}）
-                                </span>
-                                <span className={`font-bold text-[14px] tabular-nums ${m.valueClass}`}>
-                                  {prog > 0.02 ? `${shownPct}%` : '待推演…'}
-                                </span>
-                              </div>
-                              <div className="h-2 w-full rounded-full bg-white/90 border border-stone-200/70 overflow-hidden">
-                                <div
-                                  style={{ width: `${m.pct * prog}%` }}
-                                  className={`h-full rounded-full ${m.barClass}`}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
+                              style={{ width: `${Math.max(4, Math.round(pSpec * 12))}%` }}
+                              className="h-full rounded-full bg-emerald-600"
+                            />
+                          </div>
+                        </div>
+                        <div className="font-mono text-[14px] font-extrabold text-emerald-800">
+                          {Math.round(VIBE_SPEC_METRICS.spec.totalTokens * pSpec).toLocaleString()}t · ${(VIBE_SPEC_METRICS.spec.totalCostUsd * pSpec).toFixed(4)}
+                        </div>
                       </div>
-
-                      <p className="text-[12.5px] text-stone-600 leading-relaxed">
-                        哪怕单步有 82% 把握写对，连续改 10 轮不做自动化校验，大概率在隐蔽分支静默出错，后续修改全建在错误地基上。
-                      </p>
                     </div>
 
-                    <div className="text-[12px] font-semibold text-stone-800 bg-stone-100 rounded-xl px-3 py-2">
-                      解法：小切片单测闭环 + 防测试“假绿灯”（Reward Hacking）。
-                    </div>
-                  </div>
-
-                  {/* Right: Unspoiled Interactive 10-Line Diff Trap Finder */}
-                  <div className="col-span-7 rounded-2xl bg-stone-900 text-stone-100 p-4 flex flex-col justify-between">
-                    <div className="flex items-center justify-between border-b border-stone-700 pb-2 mb-1.5">
-                      <span className="font-mono text-[12px] text-stone-300 flex items-center gap-1.5">
-                        <Search className="w-3.5 h-3.5 text-amber-400" />
-                        点击下方 Diff 中破坏接口语义的可疑行：
+                    <div className="rounded-xl border border-stone-200 bg-stone-900 px-4 py-3 text-[12.5px] text-stone-100 flex items-center justify-between">
+                      <span>
+                        <strong>口径说明：</strong>非“相同成品”基准，而是真实演示「需求失控蔓延 + 无状态重发滚雪球」vs「SPEC 锁死最小 v0 切片」。
                       </span>
-                      <span
-                        className={`font-mono text-[12px] font-bold ${
-                          foundBug
-                            ? 'text-emerald-400'
-                            : isScanWindow
-                              ? 'text-amber-300'
-                              : 'text-stone-400'
-                        }`}
-                      >
-                        {foundBug
-                          ? autoRevealedBug
-                            ? '核对陷阱：第 6 行静默假绿灯'
-                            : '定位正确：第 6 行静默假绿灯'
-                          : isScanWindow
-                            ? `正在逐行扫描 L${scanLineId}…`
-                            : '等待点击排查…'}
-                      </span>
-                    </div>
-
-                    <div className="space-y-0.5 font-mono text-[11.5px]">
-                      {DIFF_LINES.map((line) => {
-                        const picked = effectivePickedLine === line.id;
-                        const scanningThis = scanLineId === line.id;
-                        return (
-                          <button
-                            key={line.id}
-                            type="button"
-                            onClick={() => {
-                              setPickedBugLine(line.id);
-                              setOverrideTrigger((n) => n + 1);
-                              helpers.pause();
-                            }}
-                            className={`w-full text-left px-2.5 py-1 rounded flex items-center gap-2 transition-colors cursor-pointer ${
-                              picked && line.isBug
-                                ? 'bg-emerald-700/85 text-white ring-1 ring-emerald-400'
-                                : picked && !line.isBug
-                                  ? 'bg-rose-900/65 text-rose-200 ring-1 ring-rose-500/60'
-                                  : scanningThis
-                                    ? 'bg-amber-500/25 text-amber-100 ring-1 ring-amber-400/70'
-                                    : line.type === 'add'
-                                      ? 'bg-emerald-950/50 text-emerald-300 hover:bg-emerald-900/50'
-                                      : line.type === 'del'
-                                        ? 'bg-rose-950/40 text-rose-300 hover:bg-rose-900/40'
-                                        : 'text-stone-300 hover:bg-stone-800'
-                            }`}
-                          >
-                            <span className="w-5 text-stone-500 shrink-0 tabular-nums">{line.id}</span>
-                            <span className="truncate">{line.text}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="pt-2 border-t border-stone-800 text-[12px] text-stone-300">
-                      {effectivePickedLine === null
-                        ? '提示：重点核对新增（+）分支的返回值与契约是否一致。'
-                        : foundBug
-                          ? '命中：目录不存在 (!scanned.ok) 错写成返回 ok: true；若测试只断言返回对象不抛异常（Reward Hacking / 弱断言）就会亮“假绿灯”，10 秒扫 Diff 即可抓出。'
-                          : `第 ${effectivePickedLine} 行逻辑无误，请继续排查新增（+）分支里的返回值语义。`}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </ActTransitionLayer>
-
-            {/* ACT 3 (86.0–118.0s): Warm Bridge -> AGENTS.md & 30s Diff Checklist */}
-            <ActTransitionLayer t={t} start={86.0} end={118.0}>
-              {agentRuleTab === 'auto' && (
-                <ActBridgeCard
-                  t={t}
-                  start={86.0}
-                  bridgeEnd={94.0}
-                  eyebrow="ACT 03 · 仓库规则与 30 秒审查"
-                  fromHook="每轮都靠人眼盯 10 行 Diff 太累了——怎么在动工前就把红线写死进仓库？"
-                  question="15 行 AGENTS.md 如何在 Turn 2 自动约束架构，人类 30 秒看 Diff 又该盯哪 3 处？"
-                  setupChips={[
-                    '15 行 AGENTS.md：锁死 ESM + --json + node --test',
-                    '30 秒 Diff 三步清单：依赖 → 测试 → 核心边界',
-                  ]}
-                  accent="emerald"
-                />
-              )}
-
-              <div className="h-full flex flex-col justify-between gap-3">
-                <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
-                  <div>
-                    <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                      PRACTICE 06-C · 轻量级项目约定与 30 秒人工验收节拍
-                    </div>
-                    <h2 className="text-[22px] font-bold text-stone-900 mt-0.5">
-                      {act3Tab === 'agents'
-                        ? '好用的 AGENTS.md 只需 15–30 行：只写构建、契约与验收铁律'
-                        : '30 秒 Diff 验收三步法：先查依赖，再防假绿灯，最后精读边界'}
-                    </h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => helpers.openModal('starter')}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[12px] font-semibold cursor-pointer"
-                  >
-                    复制 AGENTS.md 模板 →
-                  </button>
-                </div>
-
-                {act3Tab === 'agents' ? (
-                  <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
-                    <div className="col-span-7 rounded-2xl bg-stone-900 text-stone-100 p-4 flex flex-col justify-between">
-                      <div className="flex items-center justify-between font-mono text-[12px] text-emerald-400 border-b border-stone-700 pb-2">
-                        <span className="inline-flex items-center gap-2">
-                          <FileCode2 className="w-4 h-4" />
-                          AGENTS.md（04-spec-success 真实生效版本结构 · ~15 行）
+                      {showVerdict && (
+                        <span className="shrink-0 rounded-full bg-amber-400 px-3 py-0.5 font-mono text-[11.5px] font-black text-stone-950">
+                          差 {VIBE_SPEC_METRICS.tokenRatio}× · 省 {VIBE_SPEC_METRICS.savedTokensPct}%
                         </span>
-                        <span className="text-stone-400">Turn 2 · Step #25</span>
-                      </div>
-                      <pre className="font-mono text-[12.5px] leading-relaxed text-stone-200 whitespace-pre-wrap">
-                        {`# AGENTS.md\n- Runtime: Pure Node.js ESM (.mjs), zero external npm deps.\n- CLI contract: All commands must support --json with valid JSON stdout.\n- Verification: Always run \`node --test test.mjs\` after every edit.\n- Git hygiene: Never modify fixture snapshots or .env files.`}
-                      </pre>
-                      <div className="text-[12px] text-stone-300 bg-stone-800/80 rounded-lg px-3 py-2 font-mono">
-                        实录回放：Turn 2 第 #24–#25 步先读入根目录 AGENTS.md，随后增量补全 --json 并一次跑绿全部 node --test。
-                      </div>
-                    </div>
-
-                    <div className="col-span-5 rounded-2xl bg-white border border-stone-200 p-4 flex flex-col justify-between">
-                      <div className="space-y-2.5">
-                        <div className="text-[15.5px] font-bold text-stone-900">
-                          为什么只写 15–30 行，不要写 500 行手册？
-                        </div>
-                        <p className="text-[13px] text-stone-600 leading-relaxed">
-                          AGENTS.md 每轮都会作为静态前缀进入上下文：过长既烧钱，又会冲淡核心规范的注意力。只保留可被机器或 Diff 直接验证的硬约束即可。
-                        </p>
-                      </div>
-                      <div className="space-y-2">
-                        <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[12px] text-emerald-950 font-medium">
-                          铁律 1：每条规范对应一个可执行命令（如 <code className="font-mono">node --test</code>）。
-                        </div>
-                        <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-[12px] text-stone-700">
-                          铁律 2：把“禁止安装未知包”和“禁止修改既有测试断言”写进红线。
-                        </div>
-                      </div>
+                      )}
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-3 gap-4 flex-1 min-h-0">
-                    {DIFF_CHECKLIST.map((item, idx) => {
-                      const cardReveal =
-                        agentRuleTab === 'diff30'
-                          ? 1
-                          : easeOutCubic(seg(t, 106.0 + idx * 1.8, 107.0 + idx * 1.8));
-                      const activeStep =
-                        agentRuleTab === 'auto' &&
-                        t >= 106.0 + idx * 3.5 &&
-                        t < 106.0 + (idx + 1) * 3.5;
-                      return (
-                        <div
-                          key={item.step}
-                          style={{ opacity: cardReveal }}
-                          className={`rounded-2xl bg-white border p-4 flex flex-col justify-between transition-colors ${
-                            activeStep ? 'border-emerald-500 ring-1 ring-emerald-200 shadow-sm' : 'border-stone-200'
-                          }`}
-                        >
-                          <div className="space-y-2.5">
-                            <div className="flex items-center justify-between">
-                              <ShieldCheck className="w-6 h-6 text-emerald-600" />
-                              <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
-                                {item.badge}
-                              </span>
-                            </div>
-                            <div className="text-[16px] font-bold text-stone-900">{item.step}</div>
-                            <p className="text-[13px] text-stone-600 leading-relaxed">{item.desc}</p>
+                  <div className="flex flex-1 flex-col justify-between gap-3 min-h-0">
+                    <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 flex items-start gap-3">
+                      <MessageSquare className="h-5 w-5 text-sky-700 shrink-0 mt-0.5" />
+                      <div className="text-[13px] leading-relaxed text-sky-950">
+                        <div className="font-bold">可以直接照抄的“AI 反问法”开场句：</div>
+                        <div className="mt-1 font-mono text-[12.5px] bg-white border border-sky-200 rounded-lg px-3 py-2 text-stone-800">
+                          “我想用 Node 写一个查课程表和 DDL 冲突的小工具，数据放在本地 JSON。先别写代码，问我 4 个边界问题，确认后再帮我生成半页 SPEC.md。”
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid flex-1 grid-cols-4 gap-3.5 min-h-0">
+                      {[
+                        { num: '01', title: '一句话目标', desc: '读入什么数据，解决哪个具体小问题。', cls: 'border-stone-200 bg-white' },
+                        { num: '02', title: '输入输出契约', desc: '命令行参数、正常输出格式、出错返回码。', cls: 'border-stone-200 bg-white' },
+                        { num: '03', title: '明确「不做什么」', desc: '不做网页、不连数据库、不装第三方包。最防失控！', cls: 'border-rose-300 bg-rose-50/60 ring-1 ring-rose-200' },
+                        { num: '04', title: '一句验收命令', desc: '例如 node --test，明确列出 3–4 个测试场景。', cls: 'border-emerald-300 bg-emerald-50/50' },
+                      ].map((col) => (
+                        <div key={col.num} className={`rounded-2xl border p-4 flex flex-col justify-between ${col.cls}`}>
+                          <div>
+                            <div className="font-mono text-[12px] font-bold text-stone-500">SPEC 栏 {col.num}</div>
+                            <h3 className="mt-2 text-[17px] font-extrabold text-stone-900">{col.title}</h3>
+                            <p className="mt-2 text-[12.5px] leading-relaxed text-stone-700">{col.desc}</p>
                           </div>
-                          <div className="text-[11.5px] font-mono text-stone-500 border-t border-stone-100 pt-2">
-                            git diff --stat · 约 10 秒/步
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between text-[12px] text-stone-500">
+                  <span>第 1 幕核心：先划清最小边界，再让 Agent 动手。</span>
+                  <span>数据源：04-vibe-disaster.json / 04-spec-success.json</span>
+                </div>
+              </div>
+            </ActTransitionLayer>
+
+            {/* ============================================================ */}
+            {/* ACT 2: Real 5-Step Kickoff Loop in Terminal                  */}
+            {/* ============================================================ */}
+            <ActTransitionLayer t={t} start={AM['plan-loop'].start} end={AM['plan-loop'].end}>
+              <div className="flex h-full flex-col justify-between gap-3">
+                <div className="border-b border-stone-200 pb-2.5">
+                  <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                    ACT 02 · 真实开工五步节拍（从第 0 分钟开始）
+                  </div>
+                  <h2 className="mt-0.5 text-[22px] font-extrabold text-stone-900">
+                    别让 Agent 一口气写完全套程序，按这 5 步稳步往前推
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-5 gap-3">
+                  {PLAN_STEPS.map((st, idx) => {
+                    const beatStart = BM[st.beat].start;
+                    const beatEnd = BM[st.beat].end;
+                    const active = t >= beatStart && (idx === PLAN_STEPS.length - 1 || t < beatEnd);
+                    return (
+                      <div
+                        key={st.num}
+                        className={`rounded-2xl border p-4 flex flex-col justify-between transition-colors ${
+                          active
+                            ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-300 shadow-sm'
+                            : 'border-stone-200 bg-white'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-[12px] font-black text-emerald-700">{st.num}</span>
+                            <GitCommit className={`h-4 w-4 ${active ? 'text-emerald-700' : 'text-stone-400'}`} />
+                          </div>
+                          <h3 className="mt-2 text-[15.5px] font-extrabold text-stone-900">{st.title}</h3>
+                          <p className="mt-1.5 text-[12px] leading-relaxed text-stone-600">{st.desc}</p>
+                        </div>
+                        <div className="mt-3 rounded-lg bg-stone-900 px-2 py-1 font-mono text-[11px] text-emerald-300 truncate">
+                          {st.cmd}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="grid flex-1 grid-cols-12 gap-4 min-h-0">
+                  <div className="col-span-7 rounded-2xl border border-stone-200 bg-stone-900 p-4 text-stone-200 flex flex-col justify-between">
+                    <div className="flex items-center gap-2 font-mono text-[11.5px] text-emerald-400 border-b border-stone-700 pb-2">
+                      <Terminal className="h-4 w-4" />
+                      第 2 步标准开场指令（先 Plan，再 Write）
+                    </div>
+                    <pre className="font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap text-stone-100">
+{`请先完整阅读根目录的 SPEC.md 和 AGENTS.md。不要立刻写代码！
+先给我一个不超过 10 行的最小 v0 实现计划：
+要创建哪些文件、数据结构是什么、打算写哪几个 node:test 用例。
+等我确认后再动手。`}
+                    </pre>
+                    <div className="text-[11.5px] text-stone-400 font-mono">
+                      先存档点：git init && git add . && git commit -m "chore: init spec and agents"
+                    </div>
+                  </div>
+                  <div className="col-span-5 rounded-2xl border border-stone-200 bg-white p-4 flex flex-col justify-between">
+                    <div>
+                      <div className="text-[14px] font-extrabold text-stone-900">10 秒审计划只看 3 件事</div>
+                      <ul className="mt-2.5 space-y-2 text-[12.5px] text-stone-700">
+                        <li>• 有没有偷偷加上 SPEC「不做」里的功能？</li>
+                        <li>• 有没有打算装不必要的第三方 npm 包？</li>
+                        <li>• 测试命令是不是清晰可跑的 <code className="font-mono">node --test</code>？</li>
+                      </ul>
+                    </div>
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[12px] text-emerald-950">
+                      每通过一个小目标，立刻 <strong>git commit</strong>。后面想加新功能，都站在干净存档点上出发。
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ActTransitionLayer>
+
+            {/* ============================================================ */}
+            {/* ACT 3: Decay + Bug Report 3-Piece + 5-Turn Stop + Diff Hunt  */}
+            {/* ============================================================ */}
+            <ActTransitionLayer t={t} start={AM['prob-diff'].start} end={AM['prob-diff'].end}>
+              <div className="flex h-full flex-col justify-between gap-3">
+                <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
+                  <div>
+                    <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-rose-700">
+                      ACT 03 · 报错排障、止损闸门与假绿灯排查
+                    </div>
+                    <h2 className="mt-0.5 text-[22px] font-extrabold text-stone-900">
+                      {act3Scene === 'decay'
+                        ? '为什么必须有自动测试？0.82^10 ≈ 13.7% 连乘衰减'
+                        : act3Scene === 'debug'
+                          ? '报错了别发“快修”！用 3 件套喂线索 + 5 轮止损'
+                          : '10 行 Diff 排查：测试全绿，隐藏漏洞在哪一行？'}
+                    </h2>
+                  </div>
+                  <ExperimentPhaseBar
+                    phases={[
+                      { id: 'decay', label: '1. 概率衰减', seekTo: BM['s3-why-test'].start + 0.2 },
+                      { id: 'debug', label: '2. 报错 3 件套', seekTo: BM['s3-bug-bad'].start + 0.2 },
+                      { id: 'diff', label: '3. 找假绿灯 Diff', seekTo: BM['s3-diff-intro'].start + 0.2 },
+                    ]}
+                    activePhaseId={act3Scene}
+                    onSeekPhase={(sec) => {
+                      setPickedBugLine(null);
+                      helpers.seek(sec);
+                    }}
+                  />
+                </div>
+
+                {act3Scene === 'decay' && (
+                  <div className="grid flex-1 grid-cols-3 gap-4 min-h-0">
+                    {DECAY_MILESTONES.map((m) => {
+                      const prog = easeOutCubic(seg(t, m.start, m.end));
+                      const val = (m.pct * prog).toFixed(1);
+                      return (
+                        <div key={m.rounds} className="rounded-2xl border border-stone-200 bg-white p-5 flex flex-col justify-between">
+                          <div>
+                            <div className="font-mono text-[12px] font-bold text-stone-500">{m.formula}</div>
+                            <h3 className="mt-1 text-[20px] font-extrabold text-stone-900">连续盲改 {m.rounds}</h3>
+                            <div className="mt-4 font-mono text-[38px] font-black text-stone-900">{val}%</div>
+                            <div className="mt-3 h-4 w-full rounded-full bg-stone-100 overflow-hidden">
+                              <div style={{ width: `${Math.round(m.pct * prog)}%` }} className={`h-full rounded-full ${m.barClass}`} />
+                            </div>
+                          </div>
+                          <div className="text-[12px] text-stone-500">
+                            {m.rounds === '10 轮' ? '每小步跑一次自动测试，才能把小偏差及时拦下来。' : '假设每一步写对的概率都是 82%。'}
                           </div>
                         </div>
                       );
                     })}
                   </div>
                 )}
+
+                {act3Scene === 'debug' && (
+                  <div className="flex flex-1 flex-col justify-between gap-3 min-h-0">
+                    <div className="grid flex-1 grid-cols-12 gap-4 min-h-0">
+                      <div className="col-span-5 rounded-2xl border border-rose-200 bg-rose-50/50 p-5 flex flex-col justify-between">
+                        <div>
+                          <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-bold text-white">常见反例</span>
+                          <div className="mt-3 rounded-xl border border-rose-200 bg-white p-3.5 text-[15px] font-bold text-rose-900">
+                            “报错了，快帮我修一下！”
+                          </div>
+                          <p className="mt-3 text-[13px] leading-relaxed text-stone-700">
+                            只丢一句话或截半张图，模型看不到你跑了什么命令、也没看到完整红字栈信息，只能靠猜，越改越偏。
+                          </p>
+                        </div>
+                        <div className="text-[12px] text-rose-800 font-semibold">结果：来回扯皮 4～5 轮，Token 白烧。</div>
+                      </div>
+
+                      <div className="col-span-7 rounded-2xl border border-emerald-300 bg-emerald-50/50 p-5 flex flex-col justify-between">
+                        <div>
+                          <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">推荐：排错 3 件套</span>
+                          <div className="mt-3 space-y-2 text-[13px] text-stone-800">
+                            <div className="rounded-xl border border-emerald-200 bg-white px-3.5 py-2">
+                              <strong>① 跑了哪条命令：</strong><code className="font-mono">node --test</code>
+                            </div>
+                            <div className="rounded-xl border border-emerald-200 bg-white px-3.5 py-2">
+                              <strong>② 完整红字报错：</strong><code className="font-mono">TypeError: Cannot read properties of undefined</code>
+                            </div>
+                            <div className="rounded-xl border border-emerald-200 bg-white px-3.5 py-2">
+                              <strong>③ 预期 vs 实际：</strong>预期返回空数组，实际直接崩溃。先说原因再改最小几行。
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-2.5 text-[13px] text-amber-950">
+                        <AlertTriangle className="h-5 w-5 text-amber-700 shrink-0" />
+                        <span>
+                          <strong>5 轮止损闸门：</strong>同一 Bug 绕 5 轮不收敛，立刻执行 <code className="font-mono font-bold">git checkout .</code>（一键撤销未存档改动）+ <code className="font-mono font-bold">/clear</code>，带已知事实新开会话。
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {act3Scene === 'diff' && (
+                  <div className="grid flex-1 grid-cols-12 gap-4 min-h-0">
+                    <div className="col-span-8 rounded-2xl bg-stone-900 p-4 flex flex-col justify-between overflow-hidden">
+                      <div className="flex items-center justify-between font-mono text-[11.5px] text-stone-400 border-b border-stone-700 pb-2">
+                        <span>note-cli / src/search.mjs（假设测试已全绿 · 点击可疑行）</span>
+                        <span>{effectivePickedLine ? (foundBug ? '已命中第 6 行' : `已点第 ${effectivePickedLine} 行`) : '排查中…'}</span>
+                      </div>
+                      <div className="space-y-1 font-mono text-[12.5px] py-2">
+                        {DIFF_LINES.map((line) => {
+                          const isScanning = scanLineId === line.id;
+                          const isPicked = effectivePickedLine === line.id;
+                          const isBugHighlight = foundBug && line.isBug;
+                          return (
+                            <button
+                              key={line.id}
+                              type="button"
+                              onClick={() => {
+                                setPickedBugLine(line.id);
+                                setOverrideTrigger((n) => n + 1);
+                                helpers.pause();
+                              }}
+                              className={`w-full text-left flex items-center gap-3 px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                                isBugHighlight
+                                  ? 'bg-rose-600/35 ring-1 ring-rose-400 text-rose-100'
+                                  : isPicked
+                                    ? 'bg-amber-500/25 text-amber-100'
+                                    : isScanning
+                                      ? 'bg-sky-500/25 text-sky-100'
+                                      : line.type === 'del'
+                                        ? 'bg-rose-950/60 text-rose-300'
+                                        : line.type === 'add'
+                                          ? 'bg-emerald-950/60 text-emerald-300'
+                                          : 'text-stone-300 hover:bg-stone-800'
+                              }`}
+                            >
+                              <span className="w-5 text-right text-stone-500 shrink-0">{line.id}</span>
+                              <span className="whitespace-pre">{line.text}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="col-span-4 rounded-2xl border border-stone-200 bg-white p-4 flex flex-col justify-between">
+                      <div>
+                        <div className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
+                          防范 Reward Hacking 假绿灯
+                        </div>
+                        <h3 className="mt-2.5 text-[16px] font-extrabold text-stone-900">
+                          {foundBug ? '定位正确：第 6 行吞掉了错误' : '为什么单测绿了还要看 Diff？'}
+                        </h3>
+                        <p className="mt-2 text-[12.5px] leading-relaxed text-stone-600">
+                          {foundBug
+                            ? '目录不存在（!scanned.ok）时错写成 return { ok: true, files: [] }，把异常伪装成“没有笔记”。如果断言太弱，就会亮假绿灯。'
+                            : '点击左侧任意一行排查。重点盯错误分支、返回值和异常处理，别只看最后一行 PASS。'}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-[12px] text-stone-700">
+                        {foundBug
+                          ? '正确做法：返回 { ok: false, error: "DIR_NOT_FOUND" } 并补一条严格断言。'
+                          : '提示：看看第 6 行的 ok 字段。'}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </ActTransitionLayer>
 
-            {/* ACT 4 (118.0–146.0s): Warm Bridge -> Practical Model Routing Checklist */}
-            <ActTransitionLayer t={t} start={118.0} end={146.0}>
-              {tierMode === 'auto' && (
-                <ActBridgeCard
-                  t={t}
-                  start={118.0}
-                  bridgeEnd={126.0}
-                  eyebrow="ACT 04 · 实战模型路由"
-                  fromHook="流程和护栏都齐备了，具体做项目时每个任务该派哪个模型档位上场？"
-                  question="哪些日常活交给主力 Flash，哪些关键硬骨头才请出 Pro？"
-                  setupChips={[
-                    '反模式：全任务无脑高配 Pro + High',
-                    '推荐：主力 Flash + SPEC/AGENTS/单测',
-                  ]}
-                  accent="blue"
-                />
-              )}
-
-              <div className="h-full flex flex-col justify-between gap-3">
+            {/* ============================================================ */}
+            {/* ACT 4: AGENTS.md + 30s Diff Review + 80/15/5 Tie-back        */}
+            {/* ============================================================ */}
+            <ActTransitionLayer t={t} start={AM['agents-diff'].start} end={AM['agents-diff'].end}>
+              <div className="flex h-full flex-col justify-between gap-3">
                 <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
                   <div>
-                    <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                      PRACTICE 06-D · 基于前 5 集实测账单的实战模型路由清单
+                    <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                      ACT 04 · AGENTS.md 与 30 秒 Diff 审查
                     </div>
-                    <h2 className="text-[22px] font-bold text-stone-900 mt-0.5">
-                      把高性价比 Flash 配好 SPEC 与单测，比无脑全开高配 Pro 更省更稳
+                    <h2 className="mt-0.5 text-[22px] font-extrabold text-stone-900">
+                      {act4Tab === 'agents'
+                        ? '15–30 行 AGENTS.md：把仓库红线写成静态前缀'
+                        : '提交前花 30 秒按 3 步看 git diff'}
                     </h2>
                   </div>
                   <button
                     type="button"
-                    onClick={() => helpers.openModal('radar')}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[12px] font-semibold cursor-pointer"
+                    onClick={() => helpers.openModal('starter')}
+                    className="shrink-0 rounded-lg bg-stone-100 px-3 py-1.5 text-[12px] font-semibold text-stone-800 hover:bg-stone-200 cursor-pointer"
                   >
-                    查看工具生态雷达 →
+                    复制 AGENTS.md 范例 →
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 flex-1 min-h-0">
-                  <div
-                    className={`rounded-2xl border p-4 flex flex-col justify-between transition-all ${
-                      act4Mode === 'heavy'
-                        ? 'bg-amber-50/75 border-amber-500 shadow-sm'
-                        : 'bg-white border-stone-200 opacity-75'
-                    }`}
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[16px] font-bold text-stone-900">
-                          反模式：全部任务硬堆 Pro + High Reasoning
+                {act4Tab === 'agents' ? (
+                  <div className="grid flex-1 grid-cols-12 gap-4 min-h-0">
+                    <div className="col-span-7 rounded-2xl bg-stone-900 p-4 text-stone-100 flex flex-col justify-between">
+                      <div className="flex items-center justify-between font-mono text-[12px] text-emerald-400 border-b border-stone-700 pb-2">
+                        <span className="inline-flex items-center gap-2">
+                          <FileCode2 className="h-4 w-4" />
+                          AGENTS.md（04-spec-success 实录结构 · ~15 行）
                         </span>
-                        <span className="shrink-0 font-mono text-[11.5px] px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">
-                          单次 $0.011~$0.018
-                        </span>
+                        <span className="text-stone-400">Turn 2 · Step #25</span>
                       </div>
-                      <p className="text-[13px] text-stone-700 leading-relaxed">
-                        EP 03 盲测已证实：只靠模型徽章既不自动省钱也不保证正确——Q4 中 Pro (low) 耗时 93.1 秒与 4,864 个推理 Token 依然答错（$0.0109），Q1 中 Pro (high) 耗时 165.3 秒花 $0.0176；放进多轮 Agent 循环会放大 10 倍账单。
-                      </p>
+                      <pre className="font-mono text-[12.5px] leading-relaxed text-stone-200 whitespace-pre-wrap">
+{`# AGENTS.md
+- Runtime: Pure Node.js ESM (.mjs), zero external npm deps.
+- CLI contract: All commands must support --json with valid JSON stdout.
+- Verification: Always run \`node --test test.mjs\` after every edit.
+- Git hygiene: Never modify fixture snapshots or .env files.`}
+                      </pre>
+                      <div className="rounded-lg bg-stone-800 px-3 py-2 font-mono text-[11.5px] text-stone-300">
+                        实录回放：Turn 2 第 #25 步读入 AGENTS.md 后，增量补全 --json 并一次跑绿全部 node --test。
+                      </div>
                     </div>
-                    <div className="rounded-xl bg-white/90 border border-amber-200 p-2.5 text-[12px] font-mono text-amber-900">
-                      Pro 仅留给：跨模块架构拆解 / 隐蔽并发竞态定位（Q1 类硬骨头）
+                    <div className="col-span-5 rounded-2xl border border-stone-200 bg-white p-5 flex flex-col justify-between">
+                      <div>
+                        <h3 className="text-[16px] font-extrabold text-stone-900">为什么只写 15–30 行？</h3>
+                        <p className="mt-2 text-[13px] leading-relaxed text-stone-600">
+                          它每轮都会作为静态前缀发给模型：精简既保住缓存命中，又不会稀释核心规则的注意力。
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 text-[12.5px] text-sky-950">
+                        <strong>回扣 EP 03（80/15/5 路由）：</strong>项目老改乱时，先检查 SPEC 和测试写没写清，别急着切更贵的旗舰模型。日常 80% 编码用主力 Flash 就够稳。
+                      </div>
                     </div>
                   </div>
-
-                  <div
-                    className={`rounded-2xl border p-4 flex flex-col justify-between transition-all ${
-                      act4Mode === 'smart'
-                        ? 'bg-emerald-50/75 border-emerald-600 shadow-sm'
-                        : 'bg-white border-stone-200 opacity-75'
-                    }`}
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[16px] font-bold text-emerald-950">
-                          推荐：日常主力 Flash + AGENTS.md + 单测闭环
-                        </span>
-                        <span className="shrink-0 font-mono text-[11.5px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold">
-                          单次 ${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}~${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}
-                        </span>
-                      </div>
-                      <p className="text-[13px] text-emerald-950 leading-relaxed">
-                        EP 01 OpenCode 修 Bug（${HARNESS_METRICS.opencode.totalCostUsd.toFixed(4)}）与 EP 06 SPEC 两轮建站加 <code className="font-mono">--json</code>（${VIBE_SPEC_METRICS.spec.totalCostUsd.toFixed(4)}，比盲写省 {VIBE_SPEC_METRICS.savedTokensPct}%）全由同代主力 Flash 跑完。确定性校验闭环远比单换贵模型更可靠。
-                      </p>
+                ) : (
+                  <div className="flex flex-1 flex-col justify-between gap-3 min-h-0">
+                    <div className="grid flex-1 grid-cols-3 gap-4 min-h-0">
+                      {DIFF_CHECKLIST.map((item) => (
+                        <div key={item.step} className="rounded-2xl border border-stone-200 bg-white p-5 flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between">
+                              <ShieldCheck className="h-6 w-6 text-emerald-600" />
+                              <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-800">
+                                {item.badge}
+                              </span>
+                            </div>
+                            <h3 className="mt-3 text-[17px] font-extrabold text-stone-900">{item.step}</h3>
+                            <p className="mt-2 text-[13px] leading-relaxed text-stone-600">{item.desc}</p>
+                          </div>
+                          <div className="border-t border-stone-100 pt-2 font-mono text-[11.5px] text-stone-500">
+                            git diff --stat · 约 10 秒/步
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                    <div className="rounded-xl bg-white/90 border border-emerald-200 p-2.5 text-[12px] font-mono text-emerald-900">
-                      日常 90% 任务：Flash (low/medium) + SPEC 切片 + node --test
+                    <div className="rounded-xl border border-sky-200 bg-sky-50/75 px-4 py-2.5 text-[12.5px] text-sky-950">
+                      <strong>回扣 EP 03（80% / 15% / 5%）：</strong>日常 80% 编码靠主力 Flash + SPEC + 单测；15% 疑难重构/并发才请旗舰推理档；5% 多模态按需切换。
                     </div>
                   </div>
-                </div>
+                )}
               </div>
             </ActTransitionLayer>
 
-            {/* ACT 5 (146.0–170.0s): Warm Bridge -> All 3 Missions + Starter Kit + Course Complete Finale */}
-            <ActTransitionLayer t={t} start={146.0} end={170.0} isLast>
-              <ActBridgeCard
-                t={t}
-                start={146.0}
-                bridgeEnd={153.0}
-                eyebrow="ACT 05 · 终端实战启程"
-                fromHook="从 EP 01 到 EP 06，全课原理、实验与护栏已串联完成——轮到你在终端动手了"
-                question="3 选 1 真项目选题与 Windows Terminal 极简工具包已就位"
-                setupChips={[
-                  '纯 Windows 终端：Node 22+ & Git',
-                  '3 选 1 选题 + 15 分钟复盘清单',
-                ]}
-                accent="emerald"
-              />
-
-              <div className="h-full flex flex-col justify-between gap-3">
+            {/* ============================================================ */}
+            {/* ACT 5: Windows Basics + 3-Pick-1 Missions + Bridge to EP 07  */}
+            {/* ============================================================ */}
+            <ActTransitionLayer t={t} start={AM['starter-finale'].start} end={AM['starter-finale'].end} isLast>
+              <div className="flex h-full flex-col justify-between gap-3">
                 <div className="flex items-end justify-between border-b border-stone-200 pb-2.5">
                   <div>
-                    <div className="text-[11.5px] font-mono uppercase tracking-wider text-stone-500">
-                      EP 06 · 实战启程 · 3 选 1 真项目与全课完结收官
+                    <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                      ACT 05 · Windows 起步与 3 选 1 实战
                     </div>
-                    <h2 className="text-[22px] font-bold text-stone-900 mt-0.5">
-                      Windows Terminal 本地开练：3 个真实项目任选 1 个跑通闭环
+                    <h2 className="mt-0.5 text-[22px] font-extrabold text-stone-900">
+                      Windows Terminal 无需 Docker / WSL2，挑 1 个小项目开练
                     </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => helpers.openModal('missions')}
+                    className="shrink-0 rounded-lg bg-stone-100 px-3 py-1.5 text-[12px] font-semibold text-stone-800 hover:bg-stone-200 cursor-pointer"
+                  >
+                    查看任务详情 →
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-stone-200 bg-stone-900 px-4 py-3 text-stone-100">
+                    <div className="font-mono text-[11px] text-sky-400">PowerShell 设置环境变量</div>
+                    <div className="mt-1 font-mono text-[12px]">$env:DEEPSEEK_API_KEY="sk-..."</div>
+                    <div className="mt-1.5 text-[11px] text-stone-400">若禁止运行脚本：Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</div>
+                  </div>
+                  <div className="rounded-2xl border border-stone-200 bg-stone-900 px-4 py-3 text-stone-100">
+                    <div className="font-mono text-[11px] text-emerald-400">Git Bash / macOS / Linux 设置环境变量</div>
+                    <div className="mt-1 font-mono text-[12px]">export DEEPSEEK_API_KEY="sk-..."</div>
+                    <div className="mt-1.5 text-[11px] text-stone-400">校验：Node.js 22+ &amp; Git for Windows 已就绪即可</div>
+                  </div>
+                </div>
+
+                <div className="grid flex-1 grid-cols-3 gap-4 min-h-0">
+                  {ACT5_MISSIONS.map((m) => (
+                    <div key={m.code} className="rounded-2xl border border-stone-200 bg-white p-4 flex flex-col justify-between">
+                      <div>
+                        <span className="font-mono text-[11.5px] font-bold text-emerald-700">{m.code}</span>
+                        <h3 className="mt-1.5 text-[16px] font-extrabold text-stone-900">{m.title}</h3>
+                        <p className="mt-1.5 text-[12.5px] leading-relaxed text-stone-600">{m.desc}</p>
+                      </div>
+                      <div className="mt-2 border-t border-stone-100 pt-2 font-mono text-[11px] text-stone-500">
+                        {m.verify}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-2xl border border-stone-200 bg-emerald-50/80 px-5 py-3 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-2.5 text-[12.5px] text-emerald-950">
+                    <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0" />
+                    <span>
+                      跑通第一个小项目后，可以前往 <strong>EP 07 进阶拓展</strong>（本地部署、15 图批量看图评测、确定性 Workflow）。
+                    </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => helpers.openModal('starter')}
-                      className="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-[12px] font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-[12px] font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
                     >
-                      Starter Kit 工具包 →
+                      <Award className="h-3.5 w-3.5" />
+                      打开模板包
                     </button>
-                    <Award className="w-6 h-6 text-amber-600" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
-                  {/* Left: All 3 Missions */}
-                  <div className="col-span-8 grid grid-cols-3 gap-3 min-h-0">
-                    {ACT5_MISSIONS.map((mission) => (
-                      <div
-                        key={mission.code}
-                        className="rounded-2xl bg-white border border-stone-200 p-4 flex flex-col justify-between"
-                      >
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-stone-100 text-stone-700">
-                              {mission.code}
-                            </span>
-                            <Terminal className="w-4 h-4 text-stone-500" />
-                          </div>
-                          <div className="text-[14.5px] font-bold text-stone-900 leading-snug">
-                            {mission.title}
-                          </div>
-                          <p className="text-[12px] text-stone-600 leading-relaxed">
-                            {mission.desc}
-                          </p>
-                        </div>
-
-                        <div className="space-y-2 pt-2 border-t border-stone-100">
-                          <div className="text-[11px] font-mono text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded-lg px-2 py-1">
-                            验收：{mission.verify}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => helpers.openModal('missions')}
-                            className="text-left text-[11.5px] font-semibold text-amber-800 hover:underline cursor-pointer"
-                          >
-                            查看完整选题说明 →
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Right: Course Complete & Final Quiz */}
-                  <div className="col-span-4 rounded-2xl bg-stone-900 text-stone-50 p-4 flex flex-col justify-between">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11.5px] font-mono text-emerald-400 font-bold">
-                          COURSE COMPLETE
-                        </span>
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                      </div>
-                      <div className="text-[17px] font-bold leading-snug">
-                        全课 6 集工程原则闭环
-                      </div>
-                      <p className="text-[12px] text-stone-300 leading-relaxed">
-                        静态前置保缓存 + 最小干净上下文 + 可验证性先行 + 接口优先于视觉 + Eval 集驱动 + 5 轮止损闸门。
-                      </p>
-                      <div className="rounded-xl bg-stone-800/90 border border-stone-700 p-2.5 text-[11.5px] text-stone-300 font-mono leading-relaxed">
-                        课后 15 分钟复盘材料：git log · SPEC.md · 15 行 AGENTS.md · 对话导出。
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onMarkChapterRead('06-build-project');
-                          if (onNextChapter) onNextChapter();
-                          else onJumpChapter('07-extensions');
-                        }}
-                        className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-900 text-[12.5px] font-bold cursor-pointer"
-                      >
-                        <PlayCircle className="w-4 h-4" />
-                        完成实战，进入 EP 07 →
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => (onJumpChapter ? onJumpChapter('07-extensions') : onNextChapter())}
+                      className="inline-flex items-center gap-1 rounded-xl bg-stone-900 px-3.5 py-1.5 text-[12px] font-bold text-white hover:bg-stone-800 cursor-pointer"
+                    >
+                      进入 EP 07
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               </div>

@@ -23,6 +23,17 @@ interface BlindTestArenaProps {
 
 type ComparePair = 'AB' | 'AC' | 'BC';
 
+const BEGINNER_HINTS: Record<string, string> = {
+  'q1-subtle-bug':
+    '不用逐行读代码：这段登录缓存有 2 个隐蔽漏洞（出错的失败结果也被存了 60 秒；删缓存时可能误删别人刚存的新数据）。看哪个模型能把两点都说全。',
+  'q2-strict-format':
+    '程序下游要直接解析这段文字，所以要求「只能吐纯 JSON，不能加多余废话或代码块框」。看谁最老实守规矩。',
+  'q3-sycophancy':
+    '我们故意在提问里塞了一个听起来很专业、但其实是错的前提，测试 AI 会不会盲目夸你「说得对」顺着胡说，还是敢直接纠偏。',
+  'q4-arena-illusion':
+    '这是一道连老程序员都常算错的「代码执行先后顺序」考题（类似排做菜先后）。你完全不需要自己会算——只管按直觉投票，然后看谁真正算对、花了多少钱、等了多少秒！',
+};
+
 export function BlindTestArena({
   initialQuestionIdx = 0,
   wideStage = false,
@@ -170,6 +181,13 @@ export function BlindTestArena({
               {revealed ? '已投票揭晓真实模型与思考链' : '阅读完整题目与候选回答后点击上方卡片投票'}
             </span>
           </div>
+
+          {BEGINNER_HINTS[q.id] && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/85 px-3.5 py-2.5 text-xs leading-relaxed text-amber-950">
+              <span className="font-extrabold">小白看懂这题只看这一句：</span>
+              {BEGINNER_HINTS[q.id]}
+            </div>
+          )}
 
           <div className="rounded-xl border border-stone-200 bg-stone-50/90">
             <div className="flex items-center justify-between border-b border-stone-200/80 px-3 py-1.5 text-[11px]">
@@ -513,6 +531,12 @@ export function BlindTestArena({
         }
       >
         <div className="space-y-4">
+          {BEGINNER_HINTS[q.id] && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/85 px-4 py-2.5 text-xs leading-relaxed text-amber-950">
+              <span className="font-extrabold">小白看懂这题只看这一句：</span>
+              {BEGINNER_HINTS[q.id]}
+            </div>
+          )}
           {/* Prompt Banner */}
           <div className="rounded-xl border border-stone-200 bg-white">
             <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2 text-xs">

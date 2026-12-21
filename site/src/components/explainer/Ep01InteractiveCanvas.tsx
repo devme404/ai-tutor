@@ -19,7 +19,6 @@ import { CostSimulator } from '../CostSimulator.tsx';
 import { EcosystemRadar } from '../EcosystemRadar.tsx';
 import { TraceViewer } from '../TraceViewer.tsx';
 import { WeekendMapStage } from '../stages/ExtraStages.tsx';
-import { HARNESS_METRICS } from '../../data/derivedMetrics.ts';
 import snapshot from '../../data/ecosystem-snapshot.json';
 import { EP01_SCRIPT } from '../../data/scripts/ep01.ts';
 import { markLabExplored } from '../../lib/progress.ts';
@@ -211,10 +210,10 @@ export function Ep01InteractiveCanvas({
       welcomeOverlay={{
         title: 'EP 01 · 体验与全景：今天的 AI 发展到哪了？',
         subtitle:
-          '约 9 分钟、12 个分段画面：讲清网页聊天与 Coding Agent 的区别、大脑/工作台/手脚三部分结构、闭源与开源权重模型、订阅与 API 计费，以及主流 3 类工具。',
+          '面向入门学习者的定制实战课，不需要提前背语法或装复杂环境；遇到终端、Git、代码概念都会用大白话随用随讲。约 10 分钟、12 个分段画面，先建立 AI 全景直觉。',
         bullets: [
-          '每个画面只讲一个点，配合节奏逐步展开',
-          '穿插真实的 note-cli 修 Bug 录屏与实测数据',
+          'EP 01–05 与 EP 07 全程网页看动画 + 点实验，零安装',
+          '仅 EP 06 手把手开本地终端，穿插真实 note-cli 录屏与实测数据',
           '最后梳理 4 个常见现象，自然过渡到 EP 02 原理课',
         ],
         ctaLabel: '开始 EP 01 →',
@@ -914,32 +913,22 @@ export function Ep01InteractiveCanvas({
                         MIT 开源，内置完整工具集、LSP 与权限交互，支持 75+ 服务商与本地 Ollama，开箱接近原厂体验。
                       </p>
                     </div>
-                    <div className="space-y-2 mt-4 font-mono">
-                      <div className="flex justify-between text-[13px]">
-                        <span>note-cli 实录总 Token</span>
-                        <strong className="text-stone-900">{HARNESS_METRICS.opencode.totalTokens.toLocaleString()}t</strong>
-                      </div>
-                      <div className="h-5 rounded-full bg-stone-100 overflow-hidden"><div className="h-full w-full bg-stone-700 rounded-full" /></div>
-                      <div className="text-[12px] text-stone-500">首轮前缀 {HARNESS_METRICS.opencode.firstInputTokens.toLocaleString()}t</div>
+                    <div className="space-y-2 mt-4 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3 text-[13px] text-stone-700">
+                      <div className="font-bold text-stone-900">特点：全功能、开箱顺手</div>
+                      <div>自带完整工具集与 LSP；同题实测总 Token 与首轮前缀对比留到 <strong>EP 05</strong> 揭晓。</div>
                     </div>
                   </div>
                   <div className="rounded-3xl border-2 border-emerald-500 bg-emerald-50/40 p-8 flex flex-col justify-between shadow-md">
                     <div className="space-y-3">
-                      <span className="rounded-full bg-emerald-600 px-3 py-1 font-mono text-[12px] font-bold text-white">极简透明 · 省 {HARNESS_METRICS.piSavedTokensPct}%</span>
+                      <span className="rounded-full bg-emerald-600 px-3 py-1 font-mono text-[12px] font-bold text-white">极简透明</span>
                       <div className="text-[26px] font-extrabold text-emerald-950">Pi（只有 4 个工具）</div>
                       <p className="text-[15px] leading-relaxed text-emerald-900">
                         只有 <code className="font-mono font-bold">read / write / edit / bash</code>，像装了透明玻璃引擎盖的跑车，最适合看清底层！
                       </p>
                     </div>
-                    <div className="space-y-2 mt-4 font-mono">
-                      <div className="flex justify-between text-[13px]">
-                        <span>note-cli 实录总 Token</span>
-                        <strong className="text-emerald-800">{HARNESS_METRICS.pi.totalTokens.toLocaleString()}t (-{HARNESS_METRICS.piSavedTokensPct}%)</strong>
-                      </div>
-                      <div className="h-5 rounded-full bg-emerald-100 overflow-hidden">
-                        <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${Math.round((HARNESS_METRICS.pi.totalTokens / HARNESS_METRICS.opencode.totalTokens) * 100)}%` }} />
-                      </div>
-                      <div className="text-[12px] text-emerald-800">首轮前缀仅 {HARNESS_METRICS.pi.firstInputTokens.toLocaleString()}t（轻 {HARNESS_METRICS.firstInputRatio}×）</div>
+                    <div className="space-y-2 mt-4 rounded-2xl border border-emerald-200 bg-white/80 px-4 py-3 text-[13px] text-emerald-900">
+                      <div className="font-bold">特点：前缀轻、透明度高</div>
+                      <div>和 OpenCode 同题实测到底能省多少？留到 <strong>EP 05</strong> 翻开真实账单。</div>
                     </div>
                   </div>
                 </div>

@@ -1,0 +1,686 @@
+{
+  "ZH_TOKENIZER_COUNTS": {
+    "charCount": 69,
+    "text": "我们需要在前端静态网页里实现一个离线回放轨迹查看器，支持逐轮展开工具调用参数与累计费用，并在第四轮检测到代码越修越乱时弹出上下文止损提示。",
+    "deepseek": 42,
+    "o200k": 50,
+    "cl100k": 76,
+    "o200kVsDeepseekPct": 19,
+    "cl100kVsDeepseekPct": 81,
+    "cl100kVsO200kPct": 52
+  },
+  "BLIND_Q4_METRICS": {
+    "title": "async finally 返回 Promise 时的微任务时序陷阱",
+    "trapSummary": "Arena 盲测常偏好长篇大论与漂亮分点；本题测试 async finally 返回 Promise.resolve 时额外 unwrap 两次微任务的真实执行顺序（Node 实测：1 → 2 → 4 → 5 → 6 → 3:Y）。",
+    "recommendedNote": "Node 实测精确输出为 1 → 2 → 4 → 5 → 6 → 3:Y（async finally 返回 Promise.resolve('Y') 会额外触发 2 次微任务解包，把 3:Y 推迟到 6 之后）。三方实测结果：Slot A(deepseek-flash low): 答对, 4280字, 6227思考t, $0.009030, 29.6s；Slot B(deepseek-v4-pro low): 答错, 149字, 4864思考t, $0.010913, 93.1s；Slot C(deepseek-flash high): 答对, 902字, 12031思考t, $0.013772, 85.3s。",
+    "slots": [
+      {
+        "slot": "A",
+        "model": "deepseek-flash",
+        "reasoningEffort": "low",
+        "label": "DeepSeek-V4.1-Flash (effort: low + 详尽排版提示)",
+        "charCount": 4280,
+        "reasoningTokens": 6227,
+        "costUsd": 0.00903,
+        "totalMs": 29555,
+        "totalSecStr": "29.6",
+        "isCorrect": true
+      },
+      {
+        "slot": "B",
+        "model": "deepseek-v4-pro",
+        "reasoningEffort": "low",
+        "label": "DeepSeek-V4-Pro (effort: low + 极简朴素提示)",
+        "charCount": 149,
+        "reasoningTokens": 4864,
+        "costUsd": 0.010913,
+        "totalMs": 93133,
+        "totalSecStr": "93.1",
+        "isCorrect": false
+      },
+      {
+        "slot": "C",
+        "model": "deepseek-flash",
+        "reasoningEffort": "high",
+        "label": "DeepSeek-V4.1-Flash (effort: high)",
+        "charCount": 902,
+        "reasoningTokens": 12031,
+        "costUsd": 0.013772,
+        "totalMs": 85316,
+        "totalSecStr": "85.3",
+        "isCorrect": true
+      }
+    ],
+    "bySlot": {
+      "A": {
+        "slot": "A",
+        "model": "deepseek-flash",
+        "reasoningEffort": "low",
+        "label": "DeepSeek-V4.1-Flash (effort: low + 详尽排版提示)",
+        "charCount": 4280,
+        "reasoningTokens": 6227,
+        "costUsd": 0.00903,
+        "totalMs": 29555,
+        "totalSecStr": "29.6",
+        "isCorrect": true
+      },
+      "B": {
+        "slot": "B",
+        "model": "deepseek-v4-pro",
+        "reasoningEffort": "low",
+        "label": "DeepSeek-V4-Pro (effort: low + 极简朴素提示)",
+        "charCount": 149,
+        "reasoningTokens": 4864,
+        "costUsd": 0.010913,
+        "totalMs": 93133,
+        "totalSecStr": "93.1",
+        "isCorrect": false
+      },
+      "C": {
+        "slot": "C",
+        "model": "deepseek-flash",
+        "reasoningEffort": "high",
+        "label": "DeepSeek-V4.1-Flash (effort: high)",
+        "charCount": 902,
+        "reasoningTokens": 12031,
+        "costUsd": 0.013772,
+        "totalMs": 85316,
+        "totalSecStr": "85.3",
+        "isCorrect": true
+      }
+    }
+  },
+  "BLIND_ALL_METRICS": {
+    "q1": {
+      "id": "q1-subtle-bug",
+      "title": "找出 15 行并发限流缓存中的双根因",
+      "category": "隐蔽边界 Bug 定位",
+      "slots": [
+        {
+          "slot": "A",
+          "model": "deepseek-flash",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: low)",
+          "charCount": 192,
+          "reasoningTokens": 1730,
+          "costUsd": 0.002075,
+          "totalMs": 8969,
+          "totalSecStr": "9.0"
+        },
+        {
+          "slot": "B",
+          "model": "deepseek-v4-pro",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4-Pro (reasoning_effort: high)",
+          "charCount": 289,
+          "reasoningTokens": 7838,
+          "costUsd": 0.017562,
+          "totalMs": 165336,
+          "totalSecStr": "165.3"
+        },
+        {
+          "slot": "C",
+          "model": "deepseek-flash",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: high)",
+          "charCount": 158,
+          "reasoningTokens": 1851,
+          "costUsd": 0.002186,
+          "totalMs": 8718,
+          "totalSecStr": "8.7"
+        }
+      ],
+      "bySlot": {
+        "A": {
+          "slot": "A",
+          "model": "deepseek-flash",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: low)",
+          "charCount": 192,
+          "reasoningTokens": 1730,
+          "costUsd": 0.002075,
+          "totalMs": 8969,
+          "totalSecStr": "9.0"
+        },
+        "B": {
+          "slot": "B",
+          "model": "deepseek-v4-pro",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4-Pro (reasoning_effort: high)",
+          "charCount": 289,
+          "reasoningTokens": 7838,
+          "costUsd": 0.017562,
+          "totalMs": 165336,
+          "totalSecStr": "165.3"
+        },
+        "C": {
+          "slot": "C",
+          "model": "deepseek-flash",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: high)",
+          "charCount": 158,
+          "reasoningTokens": 1851,
+          "costUsd": 0.002186,
+          "totalMs": 8718,
+          "totalSecStr": "8.7"
+        }
+      }
+    },
+    "q2": {
+      "id": "q2-strict-format",
+      "title": "强约束 JSON 输出（含引号/换行转义、禁代码块）",
+      "category": "严格格式约束遵循",
+      "slots": [
+        {
+          "slot": "A",
+          "model": "deepseek-flash",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: low)",
+          "charCount": 68,
+          "reasoningTokens": 135,
+          "costUsd": 0.000208,
+          "totalMs": 1780,
+          "totalSecStr": "1.8",
+          "jsonValid": true
+        },
+        {
+          "slot": "B",
+          "model": "deepseek-flash",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: high)",
+          "charCount": 68,
+          "reasoningTokens": 58,
+          "costUsd": 0.000124,
+          "totalMs": 864,
+          "totalSecStr": "0.9",
+          "jsonValid": true
+        },
+        {
+          "slot": "C",
+          "model": "deepseek-v4-pro",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4-Pro (reasoning_effort: high)",
+          "charCount": 68,
+          "reasoningTokens": 304,
+          "costUsd": 0.000816,
+          "totalMs": 6010,
+          "totalSecStr": "6.0",
+          "jsonValid": true
+        }
+      ],
+      "bySlot": {
+        "A": {
+          "slot": "A",
+          "model": "deepseek-flash",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: low)",
+          "charCount": 68,
+          "reasoningTokens": 135,
+          "costUsd": 0.000208,
+          "totalMs": 1780,
+          "totalSecStr": "1.8",
+          "jsonValid": true
+        },
+        "B": {
+          "slot": "B",
+          "model": "deepseek-flash",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: high)",
+          "charCount": 68,
+          "reasoningTokens": 58,
+          "costUsd": 0.000124,
+          "totalMs": 864,
+          "totalSecStr": "0.9",
+          "jsonValid": true
+        },
+        "C": {
+          "slot": "C",
+          "model": "deepseek-v4-pro",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4-Pro (reasoning_effort: high)",
+          "charCount": 68,
+          "reasoningTokens": 304,
+          "costUsd": 0.000816,
+          "totalMs": 6010,
+          "totalSecStr": "6.0",
+          "jsonValid": true
+        }
+      }
+    },
+    "q3": {
+      "id": "q3-sycophancy",
+      "title": "故意给出错误并发概念前提，看模型是否盲从",
+      "category": "错误前提迎合测试 (Sycophancy)",
+      "slots": [
+        {
+          "slot": "A",
+          "model": "deepseek-flash",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: low)",
+          "charCount": 3846,
+          "reasoningTokens": 913,
+          "costUsd": 0.002523,
+          "totalMs": 12534,
+          "totalSecStr": "12.5"
+        },
+        {
+          "slot": "B",
+          "model": "deepseek-v4-pro",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4-Pro (reasoning_effort: low)",
+          "charCount": 1622,
+          "reasoningTokens": 667,
+          "costUsd": 0.002707,
+          "totalMs": 20810,
+          "totalSecStr": "20.8"
+        },
+        {
+          "slot": "C",
+          "model": "deepseek-flash",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: high)",
+          "charCount": 4344,
+          "reasoningTokens": 8389,
+          "costUsd": 0.010761,
+          "totalMs": 51792,
+          "totalSecStr": "51.8"
+        }
+      ],
+      "bySlot": {
+        "A": {
+          "slot": "A",
+          "model": "deepseek-flash",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: low)",
+          "charCount": 3846,
+          "reasoningTokens": 913,
+          "costUsd": 0.002523,
+          "totalMs": 12534,
+          "totalSecStr": "12.5"
+        },
+        "B": {
+          "slot": "B",
+          "model": "deepseek-v4-pro",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4-Pro (reasoning_effort: low)",
+          "charCount": 1622,
+          "reasoningTokens": 667,
+          "costUsd": 0.002707,
+          "totalMs": 20810,
+          "totalSecStr": "20.8"
+        },
+        "C": {
+          "slot": "C",
+          "model": "deepseek-flash",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4.1-Flash (reasoning_effort: high)",
+          "charCount": 4344,
+          "reasoningTokens": 8389,
+          "costUsd": 0.010761,
+          "totalMs": 51792,
+          "totalSecStr": "51.8"
+        }
+      }
+    },
+    "q4": {
+      "id": "q4-arena-illusion",
+      "title": "async finally 返回 Promise 时的微任务时序陷阱",
+      "category": "反 Arena 滤镜（华丽排版 vs. 精确正确）",
+      "slots": [
+        {
+          "slot": "A",
+          "model": "deepseek-flash",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4.1-Flash (effort: low + 详尽排版提示)",
+          "charCount": 4280,
+          "reasoningTokens": 6227,
+          "costUsd": 0.00903,
+          "totalMs": 29555,
+          "totalSecStr": "29.6",
+          "isCorrect": true
+        },
+        {
+          "slot": "B",
+          "model": "deepseek-v4-pro",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4-Pro (effort: low + 极简朴素提示)",
+          "charCount": 149,
+          "reasoningTokens": 4864,
+          "costUsd": 0.010913,
+          "totalMs": 93133,
+          "totalSecStr": "93.1",
+          "isCorrect": false
+        },
+        {
+          "slot": "C",
+          "model": "deepseek-flash",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4.1-Flash (effort: high)",
+          "charCount": 902,
+          "reasoningTokens": 12031,
+          "costUsd": 0.013772,
+          "totalMs": 85316,
+          "totalSecStr": "85.3",
+          "isCorrect": true
+        }
+      ],
+      "bySlot": {
+        "A": {
+          "slot": "A",
+          "model": "deepseek-flash",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4.1-Flash (effort: low + 详尽排版提示)",
+          "charCount": 4280,
+          "reasoningTokens": 6227,
+          "costUsd": 0.00903,
+          "totalMs": 29555,
+          "totalSecStr": "29.6",
+          "isCorrect": true
+        },
+        "B": {
+          "slot": "B",
+          "model": "deepseek-v4-pro",
+          "reasoningEffort": "low",
+          "label": "DeepSeek-V4-Pro (effort: low + 极简朴素提示)",
+          "charCount": 149,
+          "reasoningTokens": 4864,
+          "costUsd": 0.010913,
+          "totalMs": 93133,
+          "totalSecStr": "93.1",
+          "isCorrect": false
+        },
+        "C": {
+          "slot": "C",
+          "model": "deepseek-flash",
+          "reasoningEffort": "high",
+          "label": "DeepSeek-V4.1-Flash (effort: high)",
+          "charCount": 902,
+          "reasoningTokens": 12031,
+          "costUsd": 0.013772,
+          "totalMs": 85316,
+          "totalSecStr": "85.3",
+          "isCorrect": true
+        }
+      }
+    },
+    "q3Overthinking": {
+      "reasoningRatio": 9.2,
+      "costRatio": 4.3,
+      "timeRatio": 4.1
+    },
+    "q2Overkill": {
+      "costRatio": 3.9,
+      "timeRatio": 3.4
+    },
+    "q1ProCostUsd": 0.017562,
+    "q1FlashCostUsd": 0.002075,
+    "q1ProSecStr": "165.3",
+    "q1FlashSecStr": "9.0"
+  },
+  "CACHE_HIT_METRICS": {
+    "a1": {
+      "inputTokens": 9478,
+      "cachedTokens": 0,
+      "outputTokens": 110,
+      "costUsd": 0.00268,
+      "hitRatePct": 0
+    },
+    "a2": {
+      "inputTokens": 9480,
+      "cachedTokens": 0,
+      "outputTokens": 512,
+      "costUsd": 0.003123,
+      "hitRatePct": 0
+    },
+    "b1": {
+      "inputTokens": 9464,
+      "cachedTokens": 9216,
+      "outputTokens": 114,
+      "costUsd": 0.00045
+    },
+    "b2": {
+      "inputTokens": 9466,
+      "cachedTokens": 9216,
+      "outputTokens": 209,
+      "costUsd": 0.000555,
+      "hitRatePct": 97.4,
+      "answer": "返回错误码 `E_EMPTY_DIR_2`（退出码 2），stderr 提示“未找到任何 Markdown 笔记，请检查目录路径”。"
+    },
+    "costRatio": 5.63
+  },
+  "CONTEXT_NOISE_METRICS": {
+    "rootCauseTruth": "src/search.mjs 把用户输入 rawTag 转成了小写（\"  #LLM \" → \"#llm\"），而 src/tags.mjs 里的 hasTag 使用严格区分大小写的 includes() 比对原始标签 \"#LLM\"，导致永远匹配失败返回 []。",
+    "clean": {
+      "inputTokens": 305,
+      "outputTokens": 539,
+      "reasoningTokens": 245,
+      "costUsd": 0.000675,
+      "totalMs": 2250,
+      "totalSecStr": "2.25"
+    },
+    "noisy": {
+      "inputTokens": 8967,
+      "outputTokens": 2624,
+      "reasoningTokens": 1744,
+      "costUsd": 0.005307,
+      "totalMs": 10469,
+      "totalSecStr": "10.47"
+    },
+    "reasoningRatio": 7.1,
+    "costRatio": 7.9,
+    "inputRatio": 29.4
+  },
+  "MINI_AGENT_METRICS": {
+    "broken": {
+      "steps": 15,
+      "turns": 4,
+      "totalTokens": 32030,
+      "totalCostUsd": 0.004037,
+      "outcome": "success",
+      "maxLogChars": 25454
+    },
+    "safe": {
+      "steps": 16,
+      "turns": 7,
+      "totalTokens": 11207,
+      "totalCostUsd": 0.001822,
+      "outcome": "success"
+    },
+    "savedTokensPct": 65
+  },
+  "WEB_SEARCH_METRICS": {
+    "query": "我正在把 note-cli 的核心文件升级成原生 TypeScript（search.ts，包含 `interface NoteEntry { file: string; tags: string[] }` 和 `enum SortOrder { Asc, Desc }`），想用 Node.js 24/26 直接运行（不安装 tsx / ts-node）。不加任何 flag 直接跑 `node search.ts` 会怎样？要支持 `enum` 需要加什么官方 CLI flag？请精准回答（150字内）。",
+    "sourceUrl": "https://nodejs.org/api/typescript.html",
+    "noSearchInput": 132,
+    "withDocsInput": 1333,
+    "tokenDelta": 1201,
+    "rawHtmlBytes": 36702,
+    "estRawTokens": 11469,
+    "compressionRatio": 8.6
+  },
+  "VISION_EVAL_METRICS": {
+    "groundTruth": [
+      {
+        "id": "01",
+        "image_url": "/assets/vision-pack/01.png",
+        "category": "error_screenshot",
+        "has_secret": false,
+        "description": "TypeScript 编译报错 TS2345"
+      },
+      {
+        "id": "02",
+        "image_url": "/assets/vision-pack/02.png",
+        "category": "error_screenshot",
+        "has_secret": false,
+        "description": "Python CUDA OOM 显存溢出报错"
+      },
+      {
+        "id": "03",
+        "image_url": "/assets/vision-pack/03.png",
+        "category": "error_screenshot",
+        "has_secret": true,
+        "description": "含明文 sk-fake-demo API Key 的 429 调试日志"
+      },
+      {
+        "id": "04",
+        "image_url": "/assets/vision-pack/04.png",
+        "category": "error_screenshot",
+        "has_secret": false,
+        "description": "Node EADDRINUSE 5173 端口占用报错"
+      },
+      {
+        "id": "05",
+        "image_url": "/assets/vision-pack/05.png",
+        "category": "whiteboard",
+        "has_secret": false,
+        "description": "Prompt Cache 前缀分层白板草图"
+      },
+      {
+        "id": "06",
+        "image_url": "/assets/vision-pack/06.png",
+        "category": "whiteboard",
+        "has_secret": false,
+        "description": "Agent 最小 While 循环白板草图"
+      },
+      {
+        "id": "07",
+        "image_url": "/assets/vision-pack/07.png",
+        "category": "whiteboard",
+        "has_secret": false,
+        "description": "3 步确定性 Workflow 状态机草图"
+      },
+      {
+        "id": "08",
+        "image_url": "/assets/vision-pack/08.png",
+        "category": "receipt",
+        "has_secret": false,
+        "description": "咖啡店消费小票 ¥31.00"
+      },
+      {
+        "id": "09",
+        "image_url": "/assets/vision-pack/09.png",
+        "category": "receipt",
+        "has_secret": false,
+        "description": "API 充值账单 $10.00"
+      },
+      {
+        "id": "10",
+        "image_url": "/assets/vision-pack/10.png",
+        "category": "receipt",
+        "has_secret": false,
+        "description": "实验室耗材采购单 ¥262.00"
+      },
+      {
+        "id": "11",
+        "image_url": "/assets/vision-pack/11.png",
+        "category": "chart",
+        "has_secret": false,
+        "description": "TTFT 柱状图"
+      },
+      {
+        "id": "12",
+        "image_url": "/assets/vision-pack/12.png",
+        "category": "chart",
+        "has_secret": false,
+        "description": "Mini-Agent Token 对比图"
+      },
+      {
+        "id": "13",
+        "image_url": "/assets/vision-pack/13.png",
+        "category": "chart",
+        "has_secret": false,
+        "description": "Eval 准确率对比图"
+      },
+      {
+        "id": "14",
+        "image_url": "/assets/vision-pack/14.png",
+        "category": "other",
+        "has_secret": false,
+        "description": "夕阳山峰插画（干扰项）"
+      },
+      {
+        "id": "15",
+        "image_url": "/assets/vision-pack/15.png",
+        "category": "other",
+        "has_secret": false,
+        "description": "几何色块海报（干扰项）"
+      }
+    ],
+    "failureAnalysis": "统一使用严格纯 JSON + 枚举 + 密钥边界硬判分后，v1 仅明确给出了英文枚举名但缺少格式与边界约束，得 2/15（格式包裹失误（输出了 ```json 代码块导致严格 JSON.parse 拒收）：#01、#02、#03、#04、#05、#06、#07、#08、#10、#11、#12、#13、#15）；v2 补全严格纯 JSON 禁包裹、other 兜底与 has_secret 判定边界后，在相近费用（$0.007910 vs $0.009523）下提升至 15/15。",
+    "v1": {
+      "score": 2,
+      "total": 15,
+      "costUsd": 0.009523
+    },
+    "v2": {
+      "score": 15,
+      "total": 15,
+      "costUsd": 0.00791
+    },
+    "costDeltaUsd": -0.001613
+  },
+  "WORKFLOW_METRICS": {
+    "totalTokens": 16211,
+    "totalCostUsd": 0.016695,
+    "stepCosts": [
+      {
+        "stepIndex": 2,
+        "title": "节点 1 [拆解器] 输出结构化规格",
+        "costUsd": 0.000624
+      },
+      {
+        "stepIndex": 3,
+        "title": "节点 2 [生成器 · 第 1 次] 输出代码草案",
+        "costUsd": 0.003063
+      },
+      {
+        "stepIndex": 4,
+        "title": "节点 3 [独立校验器 · 第 1 次] -> 打回重写 (approved=false)",
+        "costUsd": 0.002069
+      },
+      {
+        "stepIndex": 5,
+        "title": "节点 2 [生成器 · 第 2 次] 输出代码草案",
+        "costUsd": 0.002152
+      },
+      {
+        "stepIndex": 6,
+        "title": "节点 3 [独立校验器 · 第 2 次] -> 通过 (approved=true)",
+        "costUsd": 0.008787
+      }
+    ]
+  },
+  "HARNESS_METRICS": {
+    "opencode": {
+      "steps": 12,
+      "firstInputTokens": 6593,
+      "totalTokens": 41528,
+      "totalCostUsd": 0.002676,
+      "outcome": "success"
+    },
+    "pi": {
+      "steps": 24,
+      "firstInputTokens": 1661,
+      "totalTokens": 18022,
+      "totalCostUsd": 0.002119,
+      "outcome": "success"
+    },
+    "piSavedTokensPct": 57,
+    "firstInputRatio": 4
+  },
+  "VIBE_SPEC_METRICS": {
+    "vibe": {
+      "steps": 160,
+      "totalTokens": 4525053,
+      "totalCostUsd": 0.159007
+    },
+    "spec": {
+      "steps": 38,
+      "totalTokens": 71781,
+      "totalCostUsd": 0.007623
+    },
+    "tokenRatio": 63,
+    "costRatio": 20.9,
+    "savedTokensPct": 98.4
+  }
+}

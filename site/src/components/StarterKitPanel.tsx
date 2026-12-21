@@ -198,23 +198,39 @@ const safePath = (p) => {
   return full;
 };
 
-// 护栏 2：长输出头尾截断，防止 200 行垃圾日志撑爆上下文
-const truncateLog = (s) => {
-  const lines = s.split('\\n');
-  return lines.length <= 25 ? s : [...lines.slice(0, 5), \`... [截断 \${lines.length - 25} 行] ...\`, ...lines.slice(-20)].join('\\n');
+// 护栏 2：长输出头尾截断，防止大文件或 200 行垃圾日志撑爆上下文
+const truncateLog = (s, maxLines = 25, head = 5, tail = 20) => {
+  const text = String(s ?? '');
+  const lines = text.split('\\n');
+  return lines.length <= maxLines
+    ? text
+    : [...lines.slice(0, head), \`... [截断 \${lines.length - (head + tail)} 行] ...\`, ...lines.slice(-tail)].join('\\n');
 };
 
+const toText = (val) => (Buffer.isBuffer(val) ? val.toString('utf8') : String(val ?? ''));
+
 async function runTool(name, args) {
-  if (name === 'read_file') return fs.readFileSync(safePath(args.path), 'utf8');
+  if (name === 'read_file') {
+    return truncateLog(fs.readFileSync(safePath(args.path), 'utf8'), 120, 40, 80);
+  }
   if (name === 'write_file') {
-    fs.writeFileSync(safePath(args.path), args.content, 'utf8');
+    const full = safePath(args.path);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, args.content, 'utf8');
     return \`Wrote \${args.path}\`;
   }
   if (name === 'run_cmd') {
     // 护栏 3：高风险命令人工确认门禁
     const ans = await rl.question(\`\\n[权限确认] 允许执行命令 "\${args.command}"? [y/N] \`);
     if (ans.trim().toLowerCase() !== 'y') return 'User denied command execution.';
-    return truncateLog(execSync(args.command, { cwd: WORK_DIR, encoding: 'utf8', timeout: 10000 }));
+    try {
+      const output = execSync(args.command, { cwd: WORK_DIR, encoding: 'utf8', timeout: 10000 });
+      return truncateLog(output, 25, 5, 20);
+    } catch (err) {
+      const stdout = toText(err.stdout);
+      const stderr = toText(err.stderr);
+      return truncateLog(\`EXIT \${err.status ?? 1}\\n\${stdout}\\n\${stderr}\`.trim(), 25, 5, 20);
+    }
   }
   return 'Unknown tool';
 }

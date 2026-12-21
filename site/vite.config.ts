@@ -26,7 +26,6 @@ export default defineConfig({
           }
           if (
             id.includes('/node_modules/react-markdown/') ||
-            id.includes('/node_modules/@mdx-js/') ||
             id.includes('/node_modules/remark-') ||
             id.includes('/node_modules/micromark') ||
             id.includes('/node_modules/mdast-') ||
@@ -45,7 +44,7 @@ export default defineConfig({
             if (id.includes('03-')) {
               return 'fixtures-ep03';
             }
-            return 'fixtures-core';
+            return undefined;
           }
           if (id.includes('/src/components/explainer/')) {
             if (
@@ -55,16 +54,10 @@ export default defineConfig({
             ) {
               return 'course-explainers-shell';
             }
-            if (id.includes('Ep01') || id.includes('Ep02') || id.includes('Ep03')) {
-              return 'course-explainers-part1';
-            }
-            return 'course-explainers-part2';
+            return undefined;
           }
           if (id.includes('/src/data/scripts/')) {
             return 'course-scripts';
-          }
-          if (id.includes('/src/content/')) {
-            return 'course-content';
           }
         },
       },

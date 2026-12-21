@@ -4,10 +4,11 @@
   "version": "2.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "verify": "node scripts/verify-site.mjs",
+    "gen-metrics": "node scripts/generate-derived-metrics.mjs",
+    "dev": "npm run gen-metrics && vite",
+    "verify": "npm run gen-metrics && node scripts/verify-site.mjs",
     "export-script": "node --experimental-strip-types scripts/export-voiceover.mjs",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run gen-metrics && tsc --noEmit && vite build",
     "check": "npm run verify && npm run build",
     "smoke": "node scripts/smoke-browser.mjs",
     "preview": "vite preview"
