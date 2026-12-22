@@ -3,8 +3,7 @@ import { useEffect, useState } from 'react';
 import { CACHE_HIT_METRICS, CONTEXT_NOISE_METRICS } from '../../data/derivedMetrics.ts';
 import { EP04_SCRIPT } from '../../data/scripts/ep04.ts';
 import { markLabExplored } from '../../lib/progress.ts';
-import { ApiMetricsComparator } from '../ApiMetricsComparator.tsx';
-import { CostSimulator } from '../CostSimulator.tsx';
+import { LazyApiMetricsComparator, LazyCostSimulator } from '../lazyLabs.tsx';
 import {
   Act1StatelessCanvas,
   Act2NoiseCanvas,
@@ -44,9 +43,9 @@ const EP04_MODAL_TABS: CanvasModalTab[] = [
 
 function getInitialTime(initialLabTabId?: string, initialTimeSec = 0): number {
   const { beatMap } = EP04_SCRIPT;
-  if (initialLabTabId === 'noise') return beatMap['act2-clean-run'].start + 0.5;
-  if (initialLabTabId === 'cache') return beatMap['act3-scheme-b-scan'].start + 0.5;
-  if (initialLabTabId === 'cost') return beatMap['act1-turn-1'].start + 0.5;
+  if (initialLabTabId === 'noise') return beatMap['act2-clean-run'].start;
+  if (initialLabTabId === 'cache') return beatMap['act3-scheme-b-scan'].start;
+  if (initialLabTabId === 'cost') return beatMap['act1-turn-1'].start;
   return clamp(initialTimeSec, 0, EP04_DURATION);
 }
 
@@ -90,6 +89,7 @@ export interface Ep04InteractiveCanvasProps {
   onMarkChapterRead: (slug?: string) => void;
   onNextChapter: () => void;
   onOpenHandbook: () => void;
+  onCloseModal?: () => void;
 }
 
 export function Ep04InteractiveCanvas({
@@ -99,6 +99,7 @@ export function Ep04InteractiveCanvas({
   onMarkChapterRead,
   onNextChapter,
   onOpenHandbook,
+  onCloseModal,
 }: Ep04InteractiveCanvasProps) {
   const [manualTurn, setManualTurn] = useState<number | null>(null);
   const [tier, setTier] = useState<'flash' | 'frontier'>('flash');
@@ -217,17 +218,22 @@ export function Ep04InteractiveCanvas({
       onNextChapter={onNextChapter}
       nextLabel="下一集 EP 05 →"
       onOpenHandbook={onOpenHandbook}
-      renderModalTab={(tabId) => {
+      onCloseModal={onCloseModal}
+      onModalTabOpen={(tabId) => {
         if (tabId === 'cost') {
           markLabExplored('snowball-bill');
-          return <CostSimulator initialBreakPrefixTurn5={true} initialPresetId="agent" />;
+        } else if (tabId === 'noise' || tabId === 'cache') {
+          markLabExplored('attention-cache');
+        }
+      }}
+      renderModalTab={(tabId) => {
+        if (tabId === 'cost') {
+          return <LazyCostSimulator initialBreakPrefixTurn5={true} initialPresetId="agent" />;
         }
         if (tabId === 'noise') {
-          markLabExplored('attention-cache');
-          return <ApiMetricsComparator mode="noise" />;
+          return <LazyApiMetricsComparator mode="noise" />;
         }
-        markLabExplored('attention-cache');
-        return <ApiMetricsComparator mode="cache" />;
+        return <LazyApiMetricsComparator mode="cache" />;
       }}
       renderControls={(t, _overrideProg, helpers) => {
         const { actMap, beatMap } = EP04_SCRIPT;
@@ -239,7 +245,7 @@ export function Ep04InteractiveCanvas({
           (manualTurn !== null || t >= beatMap['act1-turn-1'].start)
         ) {
           return (
-            <div className="inline-flex shrink-0 items-center gap-3 whitespace-nowrap rounded-full border border-stone-300 bg-white/95 px-4 py-1.5 text-xs font-bold shadow-md backdrop-blur-xs">
+            <div className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full bg-[#FAF9F6]/92 px-3.5 py-1 text-[11.5px] font-bold ring-1 ring-stone-900/[0.09] backdrop-blur-md shadow-[0_6px_20px_-6px_rgba(28,25,23,0.16)]">
               <span className="text-stone-500">手动调节变量：</span>
               <div className="inline-flex items-center gap-1">
                 <button
@@ -250,7 +256,7 @@ export function Ep04InteractiveCanvas({
                     setManualTurn(clamp(activeTurn - 1, 1, 10));
                     setOverrideTrigger((n) => n + 1);
                   }}
-                  className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-slate-700 hover:bg-stone-100 cursor-pointer"
+                  className="rounded-full bg-stone-900/[0.05] px-2.5 py-1 text-[11.5px] text-slate-700 transition-colors hover:bg-stone-900/[0.1] cursor-pointer"
                 >
                   −1 轮
                 </button>
@@ -265,13 +271,13 @@ export function Ep04InteractiveCanvas({
                     setManualTurn(clamp(activeTurn + 1, 1, 10));
                     setOverrideTrigger((n) => n + 1);
                   }}
-                  className="rounded-full border border-blue-300 bg-blue-50 px-2.5 py-0.5 text-blue-700 hover:bg-blue-100 cursor-pointer"
+                  className="rounded-full bg-blue-50 px-2.5 py-1 text-[11.5px] text-blue-700 ring-1 ring-blue-300/70 transition-colors hover:bg-blue-100 cursor-pointer"
                 >
                   +1 轮
                 </button>
               </div>
-              <span className="h-3.5 w-px bg-stone-200" />
-              <div className="inline-flex rounded-full bg-stone-100 p-0.5 text-[11px]">
+              <span className="h-3.5 w-px bg-stone-900/[0.1]" />
+              <div className="inline-flex rounded-full bg-stone-900/[0.06] p-0.5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => {
@@ -279,7 +285,7 @@ export function Ep04InteractiveCanvas({
                     setTier('flash');
                   }}
                   className={`rounded-full px-2.5 py-0.5 transition cursor-pointer ${
-                    tier === 'flash' ? 'bg-white text-slate-900 shadow-2xs' : 'text-stone-500'
+                    tier === 'flash' ? 'bg-white text-slate-900 shadow-2xs' : 'text-stone-500 hover:text-stone-800'
                   }`}
                 >
                   DeepSeek ($0.27/$1.10)
@@ -291,7 +297,7 @@ export function Ep04InteractiveCanvas({
                     setTier('frontier');
                   }}
                   className={`rounded-full px-2.5 py-0.5 transition cursor-pointer ${
-                    tier === 'frontier' ? 'bg-white text-slate-900 shadow-2xs' : 'text-stone-500'
+                    tier === 'frontier' ? 'bg-white text-slate-900 shadow-2xs' : 'text-stone-500 hover:text-stone-800'
                   }`}
                 >
                   旗舰尺度 ($3/$15)
@@ -308,7 +314,7 @@ export function Ep04InteractiveCanvas({
         ) {
           const isNoisy = activeNoiseGroup === 'noisy';
           return (
-            <div className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-stone-300 bg-white/95 px-4 py-1.5 text-xs font-bold shadow-md backdrop-blur-xs">
+            <div className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FAF9F6]/92 px-3.5 py-1 text-[11.5px] font-bold ring-1 ring-stone-900/[0.09] backdrop-blur-md shadow-[0_6px_20px_-6px_rgba(28,25,23,0.16)]">
               <span className="text-stone-500">切换对照组：</span>
               <button
                 type="button"
@@ -318,10 +324,10 @@ export function Ep04InteractiveCanvas({
                   setManualNoise('clean');
                   setOverrideTrigger((n) => n + 1);
                 }}
-                className={`rounded-full px-3 py-0.5 transition cursor-pointer ${
+                className={`rounded-full px-3 py-1 text-[11.5px] transition cursor-pointer ${
                   !isNoisy
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
+                    : 'bg-stone-900/[0.05] text-slate-700 hover:bg-stone-900/[0.1]'
                 }`}
               >
                 Clean 干净对照
@@ -334,19 +340,19 @@ export function Ep04InteractiveCanvas({
                   setManualNoise('noisy');
                   setOverrideTrigger((n) => n + 1);
                 }}
-                className={`rounded-full px-3 py-0.5 transition cursor-pointer ${
+                className={`rounded-full px-3 py-1 text-[11.5px] transition cursor-pointer ${
                   isNoisy
                     ? 'bg-rose-600 text-white'
-                    : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
+                    : 'bg-stone-900/[0.05] text-slate-700 hover:bg-stone-900/[0.1]'
                 }`}
               >
                 Noisy 混入 90 条日志
               </button>
-              <span className="h-3.5 w-px bg-stone-200" />
+              <span className="mx-0.5 h-3.5 w-px bg-stone-900/[0.1]" />
               <button
                 type="button"
                 onClick={() => helpers.openModal('noise')}
-                className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-slate-700 hover:border-blue-300 hover:text-blue-700 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-full bg-stone-900/[0.05] px-2.5 py-1 text-[11.5px] text-slate-700 transition-colors hover:bg-stone-900/[0.1] hover:text-blue-700 cursor-pointer"
               >
                 <FileCode2 className="h-3 w-3" />
                 完整原文
@@ -363,7 +369,7 @@ export function Ep04InteractiveCanvas({
           ) {
             const isB = activeScheme === 'B';
             return (
-              <div className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-stone-300 bg-white/95 px-4 py-1.5 text-xs font-bold shadow-md backdrop-blur-xs">
+              <div className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FAF9F6]/92 px-3.5 py-1 text-[11.5px] font-bold ring-1 ring-stone-900/[0.09] backdrop-blur-md shadow-[0_6px_20px_-6px_rgba(28,25,23,0.16)]">
                 <span className="text-stone-500">切换第 1 行位置：</span>
                 <button
                   type="button"
@@ -373,10 +379,10 @@ export function Ep04InteractiveCanvas({
                     setManualScheme('B');
                     setOverrideTrigger((n) => n + 1);
                   }}
-                  className={`rounded-full px-3 py-0.5 transition cursor-pointer ${
+                  className={`rounded-full px-3 py-1 text-[11.5px] transition cursor-pointer ${
                     isB
                       ? 'bg-emerald-600 text-white'
-                      : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
+                      : 'bg-stone-900/[0.05] text-slate-700 hover:bg-stone-900/[0.1]'
                   }`}
                 >
                   方案 B：静态前置
@@ -389,10 +395,10 @@ export function Ep04InteractiveCanvas({
                     setManualScheme('A');
                     setOverrideTrigger((n) => n + 1);
                   }}
-                  className={`rounded-full px-3 py-0.5 transition cursor-pointer ${
+                  className={`rounded-full px-3 py-1 text-[11.5px] transition cursor-pointer ${
                     !isB
                       ? 'bg-rose-600 text-white'
-                      : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
+                      : 'bg-stone-900/[0.05] text-slate-700 hover:bg-stone-900/[0.1]'
                   }`}
                 >
                   方案 A：头部加时间戳
@@ -406,7 +412,7 @@ export function Ep04InteractiveCanvas({
             (manual20Mode !== null || t >= beatMap['act3-20-setup'].start)
           ) {
             return (
-              <div className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-stone-300 bg-white/95 px-4 py-1.5 text-xs font-bold shadow-md backdrop-blur-xs">
+              <div className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#FAF9F6]/92 px-3.5 py-1 text-[11.5px] font-bold ring-1 ring-stone-900/[0.09] backdrop-blur-md shadow-[0_6px_20px_-6px_rgba(28,25,23,0.16)]">
                 <span className="text-stone-500">高亮曲线：</span>
                 {(
                   [
@@ -424,10 +430,10 @@ export function Ep04InteractiveCanvas({
                       setManual20Mode(m);
                       setOverrideTrigger((n) => n + 1);
                     }}
-                    className={`rounded-full px-3 py-0.5 transition cursor-pointer ${
+                    className={`rounded-full px-3 py-1 text-[11.5px] transition cursor-pointer ${
                       active20Mode === m
                         ? 'bg-slate-900 text-white'
-                        : 'bg-stone-100 text-slate-700 hover:bg-stone-200'
+                        : 'bg-stone-900/[0.05] text-slate-700 hover:bg-stone-900/[0.1]'
                     }`}
                   >
                     {label}

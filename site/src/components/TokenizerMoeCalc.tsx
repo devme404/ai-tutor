@@ -189,7 +189,7 @@ export function TokenizerMoeCalc({
             }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
               tab === 'tokenizer'
-                ? 'bg-blue-600 text-white shadow-xs'
+                ? 'bg-stone-900 text-white shadow-xs'
                 : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100'
             }`}
           >
@@ -204,7 +204,7 @@ export function TokenizerMoeCalc({
             }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
               tab === 'moe'
-                ? 'bg-blue-600 text-white shadow-xs'
+                ? 'bg-stone-900 text-white shadow-xs'
                 : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100'
             }`}
           >
@@ -231,8 +231,8 @@ export function TokenizerMoeCalc({
                   }}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     sampleId === s.id
-                      ? 'bg-amber-600 text-white'
-                      : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                      ? 'bg-stone-900 text-white shadow-xs'
+                      : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100'
                   }`}
                 >
                   {s.label}
@@ -248,7 +248,7 @@ export function TokenizerMoeCalc({
                   setRaceStep(0);
                   setRacing(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-600"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700"
               >
                 <Play className="h-3.5 w-3.5" />
                 {racing ? '切分竞速中…' : '逐 Token 切分竞速'}
@@ -397,8 +397,8 @@ export function TokenizerMoeCalc({
                 onClick={() => applyPreset(p.id)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   presetId === p.id
-                    ? 'bg-amber-600 text-white'
-                    : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                    ? 'bg-stone-900 text-white shadow-xs'
+                    : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100'
                 }`}
               >
                 {p.name}

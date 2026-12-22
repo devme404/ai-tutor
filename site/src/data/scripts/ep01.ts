@@ -12,28 +12,24 @@ export const EP01_SCRIPT = compileEpisodeScript(
       label: '01 从陪聊到替你干活',
       badge: '总模型',
       modalTabId: 'opencode',
-      jumpOffset: 0.2,
     },
     {
       id: 'models-landscape',
       label: '02 认识大模型阵营与付费',
       badge: '大脑图谱',
       modalTabId: 'ecosystem',
-      jumpOffset: 0.5,
     },
     {
       id: 'tools-landscape',
       label: '03 主流 3 大工具形态',
       badge: '选型台',
       modalTabId: 'ecosystem',
-      jumpOffset: 0.5,
     },
     {
       id: 'roadmap',
       label: '04 4 个怪现象与 7 集地图',
       badge: '钩进原理',
       modalTabId: 'map',
-      jumpOffset: 0.5,
     },
   ],
   [

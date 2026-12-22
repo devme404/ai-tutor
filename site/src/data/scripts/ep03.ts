@@ -16,28 +16,24 @@ export const EP03_SCRIPT = compileEpisodeScript(
       label: '01 拆穿跑分与价目表',
       badge: '第 1 幕',
       modalTabId: 'ecosystem',
-      jumpOffset: 0.2,
     },
     {
       id: 'blind-arena',
       label: '02 4 题盲测主舞台',
       badge: '第 2 幕',
       modalTabId: 'blind',
-      jumpOffset: 0.2,
     },
     {
       id: 'effort-budget',
       label: '03 思考档位与截断红线',
       badge: '第 3 幕',
       modalTabId: 'effort',
-      jumpOffset: 0.2,
     },
     {
       id: 'personal-eval-routing',
       label: '04 10 分钟自测与路由表',
       badge: '第 4 幕',
       modalTabId: 'ecosystem',
-      jumpOffset: 0.2,
     },
   ],
   [

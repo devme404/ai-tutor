@@ -4,8 +4,8 @@ import { CACHE_HIT_METRICS, CONTEXT_NOISE_METRICS } from '../../data/derivedMetr
 import { EP04_SCRIPT } from '../../data/scripts/ep04.ts';
 import cacheFixture from '../../fixtures/02-cache-hit.json';
 import noiseFixture from '../../fixtures/02-context-noise.json';
-import { ExperimentSetupBoard } from './ExplainerPrimitives.tsx';
-import { easeInOutCubic, easeOutCubic, fadeWindow, lerp, seg, spring } from './motion.ts';
+import { ExperimentSetupBoard, StageReveal, SubSceneTransition } from './ExplainerPrimitives.tsx';
+import { easeInOutCubic, easeOutCubic, fadeWindow, lerp, seg } from './motion.ts';
 
 const BM = EP04_SCRIPT.beatMap;
 const AM = EP04_SCRIPT.actMap;
@@ -128,7 +128,7 @@ export function Act1StatelessCanvas({
   return (
     <div style={{ opacity: actOpacity }} className="pointer-events-none absolute inset-0">
       {showSetupBoard && (
-        <div className="pointer-events-none absolute inset-x-10 top-[72px] bottom-[148px] z-20">
+        <div className="pointer-events-none absolute inset-x-10 top-7 bottom-[58px] z-20">
           <ExperimentSetupBoard
             t={t}
             start={AM['resend'].start}
@@ -460,7 +460,7 @@ export function Act2NoiseCanvas({
   return (
     <div style={{ opacity: actOpacity }} className="pointer-events-none absolute inset-0">
       {showSetupBoard && (
-        <div className="pointer-events-none absolute inset-x-10 top-[72px] bottom-[148px] z-20">
+        <div className="pointer-events-none absolute inset-x-10 top-7 bottom-[58px] z-20">
           <ExperimentSetupBoard
             t={t}
             start={noiseStart}
@@ -781,7 +781,7 @@ export function Act3PrefixCacheCanvas({
   return (
     <div style={{ opacity: actOpacity }} className="pointer-events-none absolute inset-0">
       {showSetupBoard && (
-        <div className="pointer-events-none absolute inset-x-10 top-[72px] bottom-[148px] z-20">
+        <div className="pointer-events-none absolute inset-x-10 top-7 bottom-[58px] z-20">
           <ExperimentSetupBoard
             t={t}
             start={cacheStart}
@@ -1203,11 +1203,15 @@ export function Act4GoodContextCanvas({ t }: { t: number }) {
   if (actOpacity <= 0.005) return null;
 
   const isRagScene = t >= BM['act4-rag-intro'].start;
+  const blocksShown = t >= BM['act4-4blocks'].start;
+  const exampleShown = t >= BM['act4-example'].start;
+  const ragSmallShown = t >= BM['act4-rag-small'].start;
+  const ragLargeShown = t >= BM['act4-rag-large'].start;
 
   return (
     <div
       style={{ opacity: actOpacity }}
-      className="pointer-events-none absolute inset-x-10 top-[76px] bottom-[152px] flex flex-col justify-between gap-3"
+      className="pointer-events-none absolute inset-x-10 top-7 bottom-[58px] flex flex-col justify-between gap-3"
     >
       <div className="border-b border-stone-200 pb-2.5">
         <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-700">
@@ -1220,72 +1224,112 @@ export function Act4GoodContextCanvas({ t }: { t: number }) {
         </h2>
       </div>
 
-      {!isRagScene ? (
-        <div className="flex flex-1 flex-col justify-between gap-3 min-h-0">
-          <div className="grid grid-cols-4 gap-4">
-            {[
-              { num: '01', title: '最终目标', desc: '这段输出给谁看、打算拿来做什么。' },
-              { num: '02', title: '现状与限制', desc: '字数、语气、技术栈、哪些事情不要做。' },
-              { num: '03', title: '1 个例子/反例', desc: '放一段你喜欢的参考写法，比形容词管用。' },
-              { num: '04', title: '怎么算完成', desc: '输出格式、分几栏，或一句验收标准。' },
-            ].map((b) => (
-              <div key={b.num} className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
-                <div className="font-mono text-xs font-black text-emerald-700">积木 {b.num}</div>
-                <h4 className="mt-1.5 text-[17px] font-black text-slate-900">{b.title}</h4>
-                <p className="mt-1.5 text-[12.5px] leading-relaxed text-slate-600">{b.desc}</p>
-              </div>
-            ))}
-          </div>
+      <SubSceneTransition sceneKey={isRagScene ? 'rag' : 'blocks'} className="flex flex-1 flex-col min-h-0">
+        {!isRagScene ? (
+          <div className="flex flex-1 flex-col justify-between gap-3 min-h-0">
+            <div className="grid grid-cols-4 gap-4">
+              {[
+                { num: '01', title: '最终目标', desc: '这段输出给谁看、打算拿来做什么。' },
+                { num: '02', title: '现状与限制', desc: '字数、语气、技术栈、哪些事情不要做。' },
+                { num: '03', title: '1 个例子/反例', desc: '放一段你喜欢的参考写法，比形容词管用。' },
+                { num: '04', title: '怎么算完成', desc: '输出格式、分几栏，或一句验收标准。' },
+              ].map((b, idx) => (
+                <StageReveal
+                  key={b.num}
+                  show={blocksShown}
+                  active={blocksShown && !exampleShown}
+                  dimmed={exampleShown}
+                  delayMs={idx * 100}
+                  className="h-full"
+                >
+                  <div className="h-full rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
+                    <div className="font-mono text-xs font-black text-emerald-700">积木 {b.num}</div>
+                    <h4 className="mt-1.5 text-[17px] font-black text-slate-900">{b.title}</h4>
+                    <p className="mt-1.5 text-[12.5px] leading-relaxed text-slate-600">{b.desc}</p>
+                  </div>
+                </StageReveal>
+              ))}
+            </div>
 
-          <div className="grid flex-1 grid-cols-12 gap-4 min-h-0">
-            <div className="col-span-5 rounded-2xl border border-rose-200 bg-rose-50/55 p-4 flex flex-col justify-center">
-              <div className="font-mono text-[11px] font-bold text-rose-700">常见含糊问法</div>
-              <div className="mt-2 rounded-xl bg-white border border-rose-200 px-3.5 py-2.5 text-[14px] font-bold text-slate-800">
-                “帮我润色一下这段周报”
-              </div>
-              <p className="mt-2 text-[12px] text-slate-600">缺少读者对象、字数和格式，结果常啰嗦又不像你要的。</p>
-            </div>
-            <div className="col-span-7 rounded-2xl border border-emerald-300 bg-emerald-50/55 p-4 flex flex-col justify-center">
-              <div className="font-mono text-[11px] font-bold text-emerald-800">4 块积木清晰问法</div>
-              <div className="mt-2 rounded-xl bg-white border border-emerald-200 px-3.5 py-2.5 text-[13px] leading-relaxed font-medium text-slate-800">
-                给<strong>非技术老板看</strong>（目标），<strong>控制在 200 字内</strong>（限制），参考下面这段<strong>简洁语气</strong>（例子），按<strong>本周完成 / 下周计划两栏输出</strong>（完成标准）。
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="grid flex-1 grid-cols-2 gap-5 min-h-0">
-          <div className="rounded-3xl border border-sky-200 bg-white p-6 flex flex-col justify-between shadow-xs">
-            <div>
-              <span className="inline-flex rounded-full bg-sky-50 border border-sky-200 px-3 py-0.5 text-[11.5px] font-bold text-sky-800">
-                资料小且关系紧密
-              </span>
-              <h3 className="mt-3 text-[21px] font-black text-slate-900">直接全文放上书桌</h3>
-              <p className="mt-2 text-[13.5px] leading-relaxed text-slate-600">
-                比如 2～3 个关联小文件、一份两页说明书或一段短报错。总字数不多，全文直给最省心，不会漏掉前后呼应。
-              </p>
-            </div>
-            <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 font-mono text-[12px] text-sky-950">
-              [File A] + [File B] + [报错 3 行] → 全部进窗口 → 精准理解
+            <div className="grid flex-1 grid-cols-12 gap-4 min-h-0">
+              <StageReveal
+                show={exampleShown}
+                active={exampleShown}
+                delayMs={0}
+                className="col-span-5 h-full"
+              >
+                <div className="h-full rounded-2xl border border-rose-200 bg-rose-50/55 p-4 flex flex-col justify-center">
+                  <div className="font-mono text-[11px] font-bold text-rose-700">常见含糊问法</div>
+                  <div className="mt-2 rounded-xl bg-white border border-rose-200 px-3.5 py-2.5 text-[14px] font-bold text-slate-800">
+                    “帮我润色一下这段周报”
+                  </div>
+                  <p className="mt-2 text-[12px] text-slate-600">缺少读者对象、字数和格式，结果常啰嗦又不像你要的。</p>
+                </div>
+              </StageReveal>
+              <StageReveal
+                show={exampleShown}
+                active={exampleShown}
+                delayMs={180}
+                className="col-span-7 h-full"
+              >
+                <div className="h-full rounded-2xl border border-emerald-300 bg-emerald-50/55 p-4 flex flex-col justify-center">
+                  <div className="font-mono text-[11px] font-bold text-emerald-800">4 块积木清晰问法</div>
+                  <div className="mt-2 rounded-xl bg-white border border-emerald-200 px-3.5 py-2.5 text-[13px] leading-relaxed font-medium text-slate-800">
+                    给<strong>非技术老板看</strong>（目标），<strong>控制在 200 字内</strong>（限制），参考下面这段<strong>简洁语气</strong>（例子），按<strong>本周完成 / 下周计划两栏输出</strong>（完成标准）。
+                  </div>
+                </div>
+              </StageReveal>
             </div>
           </div>
+        ) : (
+          <div className="grid flex-1 grid-cols-2 gap-5 min-h-0">
+            <StageReveal
+              show={ragSmallShown}
+              active={ragSmallShown && !ragLargeShown}
+              dimmed={ragLargeShown}
+              delayMs={0}
+              className="h-full"
+            >
+              <div className="h-full rounded-3xl border border-sky-200 bg-white p-6 flex flex-col justify-between shadow-xs">
+                <div>
+                  <span className="inline-flex rounded-full bg-sky-50 border border-sky-200 px-3 py-0.5 text-[11.5px] font-bold text-sky-800">
+                    资料小且关系紧密
+                  </span>
+                  <h3 className="mt-3 text-[21px] font-black text-slate-900">直接全文放上书桌</h3>
+                  <p className="mt-2 text-[13.5px] leading-relaxed text-slate-600">
+                    比如 2～3 个关联小文件、一份两页说明书或一段短报错。总字数不多，全文直给最省心，不会漏掉前后呼应。
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 font-mono text-[12px] text-sky-950">
+                  [File A] + [File B] + [报错 3 行] → 全部进窗口 → 精准理解
+                </div>
+              </div>
+            </StageReveal>
 
-          <div className="rounded-3xl border border-emerald-300 bg-white p-6 flex flex-col justify-between shadow-xs">
-            <div>
-              <span className="inline-flex rounded-full bg-emerald-600 px-3 py-0.5 text-[11.5px] font-bold text-white">
-                几十个文件 / 上百页 PDF
-              </span>
-              <h3 className="mt-3 text-[21px] font-black text-slate-900">先检索，再上桌（RAG）</h3>
-              <p className="mt-2 text-[13.5px] leading-relaxed text-slate-600">
-                别硬塞满窗口——那会摊薄 100% 注意力。先用搜索工具或 RAG（检索增强）挑出最相关的几段，再把那几段摆给模型看。
-              </p>
-            </div>
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 font-mono text-[12px] text-emerald-950">
-              100 页资料库 → 搜索挑出 3 段相关内容 → 只把 3 段摆上书桌
-            </div>
+            <StageReveal
+              show={ragLargeShown}
+              active={ragLargeShown}
+              delayMs={120}
+              className="h-full"
+            >
+              <div className="h-full rounded-3xl border border-emerald-300 bg-white p-6 flex flex-col justify-between shadow-xs">
+                <div>
+                  <span className="inline-flex rounded-full bg-emerald-600 px-3 py-0.5 text-[11.5px] font-bold text-white">
+                    几十个文件 / 上百页 PDF
+                  </span>
+                  <h3 className="mt-3 text-[21px] font-black text-slate-900">先检索，再上桌（RAG）</h3>
+                  <p className="mt-2 text-[13.5px] leading-relaxed text-slate-600">
+                    别硬塞满窗口——那会摊薄 100% 注意力。先用搜索工具或 RAG（检索增强）挑出最相关的几段，再把那几段摆给模型看。
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 font-mono text-[12px] text-emerald-950">
+                  100 页资料库 → 搜索挑出 3 段相关内容 → 只把 3 段摆上书桌
+                </div>
+              </div>
+            </StageReveal>
           </div>
-        </div>
-      )}
+        )}
+      </SubSceneTransition>
     </div>
   );
 }
@@ -1305,19 +1349,18 @@ export function Act4SummaryCanvas({
   onNext: () => void;
 }) {
   const sumStart = AM['summary'].start;
-  const sumDur = AM['summary'].end - sumStart;
   const actOpacity = fadeWindow(t, sumStart - 0.5, sumStart + 0.1, AM['summary'].end + 999, AM['summary'].end + 1000);
   if (actOpacity <= 0.005) return null;
 
-  const p1 = spring(t, sumStart + sumDur * 0.02, { duration: 0.45 });
-  const p2 = spring(t, sumStart + sumDur * 0.18, { duration: 0.45 });
-  const p3 = spring(t, sumStart + sumDur * 0.35, { duration: 0.45 });
-  const ctaP = spring(t, sumStart + sumDur * 0.48, { duration: 0.5 });
+  const compactShown = t >= BM['act5-compact'].start;
+  const clearShown = t >= BM['act5-clear'].start;
+  const diskShown = t >= BM['act5-disk'].start;
+  const bridgeShown = t >= BM['act5-bridge'].start;
 
   return (
     <div
       style={{ opacity: actOpacity }}
-      className="pointer-events-none absolute inset-x-0 top-[68px] bottom-[88px] flex flex-col items-center justify-center px-16"
+      className="pointer-events-none absolute inset-x-0 top-7 bottom-14 flex flex-col items-center justify-center px-16"
     >
       <span className="rounded-full border border-stone-200 bg-white px-3.5 py-1 font-mono text-xs font-bold text-slate-700">
         EP 04 · /compact、/clear 与长期规矩落盘
@@ -1327,75 +1370,93 @@ export function Act4SummaryCanvas({
       </h2>
 
       <div className="mt-5 grid w-full max-w-[1080px] grid-cols-3 gap-5">
-        <div
-          style={{ opacity: p1, transform: `translateY(${lerp(16, 0, p1)}px)` }}
-          className="rounded-3xl border border-sky-200 bg-white p-5 shadow-xs"
+        <StageReveal
+          show={compactShown}
+          active={compactShown && !clearShown}
+          dimmed={clearShown && !bridgeShown}
+          delayMs={0}
+          className="h-full"
         >
-          <div className="font-mono text-sm font-black text-sky-700">/compact · 压摘要继续</div>
-          <h4 className="mt-1.5 text-lg font-black text-slate-900">方向对，只是对话太长</h4>
-          <p className="mt-2 text-xs leading-relaxed font-medium text-slate-600">
-            任务推进顺利但历史堆得太厚、重发变贵时，把前面压成简短摘要继续往下做。
-          </p>
-        </div>
+          <div className="h-full rounded-3xl border border-sky-200 bg-white p-5 shadow-xs">
+            <div className="font-mono text-sm font-black text-sky-700">/compact · 压摘要继续</div>
+            <h4 className="mt-1.5 text-lg font-black text-slate-900">方向对，只是对话太长</h4>
+            <p className="mt-2 text-xs leading-relaxed font-medium text-slate-600">
+              任务推进顺利但历史堆得太厚、重发变贵时，把前面压成简短摘要继续往下做。
+            </p>
+          </div>
+        </StageReveal>
 
-        <div
-          style={{ opacity: p2, transform: `translateY(${lerp(16, 0, p2)}px)` }}
-          className="rounded-3xl border border-rose-200 bg-white p-5 shadow-xs"
+        <StageReveal
+          show={clearShown}
+          active={clearShown && !diskShown}
+          dimmed={diskShown && !bridgeShown}
+          delayMs={100}
+          className="h-full"
         >
-          <div className="font-mono text-sm font-black text-rose-700">/clear · 清零重开</div>
-          <h4 className="mt-1.5 text-lg font-black text-slate-900">方向歪了，或换新任务</h4>
-          <p className="mt-2 text-xs leading-relaxed font-medium text-slate-600">
-            绕了几轮没收敛、上下文里堆满报错和失败试错时，直接清零重开，把 100% 注意力还给新起点。
-          </p>
-        </div>
+          <div className="h-full rounded-3xl border border-rose-200 bg-white p-5 shadow-xs">
+            <div className="font-mono text-sm font-black text-rose-700">/clear · 清零重开</div>
+            <h4 className="mt-1.5 text-lg font-black text-slate-900">方向歪了，或换新任务</h4>
+            <p className="mt-2 text-xs leading-relaxed font-medium text-slate-600">
+              绕了几轮没收敛、上下文里堆满报错和失败试错时，直接清零重开，把 100% 注意力还给新起点。
+            </p>
+          </div>
+        </StageReveal>
 
-        <div
-          style={{ opacity: p3, transform: `translateY(${lerp(16, 0, p3)}px)` }}
-          className="rounded-3xl border border-emerald-300 bg-emerald-50/55 p-5 shadow-xs"
+        <StageReveal
+          show={diskShown}
+          active={diskShown && !bridgeShown}
+          delayMs={200}
+          className="h-full"
         >
-          <div className="font-mono text-sm font-black text-emerald-800">落盘法则 · 写进文件</div>
-          <h4 className="mt-1.5 text-lg font-black text-slate-900">压缩一定会丢细节</h4>
-          <p className="mt-2 text-xs leading-relaxed font-medium text-slate-700">
-            长期规矩别指望靠聊天记录记住——写进 <code className="font-mono">SPEC.md</code> 或 <code className="font-mono">AGENTS.md</code>，固定在静态前缀最前面。
-          </p>
-        </div>
+          <div className="h-full rounded-3xl border border-emerald-300 bg-emerald-50/55 p-5 shadow-xs">
+            <div className="font-mono text-sm font-black text-emerald-800">落盘法则 · 写进文件</div>
+            <h4 className="mt-1.5 text-lg font-black text-slate-900">压缩一定会丢细节</h4>
+            <p className="mt-2 text-xs leading-relaxed font-medium text-slate-700">
+              长期规矩别指望靠聊天记录记住——写进 <code className="font-mono">SPEC.md</code> 或 <code className="font-mono">AGENTS.md</code>，固定在静态前缀最前面。
+            </p>
+          </div>
+        </StageReveal>
       </div>
 
-      <div
-        style={{ opacity: ctaP, transform: `translateY(${lerp(14, 0, ctaP)}px)` }}
-        className="pointer-events-auto mt-5 flex w-full max-w-[1080px] flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-200 bg-blue-50/85 px-6 py-3.5"
+      <StageReveal
+        show={bridgeShown}
+        active={bridgeShown}
+        delayMs={300}
+        className={`mt-5 w-full max-w-[1080px] ${bridgeShown ? 'pointer-events-auto' : ''}`}
       >
-        <div className="min-w-0 flex-1">
-          <div className="font-mono text-[11px] font-bold text-blue-700">下集预告 · EP 05（note-cli 第 2 幕）</div>
-          <p className="mt-0.5 text-sm font-bold text-slate-900">
-            手动删日志、敲命令还是麻烦——下一集看 Agent 与 Harness 如何用 10 行护栏代码自动拦住冗余输出、管住上下文。
-          </p>
+        <div className="flex w-full flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-200 bg-blue-50/85 px-6 py-3.5">
+          <div className="min-w-0 flex-1">
+            <div className="font-mono text-[11px] font-bold text-blue-700">下集预告 · EP 05（note-cli 第 2 幕）</div>
+            <p className="mt-0.5 text-sm font-bold text-slate-900">
+              手动删日志、敲命令还是麻烦——下一集看 Agent 与 Harness 如何用 10 行护栏代码自动拦住冗余输出、管住上下文。
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenQuiz}
+              className="rounded-xl border border-blue-300 bg-white px-4 py-2 text-xs font-extrabold text-blue-700 hover:bg-blue-50 cursor-pointer"
+            >
+              做 3 题概念自测
+            </button>
+            <button
+              type="button"
+              onClick={onReplay}
+              className="rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-stone-100 cursor-pointer"
+            >
+              再看一遍
+            </button>
+            <button
+              type="button"
+              onClick={onNext}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
+            >
+              进入 EP 05
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onOpenQuiz}
-            className="rounded-xl border border-blue-300 bg-white px-4 py-2 text-xs font-extrabold text-blue-700 hover:bg-blue-50 cursor-pointer"
-          >
-            做 3 题概念自测
-          </button>
-          <button
-            type="button"
-            onClick={onReplay}
-            className="rounded-xl border border-stone-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-stone-100 cursor-pointer"
-          >
-            再看一遍
-          </button>
-          <button
-            type="button"
-            onClick={onNext}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
-          >
-            进入 EP 05
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      </StageReveal>
     </div>
   );
 }

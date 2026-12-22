@@ -17,7 +17,7 @@ import noiseData from '../fixtures/02-context-noise.json';
 import webData from '../fixtures/03-web-search.json';
 import { markLabExplored } from '../lib/progress.ts';
 import { CodeBlock } from './CodeBlock.tsx';
-import { CompareModal, shouldAutoOpenModal } from './CompareModal.tsx';
+import { CompareModal, shouldAutoOpenModal, useInsideModal } from './CompareModal.tsx';
 import { RichMarkdown } from './RichMarkdown.tsx';
 
 interface ApiMetricsComparatorProps {
@@ -35,7 +35,8 @@ function CacheComparator() {
   const [showRawJson, setShowRawJson] = useState(false);
   const [scanPct, setScanPct] = useState(0);
   const [scanning, setScanning] = useState(false);
-  const [modalOpen, setModalOpen] = useState(() => shouldAutoOpenModal('cache'));
+  const insideModal = useInsideModal();
+  const [modalOpen, setModalOpen] = useState(() => !insideModal && shouldAutoOpenModal('cache'));
 
   const aRun2 = cacheData.groups.group_a_broken_prefix.runs[1];
   const bRun2 = cacheData.groups.group_b_stable_prefix.runs[1];
@@ -109,14 +110,16 @@ function CacheComparator() {
               重播扫描波动画
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-            浮窗查看完整对照
-          </button>
+          {!insideModal && (
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              浮窗查看完整对照
+            </button>
+          )}
         </div>
       </div>
 
@@ -443,10 +446,11 @@ function CacheComparator() {
         )}
       </div>
 
-      <CompareModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={`Prompt Cache Hit 全屏完整对照 · ${cacheData.model}`}
+      {!insideModal && (
+        <CompareModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          title={`Prompt Cache Hit 全屏完整对照 · ${cacheData.model}`}
         subtitle="A 组首行时间戳失效 vs. B 组静态前置命中（97.9% Hit）"
         toolbar={
           <button
@@ -548,6 +552,7 @@ function CacheComparator() {
           </div>
         </div>
       </CompareModal>
+      )}
     </div>
   );
 }
@@ -555,9 +560,10 @@ function CacheComparator() {
 function NoiseComparator() {
   const clean = noiseData.clean_group;
   const noisy = noiseData.noisy_group;
+  const insideModal = useInsideModal();
   const [showPromptDiff, setShowPromptDiff] = useState(true);
   const [expandNoisyOutput, setExpandNoisyOutput] = useState(false);
-  const [modalOpen, setModalOpen] = useState(() => shouldAutoOpenModal('noise'));
+  const [modalOpen, setModalOpen] = useState(() => !insideModal && shouldAutoOpenModal('noise'));
   const [modalFilter, setModalFilter] = useState<'both' | 'prompt' | 'output'>('both');
 
   return (
@@ -581,14 +587,16 @@ function NoiseComparator() {
           >
             {showPromptDiff ? '收起输入 Prompt 对比' : '展开输入 Prompt 对比'}
           </button>
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-            浮窗并排对比
-          </button>
+          {!insideModal && (
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              浮窗并排对比
+            </button>
+          )}
         </div>
       </div>
 
@@ -713,10 +721,11 @@ function NoiseComparator() {
         </div>
       </div>
 
-      <CompareModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={`Clean vs. Noisy 上下文全屏对照（${noiseData.model}）`}
+      {!insideModal && (
+        <CompareModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          title={`Clean vs. Noisy 上下文全屏对照（${noiseData.model}）`}
         subtitle={`真实根因：${noiseData.root_cause_truth}`}
         toolbar={
           <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5 text-[11px]">
@@ -732,7 +741,7 @@ function NoiseComparator() {
                 type="button"
                 onClick={() => setModalFilter(id)}
                 className={`rounded-md px-2.5 py-1 font-semibold transition ${
-                  modalFilter === id ? 'bg-white text-blue-700 shadow-2xs' : 'text-stone-600'
+                  modalFilter === id ? 'bg-stone-900 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 {label}
@@ -799,6 +808,7 @@ function NoiseComparator() {
           )}
         </div>
       </CompareModal>
+      )}
     </div>
   );
 }
@@ -806,7 +816,8 @@ function NoiseComparator() {
 function WebSearchComparator() {
   const noS = webData.without_search;
   const withS = webData.with_cropped_fetch;
-  const [modalOpen, setModalOpen] = useState(() => shouldAutoOpenModal('web-search'));
+  const insideModal = useInsideModal();
+  const [modalOpen, setModalOpen] = useState(() => !insideModal && shouldAutoOpenModal('web-search'));
 
   return (
     <div className="not-prose my-6 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
@@ -819,14 +830,16 @@ function WebSearchComparator() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-stone-500">数据源：{webData.source_url}</span>
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-            浮窗对比
-          </button>
+          {!insideModal && (
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              浮窗对比
+            </button>
+          )}
         </div>
       </div>
 
@@ -907,10 +920,11 @@ function WebSearchComparator() {
         </div>
       </div>
 
-      <CompareModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="Web Search 时效与网页裁剪全屏对照"
+      {!insideModal && (
+        <CompareModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          title="Web Search 时效与网页裁剪全屏对照"
         subtitle={`数据源：${webData.source_url}`}
       >
         <div className="space-y-4">
@@ -940,6 +954,7 @@ function WebSearchComparator() {
           </div>
         </div>
       </CompareModal>
+      )}
     </div>
   );
 }

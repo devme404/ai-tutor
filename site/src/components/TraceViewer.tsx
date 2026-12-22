@@ -13,31 +13,50 @@ import {
 } from 'lucide-react';
 import { markLabExplored } from '../lib/progress.ts';
 import type { TraceDocument } from '../lib/types.ts';
-import { CompareModal, shouldAutoOpenModal } from './CompareModal.tsx';
+import { CompareModal, shouldAutoOpenModal, useInsideModal } from './CompareModal.tsx';
 import { AgentStreamFeed } from './trace/AgentStreamFeed.tsx';
 import { OutcomeBanner, PipelineStrip, TokenSparkline } from './trace/StepCards.tsx';
 import { StepInspector } from './trace/StepInspector.tsx';
 import { findPairedCallStep, summarizeStep, type StreamSpeed } from './trace/traceUtils.ts';
 
-import miniBroken from '../fixtures/03-mini-agent-broken.json';
-import miniSafe from '../fixtures/03-mini-agent-safe.json';
-import harnessOc from '../fixtures/03-harness-opencode.json';
-import harnessPi from '../fixtures/03-harness-pi.json';
-import cuDoc from '../fixtures/03-computer-use.json';
-import vibeDisaster from '../fixtures/04-vibe-disaster.json';
-import specSuccess from '../fixtures/04-spec-success.json';
-import workflowDoc from '../fixtures/05-workflow-trace.json';
+type PresetKey = 'mini-agent' | 'harness' | 'computer-use' | 'vibe-vs-spec' | 'workflow';
 
-const PRESETS: Record<string, TraceDocument[]> = {
-  'mini-agent': [miniBroken as TraceDocument, miniSafe as TraceDocument],
-  harness: [harnessOc as TraceDocument, harnessPi as TraceDocument],
-  'computer-use': [cuDoc as TraceDocument],
-  'vibe-vs-spec': [vibeDisaster as TraceDocument, specSuccess as TraceDocument],
-  workflow: [workflowDoc as TraceDocument],
+const presetCache = new Map<PresetKey, TraceDocument[]>();
+
+const PRESET_LOADERS: Record<PresetKey, () => Promise<TraceDocument[]>> = {
+  'mini-agent': async () => {
+    const [broken, safe] = await Promise.all([
+      import('../fixtures/03-mini-agent-broken.json'),
+      import('../fixtures/03-mini-agent-safe.json'),
+    ]);
+    return [broken.default as TraceDocument, safe.default as TraceDocument];
+  },
+  harness: async () => {
+    const [oc, pi] = await Promise.all([
+      import('../fixtures/03-harness-opencode.json'),
+      import('../fixtures/03-harness-pi.json'),
+    ]);
+    return [oc.default as TraceDocument, pi.default as TraceDocument];
+  },
+  'computer-use': async () => {
+    const cu = await import('../fixtures/03-computer-use.json');
+    return [cu.default as TraceDocument];
+  },
+  'vibe-vs-spec': async () => {
+    const [vibe, spec] = await Promise.all([
+      import('../fixtures/04-vibe-disaster.json'),
+      import('../fixtures/04-spec-success.json'),
+    ]);
+    return [vibe.default as TraceDocument, spec.default as TraceDocument];
+  },
+  workflow: async () => {
+    const wf = await import('../fixtures/05-workflow-trace.json');
+    return [wf.default as TraceDocument];
+  },
 };
 
-interface TraceViewerProps {
-  preset?: keyof typeof PRESETS;
+export interface TraceViewerProps {
+  preset?: PresetKey;
   docs?: TraceDocument[];
   initialDocIdx?: number;
   initialVisibleSteps?: number;
@@ -51,7 +70,97 @@ export function TraceViewer({
   initialVisibleSteps,
   autoStartPlay = false,
 }: TraceViewerProps) {
-  const list = docs ?? (preset ? PRESETS[preset] : PRESETS['mini-agent']);
+  const resolvedPreset: PresetKey = preset ?? 'mini-agent';
+  const [loadedDocs, setLoadedDocs] = useState<TraceDocument[] | null>(() => {
+    if (docs) return docs;
+    return presetCache.get(resolvedPreset) ?? null;
+  });
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (docs) {
+      setLoadedDocs(docs);
+      setLoadError(null);
+      return;
+    }
+
+    const cached = presetCache.get(resolvedPreset);
+    if (cached) {
+      setLoadedDocs(cached);
+      setLoadError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadedDocs(null);
+    setLoadError(null);
+
+    PRESET_LOADERS[resolvedPreset]()
+      .then((result) => {
+        presetCache.set(resolvedPreset, result);
+        if (!cancelled) {
+          setLoadedDocs(result);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : '轨迹数据加载失败');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [docs, resolvedPreset]);
+
+  const list = docs ?? loadedDocs;
+
+  if (loadError) {
+    return (
+      <div className="not-prose my-6 rounded-2xl border border-rose-200 bg-rose-50/70 p-6 text-center text-sm text-rose-800 shadow-xs">
+        <p className="font-bold">加载实录轨迹数据失败</p>
+        <p className="mt-1 text-xs text-rose-700">{loadError}</p>
+      </div>
+    );
+  }
+
+  if (!list || list.length === 0) {
+    return (
+      <div className="not-prose my-6 flex flex-col items-center justify-center rounded-2xl border border-stone-200 bg-stone-50/80 px-6 py-10 text-center shadow-xs">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-stone-300 border-t-stone-800" />
+        <p className="mt-3 text-sm font-semibold text-stone-700">正在加载实录轨迹数据…</p>
+        <p className="mt-1 text-xs text-stone-500">按需加载轨迹预设：{resolvedPreset}</p>
+      </div>
+    );
+  }
+
+  return (
+    <TraceViewerLoaded
+      list={list}
+      preset={resolvedPreset}
+      initialDocIdx={initialDocIdx}
+      initialVisibleSteps={initialVisibleSteps}
+      autoStartPlay={autoStartPlay}
+    />
+  );
+}
+
+interface TraceViewerLoadedProps {
+  list: TraceDocument[];
+  preset: PresetKey;
+  initialDocIdx: number;
+  initialVisibleSteps?: number;
+  autoStartPlay: boolean;
+}
+
+function TraceViewerLoaded({
+  list,
+  preset,
+  initialDocIdx,
+  initialVisibleSteps,
+  autoStartPlay,
+}: TraceViewerLoadedProps) {
+  const insideModal = useInsideModal();
   const [activeDocIdx, setActiveDocIdx] = useState(initialDocIdx);
   const [visibleStepsMap, setVisibleStepsMap] = useState<Record<string, number>>(() => {
     const first = list[initialDocIdx] ?? list[0];
@@ -67,7 +176,7 @@ export function TraceViewer({
   const [streamStepIdx, setStreamStepIdx] = useState<number | null>(null);
   const [streamProgress, setStreamProgress] = useState(1);
   const [streamRunId, setStreamRunId] = useState(0);
-  const [modalOpen, setModalOpen] = useState(() => shouldAutoOpenModal('trace'));
+  const [modalOpen, setModalOpen] = useState(() => !insideModal && shouldAutoOpenModal('trace'));
 
   const doc = list[activeDocIdx] ?? list[0];
   const visibleCount = visibleStepsMap[doc.id] ?? Math.min(2, doc.steps.length);
@@ -213,21 +322,23 @@ export function TraceViewer({
       <div className="not-prose my-6 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
         <TraceWorkspace
           {...workspaceProps}
-          inModal={false}
-          onOpenModal={() => setModalOpen(true)}
+          inModal={insideModal}
+          onOpenModal={!insideModal ? () => setModalOpen(true) : undefined}
         />
       </div>
 
-      <CompareModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={`Agent 流式执行全屏回放 · ${doc.title}`}
-        subtitle={doc.subtitle}
-      >
-        <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
-          <TraceWorkspace {...workspaceProps} inModal />
-        </div>
-      </CompareModal>
+      {!insideModal && (
+        <CompareModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          title={`Agent 流式执行全屏回放 · ${doc.title}`}
+          subtitle={doc.subtitle}
+        >
+          <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xs">
+            <TraceWorkspace {...workspaceProps} inModal />
+          </div>
+        </CompareModal>
+      )}
     </>
   );
 }
@@ -382,7 +493,7 @@ function TraceWorkspace({
                 type="button"
                 onClick={() => setViewMode('stream')}
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold transition ${
-                  viewMode === 'stream' ? 'bg-white text-blue-700 shadow-2xs' : 'text-stone-600'
+                  viewMode === 'stream' ? 'bg-stone-900 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 <Radio className="h-3 w-3" />
@@ -392,7 +503,7 @@ function TraceWorkspace({
                 type="button"
                 onClick={() => setViewMode('split')}
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold transition ${
-                  viewMode === 'split' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
+                  viewMode === 'split' ? 'bg-stone-900 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 <PanelLeft className="h-3 w-3" />

@@ -28,7 +28,7 @@ export const ALL_LABS: LabCatalogEntry[] = [
   { id: 'attention-cache', label: '注意力分散与 Cache 扫描', epCode: 'EP 04', slug: '04-context-cache', labTabId: 'cache' },
   { id: 'agent-loop', label: 'Agent 护栏与工具阶梯', epCode: 'EP 05', slug: '05-agent-harness', labTabId: 'mini' },
   { id: 'vibe-race', label: 'Vibe vs. Spec 63.0× 对比', epCode: 'EP 06', slug: '06-build-project', labTabId: 'race' },
-  { id: 'vision-eval', label: '本地部署与 15 图多模态 Eval', epCode: 'EP 07', slug: '07-extensions', labTabId: 'moe' },
+  { id: 'vision-eval', label: '15 图多模态 Eval 与本地部署', epCode: 'EP 07', slug: '07-extensions', labTabId: 'vision' },
 ];
 
 const STORAGE_KEY = 'ai-weekend-manual:explored-labs:v2';

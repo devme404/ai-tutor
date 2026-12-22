@@ -19,79 +19,51 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { isValidElement, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
+import {
+  isValidElement,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
+import { ChapterQuiz, useQuizDoneSlugs } from './components/ChapterQuiz.tsx';
 import { CheatSheetModal } from './components/CheatSheetModal.tsx';
 import { CodeBlock } from './components/CodeBlock.tsx';
-import { CodeVisualEmbed } from './components/CodeVisualEmbed.tsx';
 import { shouldAutoOpenModal } from './components/CompareModal.tsx';
-import { CostSimulator } from './components/CostSimulator.tsx';
-import { EcosystemRadar } from './components/EcosystemRadar.tsx';
 import { GuidedTheater } from './components/GuidedTheater.tsx';
 import {
-  markQuizDoneSlug,
+  TheaterChromeContext,
   TheaterEntryContext,
 } from './components/explainer/InteractiveCanvasShell.tsx';
-import { LlmEvolutionTimeline } from './components/LlmEvolutionTimeline.tsx';
 import { AttentionDilutionStage } from './components/AttentionDilutionStage.tsx';
 import { SceneIndexModal } from './components/SceneIndexModal.tsx';
-import { StarterKitPanel } from './components/StarterKitPanel.tsx';
-import { ToolLadderInteractive } from './components/ToolLadderInteractive.tsx';
+import {
+  LazyTokenizerMoeCalc as TokenizerMoeCalc,
+  LazyBlindTestArena as BlindTestArena,
+  LazyApiMetricsComparator as ApiMetricsComparator,
+  LazyTraceViewer as TraceViewer,
+  LazyVisionEvalBoard as VisionEvalBoard,
+  LazyVibeVsSpecRace as VibeVsSpecRace,
+  LazyEffortQuantStage as EffortQuantStage,
+  LazyMissionProjectsStage as MissionProjectsStage,
+  LazySummaryAchievementStage as SummaryAchievementStage,
+  LazyVerifiabilityStage as VerifiabilityStage,
+  LazyWeekendMapStage as WeekendMapStage,
+  LazyCodeVisualEmbed as CodeVisualEmbed,
+  LazyCostSimulator as CostSimulator,
+  LazyEcosystemRadar as EcosystemRadar,
+  LazyStarterKitPanel as StarterKitPanel,
+  LazyLlmEvolutionTimeline as LlmEvolutionTimeline,
+  LazyToolLadderInteractive as ToolLadderInteractive,
+} from './components/lazyLabs.tsx';
 import { EPISODES, type EpisodeCatalogItem } from './data/courseCatalog.ts';
 import snapshot from './data/ecosystem-snapshot.json';
 import { ALL_LABS, useExploredLabs } from './lib/progress.ts';
-
-function WidgetLoadingFallback() {
-  return (
-    <div className="not-prose my-4 flex items-center justify-center rounded-xl border border-stone-200 bg-stone-50/80 px-4 py-6 text-xs font-medium text-stone-500">
-      正在加载交互实验组件…
-    </div>
-  );
-}
-
-function withWidgetSuspense<P extends object>(LazyComp: LazyExoticComponent<ComponentType<P>>) {
-  return function SuspendedWidget(props: P) {
-    return (
-      <Suspense fallback={<WidgetLoadingFallback />}>
-        <LazyComp {...props} />
-      </Suspense>
-    );
-  };
-}
-
-const TokenizerMoeCalc = withWidgetSuspense(
-  lazy(() => import('./components/TokenizerMoeCalc.tsx').then((m) => ({ default: m.TokenizerMoeCalc }))),
-);
-const BlindTestArena = withWidgetSuspense(
-  lazy(() => import('./components/BlindTestArena.tsx').then((m) => ({ default: m.BlindTestArena }))),
-);
-const ApiMetricsComparator = withWidgetSuspense(
-  lazy(() => import('./components/ApiMetricsComparator.tsx').then((m) => ({ default: m.ApiMetricsComparator }))),
-);
-const TraceViewer = withWidgetSuspense(
-  lazy(() => import('./components/TraceViewer.tsx').then((m) => ({ default: m.TraceViewer }))),
-);
-const VisionEvalBoard = withWidgetSuspense(
-  lazy(() => import('./components/VisionEvalBoard.tsx').then((m) => ({ default: m.VisionEvalBoard }))),
-);
-const VibeVsSpecRace = withWidgetSuspense(
-  lazy(() => import('./components/VibeVsSpecRace.tsx').then((m) => ({ default: m.VibeVsSpecRace }))),
-);
-const EffortQuantStage = withWidgetSuspense(
-  lazy(() => import('./components/stages/ExtraStages.tsx').then((m) => ({ default: m.EffortQuantStage }))),
-);
-const MissionProjectsStage = withWidgetSuspense(
-  lazy(() => import('./components/stages/ExtraStages.tsx').then((m) => ({ default: m.MissionProjectsStage }))),
-);
-const SummaryAchievementStage = withWidgetSuspense(
-  lazy(() => import('./components/stages/ExtraStages.tsx').then((m) => ({ default: m.SummaryAchievementStage }))),
-);
-const VerifiabilityStage = withWidgetSuspense(
-  lazy(() => import('./components/stages/ExtraStages.tsx').then((m) => ({ default: m.VerifiabilityStage }))),
-);
-const WeekendMapStage = withWidgetSuspense(
-  lazy(() => import('./components/stages/ExtraStages.tsx').then((m) => ({ default: m.WeekendMapStage }))),
-);
 
 const Chapter01 = lazy(() => import('./content/01_landscape.mdx'));
 const Chapter02 = lazy(() => import('./content/02_principles.mdx'));
@@ -217,6 +189,10 @@ export function App() {
   const [sceneIndexOpen, setSceneIndexOpen] = useState(() => shouldAutoOpenModal('scenes'));
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const [labsPopoverOpen, setLabsPopoverOpen] = useState(false);
+  const [activeActLabel, setActiveActLabel] = useState<string | null>(null);
+  const [openModalNonce, setOpenModalNonce] = useState(0);
+  const [focusMode, setFocusMode] = useState(false);
+  const [epMenuOpen, setEpMenuOpen] = useState(false);
   const [largeText, setLargeText] = useState(() => {
     try {
       return localStorage.getItem(SCALE_STORAGE_KEY) === 'large';
@@ -228,11 +204,24 @@ export function App() {
   const [tocHeadings, setTocHeadings] = useState<TocHeading[]>([]);
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
   const [hasLabWidget, setHasLabWidget] = useState(false);
-  const [handbookQuizAnswers, setHandbookQuizAnswers] = useState<Record<string, number>>({});
-  const [handbookQuizPassed, setHandbookQuizPassed] = useState<Record<string, boolean>>({});
   const articleRef = useRef<HTMLDivElement>(null);
   const labsPopoverRef = useRef<HTMLDivElement>(null);
+  const epMenuRef = useRef<HTMLDivElement>(null);
   const exploredLabs = useExploredLabs();
+  const quizDoneMap = useQuizDoneSlugs();
+
+  const toggleFocusMode = useCallback(() => setFocusMode((v) => !v), []);
+
+  const theaterChromeValue = useMemo(
+    () => ({
+      activeActLabel,
+      setActiveActLabel,
+      openModalNonce,
+      focusMode,
+      toggleFocusMode,
+    }),
+    [activeActLabel, openModalNonce, focusMode, toggleFocusMode],
+  );
 
   const [readSlugs, setReadSlugs] = useState<string[]>(() => {
     try {
@@ -249,13 +238,16 @@ export function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (!sceneIndexOpen && document.body.dataset.modalOpen === 'true') {
+          return;
+        }
         e.preventDefault();
         setSceneIndexOpen((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [sceneIndexOpen]);
 
   useEffect(() => {
     if (!labsPopoverOpen) return;
@@ -264,9 +256,38 @@ export function App() {
         setLabsPopoverOpen(false);
       }
     };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setLabsPopoverOpen(false);
+      }
+    };
     window.addEventListener('mousedown', onClickOutside);
-    return () => window.removeEventListener('mousedown', onClickOutside);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onClickOutside);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [labsPopoverOpen]);
+
+  useEffect(() => {
+    if (!epMenuOpen) return;
+    const onClickOutside = (ev: MouseEvent) => {
+      if (epMenuRef.current && !epMenuRef.current.contains(ev.target as Node)) {
+        setEpMenuOpen(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setEpMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onClickOutside);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onClickOutside);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [epMenuOpen]);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -292,17 +313,11 @@ export function App() {
     const root = articleRef.current;
     if (!root) return;
 
-    const h2List = Array.from(root.querySelectorAll('h2'));
-    const headings: TocHeading[] = h2List.map((el, i) => {
-      const id = el.id || `sec-${activeSlug}-${i}`;
-      el.id = id;
-      return { id, text: el.textContent?.trim() || `小节 ${i + 1}` };
-    });
-    setTocHeadings(headings);
-    setActiveHeadingId(headings[0]?.id ?? '');
-    setHasLabWidget(Boolean(root.querySelector('.not-prose')));
+    let h2List: HTMLHeadingElement[] = [];
+    let headings: TocHeading[] = [];
+    let rafId: number | null = null;
 
-    const onScroll = () => {
+    const updateScroll = () => {
       const docEl = document.documentElement;
       const maxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
       setScrollPct(Math.min(100, Math.max(0, Math.round((window.scrollY / maxScroll) * 100))));
@@ -316,9 +331,40 @@ export function App() {
       setActiveHeadingId(currentId);
     };
 
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    const scanHeadings = () => {
+      h2List = Array.from(root.querySelectorAll('h2'));
+      headings = h2List.map((el, i) => {
+        const id = el.id || `sec-${activeSlug}-${i}`;
+        el.id = id;
+        return { id, text: el.textContent?.trim() || `小节 ${i + 1}` };
+      });
+      setTocHeadings(headings);
+      setActiveHeadingId((prev) =>
+        prev && headings.some((h) => h.id === prev) ? prev : (headings[0]?.id ?? ''),
+      );
+      setHasLabWidget(Boolean(root.querySelector('.not-prose')));
+      const docEl = document.documentElement;
+      const maxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
+      setScrollPct(Math.min(100, Math.max(0, Math.round((window.scrollY / maxScroll) * 100))));
+    };
+
+    scanHeadings();
+
+    const observer = new MutationObserver(() => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        scanHeadings();
+      });
+    });
+    observer.observe(root, { childList: true, subtree: true });
+
+    window.addEventListener('scroll', updateScroll, { passive: true });
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+      window.removeEventListener('scroll', updateScroll);
+    };
   }, [activeSlug, viewMode]);
 
   const currentIdx = Math.max(
@@ -350,13 +396,32 @@ export function App() {
     setLabTabId(nextLab);
     setMobileOpen(false);
     setLabsPopoverOpen(false);
+    setEpMenuOpen(false);
     if (!nextLab) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
+  const handleCloseLabModal = () => {
+    setLabTabId(undefined);
+    const raw = window.location.hash.replace(/^#\/?/, '').trim();
+    const [pathPart, queryPart] = raw.split('?');
+    if (!queryPart) return;
+    const params = new URLSearchParams(queryPart);
+    if (!params.has('lab')) return;
+    params.delete('lab');
+    const qs = params.toString();
+    const slug = pathPart || activeSlug;
+    const nextHash = qs ? `#/${slug}?${qs}` : `#/${slug}`;
+    window.history.replaceState(null, '', nextHash);
+  };
+
   const switchMode = (nextMode: 'theater' | 'handbook') => {
     setViewMode(nextMode);
+    setEpMenuOpen(false);
+    if (nextMode === 'handbook') {
+      setFocusMode(false);
+    }
     try {
       localStorage.setItem(MODE_STORAGE_KEY, nextMode);
     } catch {}
@@ -396,7 +461,13 @@ export function App() {
   const groups = Array.from(new Set(CHAPTERS.map((c) => c.group)));
 
   return (
-    <div className={`min-h-screen bg-[#f8f7f4] text-stone-900 ${largeText ? 'reading-large' : ''}`}>
+    <div
+      className={`${
+        viewMode === 'theater'
+          ? 'flex h-dvh flex-col overflow-hidden bg-[#F6F4EF] text-stone-900'
+          : 'min-h-screen bg-[#F6F4EF] text-stone-900'
+      } ${largeText ? 'reading-large' : ''}`}
+    >
       {/* Top Continuous Scroll Progress Bar (Handbook mode) */}
       {viewMode === 'handbook' && (
         <div className="fixed inset-x-0 top-0 z-40 h-0.5 bg-stone-200/70">
@@ -408,10 +479,268 @@ export function App() {
       )}
 
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-stone-200/90 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 xl:flex-nowrap">
-          <div className="flex shrink-0 items-center gap-2">
-            {viewMode === 'handbook' && (
+      {viewMode === 'theater' ? (
+        !focusMode && (
+          <header className="shrink-0 z-30 h-11 border-b border-stone-900/[0.08] bg-[#F4F1EA]/92 backdrop-blur-md">
+            <div className="mx-auto flex h-full max-w-[1680px] flex-nowrap items-center justify-between gap-1 px-2 sm:gap-2 sm:px-4">
+              {/* Left: Brand mark + Episode Selector Dropdown + Prev/Next */}
+              <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
+                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-stone-900 text-amber-400 shadow-2xs">
+                  <BookOpen className="h-3.5 w-3.5" />
+                </div>
+
+                <div ref={epMenuRef} className="relative min-w-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEpMenuOpen((v) => {
+                        const next = !v;
+                        if (next) setLabsPopoverOpen(false);
+                        return next;
+                      })
+                    }
+                    aria-expanded={epMenuOpen}
+                    aria-haspopup="menu"
+                    className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-lg px-1.5 py-1 text-[12.5px] font-bold text-stone-900 transition-colors hover:bg-stone-900/[0.06] sm:gap-1.5 sm:px-2"
+                    title="切换剧集"
+                  >
+                    <span className="shrink-0 font-mono text-[11px] font-semibold text-stone-500">
+                      {current.code}
+                    </span>
+                    <span className="truncate max-w-[130px] sm:max-w-[230px] md:max-w-[280px]">
+                      {current.shortTitle}
+                    </span>
+                    {isDone && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />}
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                  </button>
+
+                  {epMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute left-0 mt-2 w-80 sm:w-96 max-h-[70vh] overflow-y-auto rounded-2xl bg-[#FAF9F6] p-2 ring-1 ring-stone-900/[0.1] shadow-[0_18px_48px_-12px_rgba(28,25,23,0.22)] z-50"
+                    >
+                      {groups.map((grp, grpIdx) => (
+                        <div key={grp} className={grpIdx > 0 ? 'mt-2 pt-2 border-t border-stone-900/[0.06]' : ''}>
+                          <div className="px-2.5 pb-1 pt-0.5 text-[10.5px] font-bold tracking-wider text-stone-400 uppercase">
+                            {grp}
+                          </div>
+                          <div className="space-y-0.5">
+                            {CHAPTERS.filter((c) => c.group === grp).map((ch) => {
+                              const active = ch.slug === current.slug;
+                              const checked = readSlugs.includes(ch.slug);
+                              return (
+                                <button
+                                  key={ch.slug}
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => navigate(ch.slug)}
+                                  className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                                    active
+                                      ? 'bg-stone-900/[0.07] text-stone-900'
+                                      : 'text-stone-700 hover:bg-stone-900/[0.04] hover:text-stone-900'
+                                  }`}
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="shrink-0 font-mono text-[10.5px] font-bold text-stone-500">
+                                        {ch.code}
+                                      </span>
+                                      <span className="truncate text-[12.5px] font-bold text-stone-900">
+                                        {ch.shortTitle}
+                                      </span>
+                                    </div>
+                                    <div className="mt-0.5 flex items-center gap-2 text-[10.5px] text-stone-500">
+                                      <span>{ch.duration}</span>
+                                      <span>·</span>
+                                      <span>{ch.mode}</span>
+                                    </div>
+                                  </div>
+                                  {checked && (
+                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="hidden sm:inline-flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    disabled={!prevChapter}
+                    onClick={() => prevChapter && navigate(prevChapter.slug)}
+                    title={prevChapter ? `上一集：${prevChapter.title}` : '已是第一集'}
+                    aria-label={prevChapter ? `上一集：${prevChapter.title}` : '已是第一集'}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-stone-900/[0.06] hover:text-stone-900 disabled:opacity-30"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!nextChapter}
+                    onClick={() => {
+                      if (!nextChapter) return;
+                      markRead(current.slug);
+                      navigate(nextChapter.slug);
+                    }}
+                    title={nextChapter ? `下一集：${nextChapter.title}` : '已是最后一集'}
+                    aria-label={nextChapter ? `下一集：${nextChapter.title}` : '已是最后一集'}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-stone-900/[0.06] hover:text-stone-900 disabled:opacity-30"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Center: Active Act Label */}
+              <div className="hidden lg:flex min-w-0 flex-1 justify-center px-3">
+                {activeActLabel && (
+                  <span className="truncate text-[11.5px] font-medium text-stone-500">
+                    {activeActLabel}
+                  </span>
+                )}
+              </div>
+
+              {/* Right: Lab/Quiz trigger + Mode Switcher + Toolbox Popover */}
+              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setOpenModalNonce((n) => n + 1)}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-semibold whitespace-nowrap text-stone-700 transition-colors hover:bg-stone-900/[0.06] hover:text-stone-900 sm:px-2.5"
+                  title="打开实录与自测"
+                >
+                  <FlaskConical className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                  <span className="hidden sm:inline">实录与自测</span>
+                  {Boolean(quizDoneMap[current.slug]) && (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                  )}
+                </button>
+
+                <div className="inline-flex rounded-lg bg-stone-900/[0.06] p-0.5 text-[11.5px]">
+                  <button
+                    type="button"
+                    onClick={() => switchMode('theater')}
+                    className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-bold whitespace-nowrap text-stone-900 shadow-2xs transition-colors"
+                  >
+                    <Clapperboard className="h-3.5 w-3.5" />
+                    <span className="sm:hidden">剧场</span>
+                    <span className="hidden sm:inline">动画剧场</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMode('handbook')}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-bold whitespace-nowrap text-stone-600 transition-colors hover:text-stone-900"
+                  >
+                    <BookText className="h-3.5 w-3.5" />
+                    <span className="sm:hidden">手册</span>
+                    <span className="hidden sm:inline">参考手册</span>
+                  </button>
+                </div>
+
+                <div ref={labsPopoverRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLabsPopoverOpen((v) => {
+                        const next = !v;
+                        if (next) setEpMenuOpen(false);
+                        return next;
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[12px] font-semibold whitespace-nowrap text-stone-700 transition-colors hover:bg-stone-900/[0.06] hover:text-stone-900 sm:gap-1.5 sm:px-2"
+                    title={`打开工具箱：课程索引、速查卡与 ${ALL_LABS.length} 组交互实验`}
+                  >
+                    <Wrench className="h-3.5 w-3.5 text-stone-500" />
+                    <span className="hidden sm:inline">工具箱</span>
+                    <span className="font-mono text-[11px] font-bold text-stone-500">
+                      {exploredLabs.length}/{ALL_LABS.length}
+                    </span>
+                    <ChevronDown className="h-3 w-3 text-stone-400" />
+                  </button>
+
+                  {labsPopoverOpen && (
+                    <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl bg-[#FAF9F6] ring-1 ring-stone-900/[0.1] shadow-[0_18px_48px_-12px_rgba(28,25,23,0.22)] z-50">
+                      <div className="grid grid-cols-2 gap-1.5 border-b border-stone-900/[0.07] bg-[#F4F1EA]/70 p-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLabsPopoverOpen(false);
+                            setSceneIndexOpen(true);
+                          }}
+                          className="flex items-center justify-center gap-1.5 rounded-xl bg-white px-2.5 py-2 text-xs font-bold text-stone-800 ring-1 ring-stone-900/[0.08] transition hover:bg-stone-100"
+                        >
+                          <Compass className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                          <span>课程索引</span>
+                          <kbd className="rounded border border-stone-200 bg-stone-50 px-1 font-mono text-[10px] text-stone-500">
+                            ⌘K
+                          </kbd>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLabsPopoverOpen(false);
+                            setCheatSheetOpen(true);
+                          }}
+                          className="flex items-center justify-center gap-1.5 rounded-xl bg-white px-2.5 py-2 text-xs font-bold text-stone-800 ring-1 ring-stone-900/[0.08] transition hover:bg-stone-100"
+                        >
+                          <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                          <span>一页工程速查卡</span>
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-stone-900/[0.06] bg-[#F4F1EA]/40 px-4 py-2.5">
+                        <span className="text-xs font-extrabold text-stone-900">
+                          {ALL_LABS.length} 组核心交互实验（点击直达）
+                        </span>
+                        <span className="font-mono text-[11px] font-bold text-amber-800">
+                          {exploredLabs.length}/{ALL_LABS.length}
+                        </span>
+                      </div>
+                      <div className="max-h-96 divide-y divide-stone-900/[0.05] overflow-y-auto p-1.5">
+                        {ALL_LABS.map((lab) => {
+                          const done = exploredLabs.includes(lab.id);
+                          return (
+                            <button
+                              key={lab.id}
+                              type="button"
+                              onClick={() => {
+                                setHasStartedTheater(true);
+                                switchMode('theater');
+                                navigate(lab.slug, { paused: true, labTabId: lab.labTabId });
+                              }}
+                              className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition hover:bg-stone-900/[0.05]"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="rounded bg-stone-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                                    {lab.epCode}
+                                  </span>
+                                  <span className="truncate font-bold text-stone-800">{lab.label}</span>
+                                </div>
+                              </div>
+                              {done ? (
+                                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                              ) : (
+                                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </header>
+        )
+      ) : (
+        <header className="sticky top-0 z-30 border-b border-stone-900/[0.08] bg-[#FAF9F6]/92 backdrop-blur-md">
+          <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 xl:flex-nowrap">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => setMobileOpen((v) => !v)}
@@ -420,239 +749,154 @@ export function App() {
               >
                 {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
               </button>
-            )}
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-stone-900 to-stone-700 text-white shadow-xs">
-                <BookOpen className="h-3.5 w-3.5" />
-              </div>
-              <div>
-                <div className="text-sm font-extrabold tracking-tight whitespace-nowrap text-stone-900">
-                  AI 时代入门与实战指南
+              <div className="flex items-center gap-2">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-stone-900 to-stone-700 text-white shadow-xs">
+                  <BookOpen className="h-3.5 w-3.5" />
                 </div>
-                <div className="hidden text-[10px] text-stone-500 2xl:block">
-                  看懂底层原理 · 认清主流模型与工具 · 亲手驾驭 Coding Agent · 快照 {snapshot.recorded_at}
+                <div>
+                  <div className="text-sm font-extrabold tracking-tight whitespace-nowrap text-stone-900">
+                    AI 时代入门与实战指南
+                  </div>
+                  <div className="hidden text-[10px] text-stone-500 2xl:block">
+                    看懂底层原理 · 认清主流模型与工具 · 亲手驾驭 Coding Agent · 快照 {snapshot.recorded_at}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Compact Episode Pill Switcher in Theater Mode */}
-          {viewMode === 'theater' && (
-            <nav className="order-3 flex w-full items-center gap-1 overflow-x-auto pb-1 xl:order-none xl:w-auto xl:pb-0">
-              {CHAPTERS.map((ch) => {
-                const active = ch.slug === activeSlug;
-                const checked = readSlugs.includes(ch.slug);
-                return (
-                  <button
-                    key={ch.slug}
-                    type="button"
-                    onClick={() => navigate(ch.slug)}
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition ${
-                      active
-                        ? 'bg-stone-900 text-white shadow-xs'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200 hover:text-stone-900'
-                    }`}
-                  >
-                    {checked && (
-                      <CheckCircle2
-                        className={`h-3 w-3 ${active ? 'text-emerald-400' : 'text-emerald-600'}`}
-                      />
-                    )}
-                    <span className="font-mono text-[10px] opacity-80">{ch.code}</span>
-                    <span className="hidden sm:inline">{ch.day}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          )}
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSceneIndexOpen(true)}
+                className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-bold whitespace-nowrap text-stone-700 transition hover:bg-stone-100"
+                title="搜索与快捷跳转全课程章节与实验 (⌘K / Ctrl+K)"
+              >
+                <Compass className="h-3.5 w-3.5 text-blue-600" />
+                <span className="hidden sm:inline">课程索引</span>
+                <kbd className="hidden rounded border border-stone-200 bg-stone-50 px-1 font-mono text-[10px] text-stone-500 2xl:inline">
+                  ⌘K
+                </kbd>
+              </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            {viewMode === 'handbook' && (
-              <>
+              <button
+                type="button"
+                onClick={() => setCheatSheetOpen(true)}
+                className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-bold whitespace-nowrap text-stone-700 transition hover:bg-stone-100"
+                title="打开全课程一页工程速查卡"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                <span className="hidden sm:inline">速查卡</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setLargeText((v) => {
+                    const next = !v;
+                    try {
+                      localStorage.setItem(SCALE_STORAGE_KEY, next ? 'large' : 'standard');
+                    } catch {}
+                    return next;
+                  });
+                }}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold transition ${
+                  largeText
+                    ? 'border-blue-300 bg-blue-50 text-blue-700'
+                    : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
+                }`}
+                title="切换参考手册正文字号（标准 / 舒展）"
+              >
+                <Type className="h-3.5 w-3.5" />
+                <span>{largeText ? 'A+' : 'A'}</span>
+              </button>
+
+              {/* Dual Mode Switcher */}
+              <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-0.5 text-xs">
                 <button
                   type="button"
-                  onClick={() => setSceneIndexOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-bold whitespace-nowrap text-stone-700 transition hover:bg-stone-100"
-                  title="搜索与快捷跳转全课程章节与实验 (⌘K / Ctrl+K)"
+                  onClick={() => switchMode('theater')}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold whitespace-nowrap text-stone-600 transition hover:text-stone-900"
                 >
-                  <Compass className="h-3.5 w-3.5 text-blue-600" />
-                  <span className="hidden sm:inline">课程索引</span>
-                  <kbd className="hidden rounded border border-stone-200 bg-stone-50 px-1 font-mono text-[10px] text-stone-500 2xl:inline">
-                    ⌘K
-                  </kbd>
+                  <Clapperboard className="h-3.5 w-3.5" />
+                  <span>动画剧场</span>
                 </button>
-
                 <button
                   type="button"
-                  onClick={() => setCheatSheetOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 py-1 text-xs font-bold whitespace-nowrap text-stone-700 transition hover:bg-stone-100"
-                  title="打开全课程一页工程速查卡"
+                  onClick={() => switchMode('handbook')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 font-bold whitespace-nowrap text-stone-900 shadow-2xs transition"
                 >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                  <span className="hidden sm:inline">速查卡</span>
+                  <BookText className="h-3.5 w-3.5" />
+                  <span>参考手册</span>
                 </button>
+              </div>
 
+              {/* Explored Labs Popover (Handbook) */}
+              <div ref={labsPopoverRef} className="relative">
                 <button
                   type="button"
-                  onClick={() => {
-                    setLargeText((v) => {
+                  onClick={() =>
+                    setLabsPopoverOpen((v) => {
                       const next = !v;
-                      try {
-                        localStorage.setItem(SCALE_STORAGE_KEY, next ? 'large' : 'standard');
-                      } catch {}
+                      if (next) setEpMenuOpen(false);
                       return next;
-                    });
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1 text-xs font-bold transition ${
-                    largeText
-                      ? 'border-blue-300 bg-blue-50 text-blue-700'
-                      : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-100'
-                  }`}
-                  title="切换参考手册正文字号（标准 / 舒展）"
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/90 px-2.5 py-1 text-xs whitespace-nowrap text-blue-900 transition hover:bg-blue-100"
+                  title={`点击查看 ${ALL_LABS.length} 组交互实验清单并直达`}
                 >
-                  <Type className="h-3.5 w-3.5" />
-                  <span>{largeText ? 'A+' : 'A'}</span>
-                </button>
-              </>
-            )}
-
-            {/* Dual Mode Switcher */}
-            <div className="inline-flex rounded-xl border border-stone-200 bg-stone-100 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => switchMode('theater')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold whitespace-nowrap transition ${
-                  viewMode === 'theater'
-                    ? 'bg-white text-blue-700 shadow-2xs'
-                    : 'text-stone-600 hover:text-stone-900'
-                }`}
-              >
-                <Clapperboard className="h-3.5 w-3.5" />
-                <span>动画剧场</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('handbook')}
-                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold whitespace-nowrap transition ${
-                  viewMode === 'handbook'
-                    ? 'bg-white text-stone-900 shadow-2xs'
-                    : 'text-stone-600 hover:text-stone-900'
-                }`}
-              >
-                <BookText className="h-3.5 w-3.5" />
-                <span>参考手册</span>
-              </button>
-            </div>
-
-            {/* Consolidated Toolbox Popover (Theater) / Explored Labs Popover (Handbook) */}
-            <div ref={labsPopoverRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setLabsPopoverOpen((v) => !v)}
-                className={
-                  viewMode === 'theater'
-                    ? 'inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2.5 py-1 text-xs font-bold whitespace-nowrap text-stone-800 shadow-2xs transition hover:bg-stone-50'
-                    : 'inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/90 px-2.5 py-1 text-xs whitespace-nowrap text-blue-900 transition hover:bg-blue-100'
-                }
-                title={
-                  viewMode === 'theater'
-                    ? '打开工具箱：课程索引、速查卡与 8 组交互实验'
-                    : '点击查看 8 组交互实验清单并直达'
-                }
-              >
-                {viewMode === 'theater' ? (
-                  <Wrench className="h-3 w-3 text-stone-600" />
-                ) : (
                   <FlaskConical className="h-3 w-3 text-blue-700" />
-                )}
-                <span className="hidden sm:inline">
-                  {viewMode === 'theater' ? '工具箱' : '实验'}
-                </span>
-                <span
-                  className={`font-mono font-extrabold ${
-                    viewMode === 'theater' ? 'text-blue-700' : 'text-blue-700'
-                  }`}
-                >
-                  {exploredLabs.length}/{ALL_LABS.length}
-                </span>
-                <ChevronDown className="h-3 w-3 text-stone-500" />
-              </button>
+                  <span className="hidden sm:inline">实验</span>
+                  <span className="font-mono font-extrabold text-blue-700">
+                    {exploredLabs.length}/{ALL_LABS.length}
+                  </span>
+                  <ChevronDown className="h-3 w-3 text-stone-500" />
+                </button>
 
-              {labsPopoverOpen && (
-                <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl z-50">
-                  {viewMode === 'theater' && (
-                    <div className="grid grid-cols-2 gap-1.5 border-b border-stone-200 bg-stone-50/70 p-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLabsPopoverOpen(false);
-                          setSceneIndexOpen(true);
-                        }}
-                        className="flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs font-bold text-stone-800 transition hover:bg-stone-100"
-                      >
-                        <Compass className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                        <span>课程索引</span>
-                        <kbd className="rounded border border-stone-200 bg-stone-50 px-1 font-mono text-[10px] text-stone-500">
-                          ⌘K
-                        </kbd>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLabsPopoverOpen(false);
-                          setCheatSheetOpen(true);
-                        }}
-                        className="flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs font-bold text-stone-800 transition hover:bg-stone-100"
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                        <span>一页工程速查卡</span>
-                      </button>
+                {labsPopoverOpen && (
+                  <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl z-50">
+                    <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50 px-4 py-2.5">
+                      <span className="text-xs font-extrabold text-stone-900">
+                        {ALL_LABS.length} 组核心交互实验（点击直达）
+                      </span>
+                      <span className="font-mono text-[11px] font-bold text-blue-700">
+                        {exploredLabs.length}/{ALL_LABS.length}
+                      </span>
                     </div>
-                  )}
-                  <div className="flex items-center justify-between border-b border-stone-100 bg-stone-50 px-4 py-2.5">
-                    <span className="text-xs font-extrabold text-slate-900">
-                      8 组核心交互实验（点击直达）
-                    </span>
-                    <span className="font-mono text-[11px] font-bold text-blue-700">
-                      {exploredLabs.length}/{ALL_LABS.length}
-                    </span>
-                  </div>
-                  <div className="max-h-96 divide-y divide-stone-100 overflow-y-auto p-1.5">
-                    {ALL_LABS.map((lab) => {
-                      const done = exploredLabs.includes(lab.id);
-                      return (
-                        <button
-                          key={lab.id}
-                          type="button"
-                          onClick={() => {
-                            setHasStartedTheater(true);
-                            switchMode('theater');
-                            navigate(lab.slug, { paused: true, labTabId: lab.labTabId });
-                          }}
-                          className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition hover:bg-blue-50/70"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="rounded bg-stone-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                                {lab.epCode}
-                              </span>
-                              <span className="truncate font-bold text-slate-800">{lab.label}</span>
+                    <div className="max-h-96 divide-y divide-stone-100 overflow-y-auto p-1.5">
+                      {ALL_LABS.map((lab) => {
+                        const done = exploredLabs.includes(lab.id);
+                        return (
+                          <button
+                            key={lab.id}
+                            type="button"
+                            onClick={() => {
+                              setHasStartedTheater(true);
+                              switchMode('theater');
+                              navigate(lab.slug, { paused: true, labTabId: lab.labTabId });
+                            }}
+                            className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition hover:bg-blue-50/70"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                <span className="rounded bg-stone-900 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                                  {lab.epCode}
+                                </span>
+                                <span className="truncate font-bold text-stone-800">{lab.label}</span>
+                              </div>
                             </div>
-                          </div>
-                          {done ? (
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                          ) : (
-                            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-stone-400" />
-                          )}
-                        </button>
-                      );
-                    })}
+                            {done ? (
+                              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                            ) : (
+                              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
 
-            {viewMode === 'handbook' && (
               <div className="hidden items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs text-stone-600 md:inline-flex">
                 <div className="h-1.5 w-10 overflow-hidden rounded-full bg-stone-200">
                   <div
@@ -664,10 +908,10 @@ export function App() {
                   {readSlugs.length}/{CHAPTERS.length}
                 </span>
               </div>
-            )}
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
+      )}
 
       {viewMode === 'theater' ? (
         <TheaterEntryContext.Provider
@@ -676,22 +920,25 @@ export function App() {
             startTheater: () => setHasStartedTheater(true),
           }}
         >
-          <GuidedTheater
-            activeSlug={activeSlug}
-            filmTimeSec={filmTimeSec}
-            filmPaused={!hasStartedTheater || filmPaused}
-            initialLabTabId={labTabId}
-            onNavigate={navigate}
-            onMarkChapterRead={markRead}
-            onOpenHandbook={() => switchMode('handbook')}
-          />
+          <TheaterChromeContext.Provider value={theaterChromeValue}>
+            <GuidedTheater
+              activeSlug={activeSlug}
+              filmTimeSec={filmTimeSec}
+              filmPaused={!hasStartedTheater || filmPaused}
+              initialLabTabId={labTabId}
+              onNavigate={navigate}
+              onMarkChapterRead={markRead}
+              onOpenHandbook={() => switchMode('handbook')}
+              onCloseLabModal={handleCloseLabModal}
+            />
+          </TheaterChromeContext.Provider>
         </TheaterEntryContext.Provider>
       ) : (
         <div className="mx-auto flex max-w-[1400px] gap-6 px-4 py-6 sm:px-6 lg:gap-8 lg:py-8">
           {/* Left Sidebar Navigation */}
           <aside
             className={`${
-              mobileOpen ? 'fixed inset-0 top-[53px] z-20 block overflow-y-auto bg-[#f8f7f4] p-4' : 'hidden'
+              mobileOpen ? 'fixed inset-0 top-[53px] z-20 block overflow-y-auto bg-[#F6F4EF] p-4' : 'hidden'
             } w-full shrink-0 lg:sticky lg:top-20 lg:block lg:h-[calc(100vh-6rem)] lg:w-64 lg:overflow-y-auto`}
           >
             <div className="space-y-5">
@@ -759,7 +1006,7 @@ export function App() {
 
           {/* Main Reading Surface */}
           <main className="min-w-0 flex-1">
-            <article className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-xs">
+            <article className="overflow-hidden rounded-2xl bg-white ring-1 ring-stone-900/[0.07] shadow-[0_1px_3px_rgba(28,25,23,0.04)]">
               <div className="bg-editorial-grid border-b border-stone-200/80 bg-stone-50/70 px-6 py-6 sm:px-10">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -767,7 +1014,7 @@ export function App() {
                       {current.code}
                     </span>
                     <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-stone-700 ring-1 ring-stone-200">
-                      {current.day} · 约 {current.duration}
+                      {current.day} · {current.duration}
                     </span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 font-semibold ${
@@ -833,103 +1080,14 @@ export function App() {
                   </MDXProvider>
                 </div>
 
-                {/* Inline Handbook Quiz (synced with Theater via markQuizDoneSlug) */}
-                {current.quiz.length > 0 && (
-                  <section className="not-prose mt-10 rounded-2xl border border-stone-200 bg-stone-50/75 p-5 sm:p-6 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3">
-                      <div>
-                        <h3 className="text-sm font-extrabold text-stone-900">
-                          {current.code} · 本章自测（{current.quiz.length} 题）
-                        </h3>
-                        <p className="mt-0.5 text-xs text-stone-500">
-                          全部答对后自动同步至剧场进度并打卡本章已完成。
-                        </p>
-                      </div>
-                      {handbookQuizPassed[current.slug] && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          已通过本章自测
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="space-y-4">
-                      {current.quiz.map((q, qIdx) => {
-                        const selected = handbookQuizAnswers[q.id];
-                        const answered = selected !== undefined;
-                        const isCorrect = selected === q.correctIdx;
-                        return (
-                          <div
-                            key={q.id}
-                            className="rounded-xl border border-stone-200 bg-white p-4 space-y-2.5"
-                          >
-                            <div className="text-xs sm:text-sm font-bold text-stone-900">
-                              {qIdx + 1}. {q.question}
-                            </div>
-                            <div className="grid gap-2">
-                              {q.options.map((opt, optIdx) => {
-                                const picked = selected === optIdx;
-                                const showRight = answered && optIdx === q.correctIdx;
-                                const showWrong = picked && optIdx !== q.correctIdx;
-                                return (
-                                  <button
-                                    key={optIdx}
-                                    type="button"
-                                    onClick={() => {
-                                      const next = { ...handbookQuizAnswers, [q.id]: optIdx };
-                                      setHandbookQuizAnswers(next);
-                                      const allAnswered = current.quiz.every(
-                                        (item) => next[item.id] !== undefined,
-                                      );
-                                      const allRight =
-                                        allAnswered &&
-                                        current.quiz.every(
-                                          (item) => next[item.id] === item.correctIdx,
-                                        );
-                                      if (allRight) {
-                                        markQuizDoneSlug(current.slug);
-                                        setHandbookQuizPassed((prev) => ({
-                                          ...prev,
-                                          [current.slug]: true,
-                                        }));
-                                        markRead(current.slug);
-                                      }
-                                    }}
-                                    className={`rounded-lg border px-3 py-2 text-left text-xs transition cursor-pointer ${
-                                      showRight
-                                        ? 'border-emerald-400 bg-emerald-50 font-semibold text-emerald-950'
-                                        : showWrong
-                                          ? 'border-rose-400 bg-rose-50 text-rose-950'
-                                          : picked
-                                            ? 'border-stone-900 bg-stone-900 text-white'
-                                            : 'border-stone-200 bg-stone-50/70 text-stone-800 hover:bg-stone-100'
-                                    }`}
-                                  >
-                                    {opt}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                            {answered && (
-                              <div
-                                className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
-                                  isCorrect
-                                    ? 'border-emerald-200 bg-emerald-50/80 text-emerald-900'
-                                    : 'border-amber-200 bg-amber-50 text-amber-950'
-                                }`}
-                              >
-                                <strong className="mr-1">
-                                  {isCorrect ? '回答正确：' : '解析：'}
-                                </strong>
-                                {q.explanation}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
+                <ChapterQuiz
+                  chapterCode={current.code}
+                  chapterTitle={current.title}
+                  chapterSlug={current.slug}
+                  items={current.quiz}
+                  onAllCorrect={() => markRead(current.slug)}
+                  variant="inline"
+                />
 
                 <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-6">
                   {prevChapter ? (
@@ -974,7 +1132,7 @@ export function App() {
 
           {/* Right Sticky On-This-Page TOC (xl+) */}
           <aside className="hidden w-52 shrink-0 xl:block">
-            <div className="sticky top-20 rounded-xl border border-stone-200/80 bg-white/80 p-3.5 backdrop-blur-xs">
+            <div className="sticky top-20 rounded-xl bg-[#FAF9F6]/85 ring-1 ring-stone-900/[0.07] p-3.5 backdrop-blur-xs">
               <div className="mb-2 text-[11px] font-bold tracking-wider text-stone-400 uppercase">
                 本章小节
               </div>

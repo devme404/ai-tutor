@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ArrowRight, CheckCircle2, FolderSearch, Gauge, Scale } from 'lucide-react';
-import { easeOutCubic, fadeWindow, seg } from './motion.ts';
+import { easeInOutCubic, easeOutCubic, fadeWindow, seg } from './motion.ts';
 
 interface ActTransitionLayerProps {
   t: number;
@@ -11,8 +11,8 @@ interface ActTransitionLayerProps {
 }
 
 /**
- * Crossfades an act layer cleanly within the 16:9 stage without React hard-cuts.
- * Keeps `t = 0` immediately visible when `start === 0`.
+ * Transitions an act layer cleanly within the 16:9 stage with a subtle
+ * entrance glide on mount and exit lift before handing off to the next act.
  */
 export function ActTransitionLayer({
   t,
@@ -21,16 +21,95 @@ export function ActTransitionLayer({
   isLast = false,
   children,
 }: ActTransitionLayerProps) {
-  const inStart = start <= 0.001 ? -0.5 : start;
-  const inEnd = start <= 0.001 ? -0.1 : start + 0.45;
-  const outStart = isLast ? end + 10 : end - 0.45;
-  const outEnd = isLast ? end + 11 : end;
-  const opacity = fadeWindow(t, inStart, inEnd, outStart, outEnd);
+  const visible = t >= start - 0.01 && (isLast ? true : t < end);
+  if (!visible) return null;
 
-  if (opacity <= 0.005) return null;
+  const exitP =
+    !isLast && t > end - 0.28 ? easeInOutCubic(seg(t, end - 0.28, end)) : 0;
 
   return (
-    <div style={{ opacity }} className="absolute inset-0 flex flex-col">
+    <div
+      style={{
+        opacity: 1 - exitP,
+        transform: `translateY(${-exitP * 6}px)`,
+      }}
+      className="absolute inset-0 flex flex-col"
+    >
+      <div className="anim-stage-in flex h-full w-full flex-col">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Re-keyed sub-scene entrance wrapper so beat-driven scene swaps within an act
+ * glide in smoothly instead of snapping.
+ */
+export function SubSceneTransition({
+  sceneKey,
+  className = 'flex-1 min-h-0 flex flex-col',
+  children,
+}: {
+  sceneKey: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div key={sceneKey} className={`anim-subscene-in ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+export interface StageRevealProps {
+  show?: boolean;
+  active?: boolean;
+  dimmed?: boolean;
+  delayMs?: number;
+  placeholderLabel?: string;
+  className?: string;
+  children: ReactNode;
+}
+
+/**
+ * Layout-preserving progressive disclosure wrapper for guided stage choreography.
+ */
+export function StageReveal({
+  show = true,
+  active = false,
+  dimmed = false,
+  delayMs,
+  placeholderLabel,
+  className = '',
+  children,
+}: StageRevealProps) {
+  if (show === false) {
+    if (placeholderLabel) {
+      return (
+        <div
+          className={`rounded-2xl border border-dashed border-stone-300/70 bg-stone-50/40 flex items-center justify-center text-[12px] text-stone-400 transition-all duration-300 ${className}`}
+        >
+          {placeholderLabel}
+        </div>
+      );
+    }
+    return (
+      <div
+        className={`opacity-[0.18] scale-[0.985] pointer-events-none select-none transition-all duration-300 ${className}`}
+      >
+        {children}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={delayMs ? { animationDelay: `${delayMs}ms` } : undefined}
+      className={`anim-stage-item transition-all duration-300 ${
+        dimmed && !active ? 'opacity-70' : 'opacity-100'
+      } ${className}`}
+    >
       {children}
     </div>
   );
@@ -95,9 +174,9 @@ export function ActBridgeCard({
   setupChips = [],
   accent = 'amber',
 }: ActBridgeCardProps) {
-  const inStart = start <= 0.001 ? -0.5 : start;
-  const inEnd = start <= 0.001 ? -0.1 : start + 0.45;
-  const vis = fadeWindow(t, inStart, inEnd, bridgeEnd - 0.45, bridgeEnd);
+  const inStart = start <= 0.001 ? -0.5 : start - 0.25;
+  const inEnd = start <= 0.001 ? -0.1 : start;
+  const vis = fadeWindow(t, inStart, inEnd, bridgeEnd - 0.25, bridgeEnd);
 
   if (vis <= 0.005) return null;
 
@@ -106,9 +185,9 @@ export function ActBridgeCard({
   return (
     <div
       style={{ opacity: vis }}
-      className="absolute inset-0 z-20 flex items-center justify-center bg-[#FBFAF7]/96 backdrop-blur-xs px-12 pointer-events-none"
+      className="absolute inset-0 z-20 flex items-center justify-center bg-[#FAF9F6]/96 backdrop-blur-xs px-12 pointer-events-none"
     >
-      <div className="max-w-3xl w-full rounded-2xl border border-stone-200/90 bg-white px-9 py-8 shadow-sm text-center space-y-4">
+      <div className="max-w-3xl w-full rounded-2xl bg-[#FAF9F6] ring-1 ring-stone-900/[0.07] px-9 py-8 shadow-sm text-center space-y-4">
         <div
           className={`inline-flex items-center gap-2 px-3.5 py-1 rounded-full border text-[12.5px] font-medium ${palette.badge}`}
         >
@@ -184,9 +263,9 @@ export function ExperimentSetupBoard({
   accent = 'amber',
   variant = 'compare',
 }: ExperimentSetupBoardProps) {
-  const inStart = start <= 0.001 ? -0.5 : start;
-  const inEnd = start <= 0.001 ? -0.1 : start + 0.45;
-  const vis = fadeWindow(t, inStart, inEnd, end - 0.45, end);
+  const inStart = start <= 0.001 ? -0.5 : start - 0.25;
+  const inEnd = start <= 0.001 ? -0.1 : start;
+  const vis = fadeWindow(t, inStart, inEnd, end - 0.25, end);
 
   if (vis <= 0.005) return null;
 
@@ -263,16 +342,16 @@ export function ExperimentSetupBoard({
           opacity: animP,
           transform: `translateY(${(1 - animP) * 10}px)`,
         }}
-        className={`relative rounded-2xl border flex flex-col justify-between transition-colors overflow-hidden min-h-0 ${
+        className={`relative rounded-2xl flex flex-col justify-between transition-colors overflow-hidden min-h-0 ${
           compact ? 'p-4 flex-1' : 'p-5 h-full'
         } ${
           sceneCard
             ? isCurrent
-              ? `${palette.border} bg-white shadow-sm border-l-4`
-              : 'border-stone-200 border-l-4 border-l-stone-700 bg-stone-50/75'
+              ? `border ${palette.border} bg-[#FAF9F6] ring-1 ring-stone-900/[0.07] shadow-sm border-l-4`
+              : 'ring-1 ring-stone-900/[0.07] border-l-4 border-l-stone-700 bg-stone-100/60'
             : isCurrent
-              ? `${palette.border} ${palette.activeBg} bg-white shadow-sm ring-1 ring-inset ring-stone-200/40`
-              : 'border-stone-200 bg-white'
+              ? `border ${palette.border} ${palette.activeBg} bg-[#FAF9F6] shadow-sm ring-1 ring-inset ring-stone-900/[0.07]`
+              : 'bg-[#FAF9F6] ring-1 ring-stone-900/[0.07]'
         }`}
       >
         {options?.stageBar && (
@@ -337,7 +416,7 @@ export function ExperimentSetupBoard({
   return (
     <div
       style={{ opacity: vis }}
-      className="absolute inset-0 z-20 flex flex-col justify-between bg-[#FBFAF7] px-2 py-1"
+      className="absolute inset-0 z-20 flex flex-col justify-between bg-[#FAF9F6] px-2 py-1"
     >
       {/* Top natural bridge + heading */}
       <div className="space-y-1.5 shrink-0">
@@ -472,8 +551,8 @@ export function ExperimentPhaseBar({
               onClick={() => onSeekPhase(phase.seekTo)}
               className={`px-2.5 py-1 rounded-md text-[11.5px] font-semibold transition-colors cursor-pointer ${
                 active
-                  ? 'bg-stone-900 text-white shadow-2xs'
-                  : 'bg-stone-100 hover:bg-stone-200 text-stone-600'
+                  ? 'bg-stone-900 text-stone-50 shadow-2xs'
+                  : 'text-stone-500 hover:text-stone-900 hover:bg-stone-900/[0.05]'
               }`}
             >
               {phase.label}

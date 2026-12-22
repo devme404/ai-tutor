@@ -210,8 +210,8 @@ export function CostSimulator({
                   onClick={() => applyPreset(p)}
                   className={`rounded-lg px-2.5 py-1 text-[11.5px] font-semibold transition ${
                     active
-                      ? 'bg-stone-900 text-white shadow-2xs'
-                      : 'border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100'
+                      ? 'bg-stone-900 text-white shadow-xs'
+                      : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100'
                   }`}
                 >
                   {p.label}

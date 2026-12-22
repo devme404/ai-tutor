@@ -4,7 +4,7 @@ import { VIBE_SPEC_METRICS } from '../data/derivedMetrics.ts';
 import specDoc from '../fixtures/04-spec-success.json';
 import vibeDoc from '../fixtures/04-vibe-disaster.json';
 import { markLabExplored } from '../lib/progress.ts';
-import { CompareModal, shouldAutoOpenModal } from './CompareModal.tsx';
+import { CompareModal, shouldAutoOpenModal, useInsideModal } from './CompareModal.tsx';
 import { PracticalChecklist } from './PracticalChecklist.tsx';
 
 interface VibeVsSpecRaceProps {
@@ -18,7 +18,8 @@ export function VibeVsSpecRace({
 }: VibeVsSpecRaceProps = {}) {
   const [tick, setTick] = useState(0);
   const [playing, setPlaying] = useState(autoStartRace);
-  const [modalOpen, setModalOpen] = useState(() => shouldAutoOpenModal('vibe'));
+  const insideModal = useInsideModal();
+  const [modalOpen, setModalOpen] = useState(() => !insideModal && shouldAutoOpenModal('vibe'));
 
   const vibeMaxStep = vibeDoc.steps.length;
   const specMaxStep = specDoc.steps.length;
@@ -232,14 +233,16 @@ export function VibeVsSpecRace({
                   相同题目（Markdown 笔记检索 CLI），约束密度决定了模型是否绕路
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setModalOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
-              >
-                <Maximize2 className="h-3.5 w-3.5" />
-                浮窗对比指令与规范
-              </button>
+              {!insideModal && (
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  浮窗对比指令与规范
+                </button>
+              )}
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <div className="min-w-0 rounded-xl border border-rose-200 bg-white p-3">
@@ -285,12 +288,13 @@ export function VibeVsSpecRace({
 
       {!hideChecklist && <PracticalChecklist />}
 
-      <CompareModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={`指令与规范全屏对比：模糊拉扯 (${vibeMaxStep} 步) vs. SPEC + AGENTS.md (${specMaxStep} 步)`}
-        subtitle={`相同任务在 pi v1.10.0 + deepseek-flash 全周期下的 ${VIBE_SPEC_METRICS.tokenRatio} 倍 Token 差距根源`}
-      >
+      {!insideModal && (
+        <CompareModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          title={`指令与规范全屏对比：模糊拉扯 (${vibeMaxStep} 步) vs. SPEC + AGENTS.md (${specMaxStep} 步)`}
+          subtitle={`相同任务在 pi v1.10.0 + deepseek-flash 全周期下的 ${VIBE_SPEC_METRICS.tokenRatio} 倍 Token 差距根源`}
+        >
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="min-w-0 space-y-3 rounded-xl border border-rose-200 bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-100 pb-2.5 text-xs">
@@ -325,6 +329,7 @@ export function VibeVsSpecRace({
           </div>
         </div>
       </CompareModal>
+      )}
     </div>
   );
 }

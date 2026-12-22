@@ -114,8 +114,8 @@ function checkStorageKeyUniqueness() {
 
   const quizKey = 'ai-weekend-manual:quiz-done:v1';
   const owners = [...(keyFiles.get(quizKey) ?? [])];
-  if (owners.length !== 1 || owners[0] !== 'src/components/explainer/InteractiveCanvasShell.tsx') {
-    fail(`Storage key "${quizKey}" must be owned solely by InteractiveCanvasShell.tsx, found in: [${owners.join(', ')}]`);
+  if (owners.length !== 1 || owners[0] !== 'src/components/ChapterQuiz.tsx') {
+    fail(`Storage key "${quizKey}" must be owned solely by src/components/ChapterQuiz.tsx, found in: [${owners.join(', ')}]`);
   }
 
   for (const [key, set] of keyFiles.entries()) {
@@ -262,7 +262,7 @@ function checkNoHardcodedCanvasTimestamps() {
   const explainerDir = path.join(SRC_DIR, 'components', 'explainer');
   const files = fs
     .readdirSync(explainerDir)
-    .filter((f) => /^Ep0\d(?:InteractiveCanvas|Acts)\.tsx$/.test(f));
+    .filter((f) => /^Ep0\d.*\.tsx$/.test(f));
   const pattern = /\bseg\(\s*t(?:Raw)?\s*,\s*\d/;
   for (const filename of files) {
     const text = readText(path.join('src', 'components', 'explainer', filename));
@@ -275,7 +275,7 @@ function checkNoHardcodedCanvasTimestamps() {
   }
 }
 
-// 7. Verify 05-code-visual.html dual-write parity and StarterKitPanel agent.mjs fixes
+// 7. Verify 05-code-visual.html dual-write parity and StarterKitPanel single-source ?raw import
 function checkStarterKitAndVisualParity() {
   const fixtureHtmlPath = path.join(SITE_DIR, 'src', 'fixtures', '05-code-visual.html');
   const publicHtmlPath = path.join(PUBLIC_DIR, 'assets', '05-code-visual.html');
@@ -290,9 +290,20 @@ function checkStarterKitAndVisualParity() {
   }
 
   const starterText = readText(path.join('src', 'components', 'StarterKitPanel.tsx'));
-  for (const marker of ['mkdirSync', 'err.stdout', 'err.stderr', 'truncateLog']) {
-    if (!starterText.includes(marker)) {
-      fail(`StarterKitPanel.tsx embedded agent.mjs missing expected fix marker "${marker}"`);
+  const rawAgentImport = '../../../starter-kit/optional-mini-agent/agent.mjs?raw';
+  if (!starterText.includes(rawAgentImport)) {
+    fail(`StarterKitPanel.tsx must import "${rawAgentImport}" as single source of truth`);
+  }
+
+  const agentMjsPath = path.join(SITE_DIR, '..', 'starter-kit', 'optional-mini-agent', 'agent.mjs');
+  if (!fs.existsSync(agentMjsPath)) {
+    fail('Missing ../starter-kit/optional-mini-agent/agent.mjs');
+  } else {
+    const agentText = fs.readFileSync(agentMjsPath, 'utf8');
+    for (const marker of ['mkdirSync', 'err.stdout', 'err.stderr', 'truncateLog']) {
+      if (!agentText.includes(marker)) {
+        fail(`starter-kit/optional-mini-agent/agent.mjs missing expected fix marker "${marker}"`);
+      }
     }
   }
 }
@@ -350,6 +361,55 @@ function checkVoiceoverAssets() {
   }
 }
 
+// 9. Frontend polish guards (copy accuracy, dynamic lab counts, renderModalTab side effects, dynamic TraceViewer fixtures)
+function extractJsxPropBlock(text, propName) {
+  const needle = `${propName}={`;
+  const startIdx = text.indexOf(needle);
+  if (startIdx < 0) return null;
+  const openBrace = startIdx + needle.length - 1;
+  let depth = 0;
+  for (let i = openBrace; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        return text.slice(openBrace + 1, i);
+      }
+    }
+  }
+  return null;
+}
+
+function checkFrontendPolishGuards() {
+  const appText = readText(path.join('src', 'App.tsx'));
+  if (appText.includes('约 {current.duration}')) {
+    fail('src/App.tsx contains duplicate "约 {current.duration}" (current.duration already includes "约 ")');
+  }
+  for (const staleLabel of ['8 组核心交互实验', '8 组交互实验']) {
+    if (appText.includes(staleLabel)) {
+      fail(`src/App.tsx hardcodes "${staleLabel}" instead of using ALL_LABS.length`);
+    }
+  }
+
+  const explainerDir = path.join(SRC_DIR, 'components', 'explainer');
+  const canvasFiles = fs
+    .readdirSync(explainerDir)
+    .filter((f) => /^Ep0\dInteractiveCanvas\.tsx$/.test(f));
+  for (const filename of canvasFiles) {
+    const text = readText(path.join('src', 'components', 'explainer', filename));
+    const block = extractJsxPropBlock(text, 'renderModalTab');
+    if (block && block.includes('markLabExplored(')) {
+      fail(`${filename} calls markLabExplored() inside renderModalTab (should live in onModalTabOpen)`);
+    }
+  }
+
+  const traceViewerText = readText(path.join('src', 'components', 'TraceViewer.tsx'));
+  if (/^\s*import\s[\s\S]*?\sfrom\s+['"]\.\.\/fixtures\//m.test(traceViewerText)) {
+    fail('src/components/TraceViewer.tsx must not statically import from ../fixtures/');
+  }
+}
+
 checkModalTabRouting();
 checkStorageKeyUniqueness();
 checkFactualGuards();
@@ -358,6 +418,7 @@ checkDerivedMetricsDecoupling();
 checkNoHardcodedCanvasTimestamps();
 checkStarterKitAndVisualParity();
 checkVoiceoverAssets();
+checkFrontendPolishGuards();
 
 if (process.exitCode && process.exitCode !== 0) {
   console.error('Site consistency verification FAILED.');

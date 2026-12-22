@@ -24,8 +24,8 @@ const Ep07InteractiveCanvas = lazy(() =>
 
 function TheaterLoadingFallback() {
   return (
-    <div className="flex h-[calc(100dvh-56px)] min-h-[560px] items-center justify-center bg-stone-100 p-6">
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-stone-200 bg-[#FBFAF7] px-8 py-6 text-center shadow-xs">
+    <div className="flex flex-1 min-h-0 items-center justify-center bg-[#EAE6DF] p-6">
+      <div className="flex flex-col items-center gap-3 rounded-[18px] bg-[#FAF9F6] ring-1 ring-stone-900/[0.08] px-8 py-6 text-center shadow-[0_12px_40px_-12px_rgba(28,25,23,0.12)]">
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-stone-300 border-t-stone-800" />
         <p className="text-xs font-medium text-stone-600">正在加载本集剧场与实验组件…</p>
       </div>
@@ -41,6 +41,7 @@ interface GuidedTheaterProps {
   onNavigate: (slug: string, options?: { timeSec?: number; paused?: boolean; labTabId?: string }) => void;
   onMarkChapterRead: (slug: string) => void;
   onOpenHandbook: () => void;
+  onCloseLabModal?: () => void;
 }
 
 export function GuidedTheater({
@@ -51,6 +52,7 @@ export function GuidedTheater({
   onNavigate,
   onMarkChapterRead,
   onOpenHandbook,
+  onCloseLabModal,
 }: GuidedTheaterProps) {
   const commonProps = {
     initialTimeSec: filmTimeSec,
@@ -58,6 +60,7 @@ export function GuidedTheater({
     initialLabTabId,
     onMarkChapterRead: () => onMarkChapterRead(activeSlug),
     onOpenHandbook,
+    onCloseModal: onCloseLabModal,
   };
 
   let content;

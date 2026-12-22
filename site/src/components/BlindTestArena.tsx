@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import blindData from '../fixtures/01-blind-test.json';
 import { markLabExplored } from '../lib/progress.ts';
-import { CompareModal, shouldAutoOpenModal } from './CompareModal.tsx';
+import { CompareModal, shouldAutoOpenModal, useInsideModal } from './CompareModal.tsx';
 import { RichMarkdown } from './RichMarkdown.tsx';
 
 interface BlindTestArenaProps {
@@ -47,7 +47,8 @@ export function BlindTestArena({
     wideStage ? 'three' : 'stack',
   );
   const [comparePair, setComparePair] = useState<ComparePair>('AB');
-  const [modalOpen, setModalOpen] = useState(() => shouldAutoOpenModal('blind'));
+  const insideModal = useInsideModal();
+  const [modalOpen, setModalOpen] = useState(() => !insideModal && shouldAutoOpenModal('blind'));
   const [modalLayout, setModalLayout] = useState<'three' | 'pair'>('three');
 
   useEffect(() => {
@@ -88,7 +89,7 @@ export function BlindTestArena({
                 onClick={() => setQIdx(idx)}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                   qIdx === idx
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-stone-900 text-white shadow-xs'
                     : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100'
                 }`}
               >
@@ -110,7 +111,7 @@ export function BlindTestArena({
                 type="button"
                 onClick={() => setViewMode('three')}
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold transition ${
-                  viewMode === 'three' ? 'bg-white text-blue-700 shadow-2xs' : 'text-stone-600'
+                  viewMode === 'three' ? 'bg-stone-900 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
                 <LayoutGrid className="h-3 w-3" />
@@ -121,7 +122,7 @@ export function BlindTestArena({
               type="button"
               onClick={() => setViewMode('stack')}
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold transition ${
-                viewMode === 'stack' ? 'bg-white text-blue-700 shadow-2xs' : 'text-stone-600'
+                viewMode === 'stack' ? 'bg-stone-900 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'
               }`}
             >
               <Rows3 className="h-3 w-3" />
@@ -131,7 +132,7 @@ export function BlindTestArena({
               type="button"
               onClick={() => setViewMode('compare')}
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold transition ${
-                viewMode === 'compare' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
+                viewMode === 'compare' ? 'bg-stone-900 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'
               }`}
             >
               <Columns2 className="h-3 w-3" />
@@ -156,14 +157,16 @@ export function BlindTestArena({
               ))}
             </div>
           )}
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-            浮窗三栏对比
-          </button>
+          {!insideModal && (
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              浮窗三栏对比
+            </button>
+          )}
         </div>
       </div>
 
@@ -466,70 +469,71 @@ export function BlindTestArena({
         )}
       </div>
 
-      <CompareModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="4 题盲测全屏三栏对比"
-        subtitle={`${q.category} · ${q.title}`}
-        toolbar={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-1">
-              {blindData.questions.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setQIdx(idx)}
-                  className={`rounded-lg px-2 py-1 text-xs font-bold transition ${
-                    qIdx === idx
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
-                  }`}
-                >
-                  题 {idx + 1}
-                </button>
-              ))}
-            </div>
-            <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setModalLayout('three')}
-                className={`rounded-md px-2 py-1 font-semibold ${
-                  modalLayout === 'three' ? 'bg-white text-blue-700 shadow-2xs' : 'text-stone-600'
-                }`}
-              >
-                三栏并排
-              </button>
-              <button
-                type="button"
-                onClick={() => setModalLayout('pair')}
-                className={`rounded-md px-2 py-1 font-semibold ${
-                  modalLayout === 'pair' ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-600'
-                }`}
-              >
-                两两精读
-              </button>
-            </div>
-            {modalLayout === 'pair' && (
-              <div className="inline-flex gap-1 text-[11px]">
-                {(['AB', 'AC', 'BC'] as const).map((pair) => (
+      {!insideModal && (
+        <CompareModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          title="4 题盲测全屏三栏对比"
+          subtitle={`${q.category} · ${q.title}`}
+          toolbar={
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap gap-1">
+                {blindData.questions.map((item, idx) => (
                   <button
-                    key={pair}
+                    key={item.id}
                     type="button"
-                    onClick={() => setComparePair(pair)}
-                    className={`rounded-md px-2 py-1 font-mono font-bold ${
-                      comparePair === pair
-                        ? 'bg-stone-900 text-white'
-                        : 'bg-white text-stone-600 ring-1 ring-stone-200'
+                    onClick={() => setQIdx(idx)}
+                    className={`rounded-lg px-2 py-1 text-xs font-bold transition ${
+                      qIdx === idx
+                        ? 'bg-stone-900 text-white shadow-xs'
+                        : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100'
                     }`}
                   >
-                    {pair[0]} vs {pair[1]}
+                    题 {idx + 1}
                   </button>
                 ))}
               </div>
-            )}
-          </div>
-        }
-      >
+              <div className="inline-flex rounded-lg border border-stone-200 bg-stone-100 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setModalLayout('three')}
+                  className={`rounded-md px-2 py-1 font-semibold ${
+                    modalLayout === 'three' ? 'bg-stone-900 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  三栏并排
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModalLayout('pair')}
+                  className={`rounded-md px-2 py-1 font-semibold ${
+                    modalLayout === 'pair' ? 'bg-stone-900 text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  两两精读
+                </button>
+              </div>
+              {modalLayout === 'pair' && (
+                <div className="inline-flex gap-1 text-[11px]">
+                  {(['AB', 'AC', 'BC'] as const).map((pair) => (
+                    <button
+                      key={pair}
+                      type="button"
+                      onClick={() => setComparePair(pair)}
+                      className={`rounded-md px-2 py-1 font-mono font-bold ${
+                        comparePair === pair
+                          ? 'bg-stone-900 text-white'
+                          : 'bg-white text-stone-600 ring-1 ring-stone-200'
+                      }`}
+                    >
+                      {pair[0]} vs {pair[1]}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          }
+        >
         <div className="space-y-4">
           {BEGINNER_HINTS[q.id] && (
             <div className="rounded-xl border border-amber-200 bg-amber-50/85 px-4 py-2.5 text-xs leading-relaxed text-amber-950">
@@ -672,6 +676,7 @@ export function BlindTestArena({
           )}
         </div>
       </CompareModal>
+      )}
     </div>
   );
 }

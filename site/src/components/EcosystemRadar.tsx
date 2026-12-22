@@ -22,12 +22,14 @@ export function EcosystemRadar() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-stone-200 bg-white p-0.5 text-xs font-bold shadow-2xs">
+        <div className="flex flex-wrap gap-1.5 text-xs font-bold">
           <button
             type="button"
             onClick={() => setTab('models')}
             className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition cursor-pointer ${
-              tab === 'models' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:text-stone-900'
+              tab === 'models'
+                ? 'bg-stone-900 text-white shadow-xs'
+                : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100'
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
@@ -37,7 +39,9 @@ export function EcosystemRadar() {
             type="button"
             onClick={() => setTab('tools')}
             className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition cursor-pointer ${
-              tab === 'tools' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:text-stone-900'
+              tab === 'tools'
+                ? 'bg-stone-900 text-white shadow-xs'
+                : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100'
             }`}
           >
             <Terminal className="h-3.5 w-3.5" />
@@ -47,7 +51,9 @@ export function EcosystemRadar() {
             type="button"
             onClick={() => setTab('benchmark')}
             className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition cursor-pointer ${
-              tab === 'benchmark' ? 'bg-stone-900 text-white' : 'text-stone-600 hover:text-stone-900'
+              tab === 'benchmark'
+                ? 'bg-stone-900 text-white shadow-xs'
+                : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100'
             }`}
           >
             <Cpu className="h-3.5 w-3.5" />

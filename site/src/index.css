@@ -4,11 +4,32 @@
   html {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
     scroll-behavior: smooth;
-    background-color: #f8f7f4;
+    background-color: #F6F4EF;
+  }
+
+  .overflow-x-auto,
+  .overflow-y-auto {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 113, 108, 0.35) transparent;
   }
 
   code, pre, kbd, samp {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
   }
 }
 
@@ -68,6 +89,50 @@
   50%, 100% { opacity: 0; }
 }
 
+@keyframes stageSceneIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes subSceneIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stageItemIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes captionCueIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .anim-fade-slide {
   animation: fadeSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -93,13 +158,33 @@
   animation: cursorBlink 0.85s step-end infinite;
 }
 
+.anim-stage-in {
+  animation: stageSceneIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-subscene-in {
+  animation: subSceneIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-stage-item {
+  animation: stageItemIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-caption-in {
+  animation: captionCueIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-fade-slide,
   .anim-dash-flow,
   .anim-pulse-ring,
   .anim-oom-shake,
   .anim-pop-in,
-  .anim-cursor-blink {
+  .anim-cursor-blink,
+  .anim-stage-in,
+  .anim-subscene-in,
+  .anim-stage-item,
+  .anim-caption-in {
     animation: none !important;
   }
 }
@@ -271,7 +356,49 @@
   line-height: 1.85;
 }
 
-.reading-large .narrator-prose {
+.reading-large .theater-caption-text {
   font-size: 14.5px;
-  line-height: 1.78;
+  line-height: 1.4;
+}
+
+@media print {
+  body[data-print-mode="cheat-sheet"] #root {
+    display: none !important;
+  }
+
+  body[data-print-mode="cheat-sheet"] .cheat-sheet-print-portal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: #fff !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+  }
+
+  body[data-print-mode="cheat-sheet"] .cheat-sheet-print-portal [role="dialog"],
+  body[data-print-mode="cheat-sheet"] .cheat-sheet-print-dialog {
+    height: auto !important;
+    max-height: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+  }
+
+  body[data-print-mode="cheat-sheet"] .cheat-sheet-print-portal .overflow-y-auto {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  body[data-print-mode="cheat-sheet"] [data-print-hide="true"] {
+    display: none !important;
+  }
+
+  body[data-print-mode="cheat-sheet"] .cheat-sheet-print-portal section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }

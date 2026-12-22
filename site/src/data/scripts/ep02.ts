@@ -13,28 +13,24 @@ export const EP02_SCRIPT = compileEpisodeScript(
       label: '01 文字变数字与坐标',
       badge: '第 1 站',
       modalTabId: 'tok',
-      jumpOffset: 0.2,
     },
     {
       id: 'attention-and-api',
       label: '02 听懂语境与无状态',
       badge: '第 2 站',
       modalTabId: 'tok',
-      jumpOffset: 0.5,
     },
     {
       id: 'next-token-hallucination',
       label: '03 逐字接龙与幻觉',
       badge: '第 3 站',
       modalTabId: 'evo',
-      jumpOffset: 0.5,
     },
     {
       id: 'training-evolution',
       label: '04 进化：草稿纸与手脚',
       badge: '第 4 站',
       modalTabId: 'evo',
-      jumpOffset: 0.5,
     },
   ],
   [

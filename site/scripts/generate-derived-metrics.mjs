@@ -258,6 +258,7 @@ const WEB_SEARCH_METRICS = {
 const VISION_EVAL_METRICS = {
   groundTruth: visionEvalData.ground_truth,
   failureAnalysis: visionEvalData.failure_analysis,
+  v1PassIds: visionEvalData.rounds.v1.results.filter((r) => r.pass).map((r) => r.id),
   v1: {
     score: visionEvalData.rounds.v1.score,
     total: visionEvalData.rounds.v1.total,

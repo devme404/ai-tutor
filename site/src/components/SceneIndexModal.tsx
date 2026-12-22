@@ -115,7 +115,7 @@ export function SceneIndexModal({
                               </span>
                             )}
                           </div>
-                          <div className="mt-1 text-xs leading-snug font-bold text-slate-900">
+                          <div className="mt-1 text-xs leading-snug font-bold text-stone-900">
                             {ch.label}
                           </div>
                           <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-stone-600">

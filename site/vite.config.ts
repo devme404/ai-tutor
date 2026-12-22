@@ -6,8 +6,14 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: './',
+  server: {
+    fs: {
+      allow: ['..'],
+    },
+  },
   plugins: [
     mdx({
+      include: /\.mdx$/,
       remarkPlugins: [remarkGfm],
       providerImportSource: '@mdx-js/react',
     }),
@@ -50,6 +56,10 @@ export default defineConfig({
             if (
               id.includes('InteractiveCanvasShell') ||
               id.includes('ExplainerPrimitives') ||
+              id.includes('TheaterTransportBar') ||
+              id.includes('TheaterOverlays') ||
+              id.includes('useTheaterAudio') ||
+              id.includes('theaterPrefs') ||
               id.includes('motion')
             ) {
               return 'course-explainers-shell';

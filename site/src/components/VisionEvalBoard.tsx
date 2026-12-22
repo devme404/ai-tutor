@@ -4,7 +4,7 @@ import evalData from '../fixtures/05-vision-eval.json';
 import { assetUrl } from '../lib/assets.ts';
 import { markLabExplored } from '../lib/progress.ts';
 import { CodeBlock } from './CodeBlock.tsx';
-import { CompareModal, shouldAutoOpenModal } from './CompareModal.tsx';
+import { CompareModal, shouldAutoOpenModal, useInsideModal } from './CompareModal.tsx';
 
 type FilterType = 'all' | 'error_screenshot' | 'whiteboard' | 'receipt' | 'chart' | 'other' | 'secret';
 
@@ -41,7 +41,8 @@ export function VisionEvalBoard({ autoStartSweep = false }: VisionEvalBoardProps
   const [filter, setFilter] = useState<FilterType>('all');
   const [showPrompts, setShowPrompts] = useState(true);
   const [showRawOutputs, setShowRawOutputs] = useState(false);
-  const [modalOpen, setModalOpen] = useState(() => shouldAutoOpenModal('vision'));
+  const insideModal = useInsideModal();
+  const [modalOpen, setModalOpen] = useState(() => !insideModal && shouldAutoOpenModal('vision'));
   const [sweepingIdx, setSweepingIdx] = useState<number | null>(autoStartSweep ? 0 : null);
   const [sweeping, setSweeping] = useState(autoStartSweep);
 
@@ -127,14 +128,16 @@ export function VisionEvalBoard({ autoStartSweep = false }: VisionEvalBoardProps
           >
             {showPrompts ? '收起 Prompt 对比' : '展开 Prompt 对比'}
           </button>
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-            浮窗深度对比
-          </button>
+          {!insideModal && (
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              浮窗深度对比
+            </button>
+          )}
         </div>
       </div>
 
@@ -258,8 +261,8 @@ export function VisionEvalBoard({ autoStartSweep = false }: VisionEvalBoardProps
               }}
               className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                 filter === f.id
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  ? 'bg-stone-900 text-white shadow-xs'
+                  : 'bg-white text-stone-700 ring-1 ring-stone-200 hover:bg-stone-100'
               }`}
             >
               {f.label}
@@ -397,12 +400,13 @@ export function VisionEvalBoard({ autoStartSweep = false }: VisionEvalBoardProps
         </div>
       </div>
 
-      <CompareModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title={`多模态 Schema Eval 全屏深度对比（${evalData.model} · 15 张实测图）`}
-        subtitle={`当前检查：#${gt.id} ${gt.description}（GT category=${gt.category}, has_secret=${String(gt.has_secret)}）`}
-      >
+      {!insideModal && (
+        <CompareModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          title={`多模态 Schema Eval 全屏深度对比（${evalData.model} · 15 张实测图）`}
+          subtitle={`当前检查：#${gt.id} ${gt.description}（GT category=${gt.category}, has_secret=${String(gt.has_secret)}）`}
+        >
         <div className="space-y-5">
           {/* Wide 2-Column v1 vs v2 Prompt Diff */}
           <div className="grid gap-4 lg:grid-cols-2">
@@ -504,6 +508,7 @@ export function VisionEvalBoard({ autoStartSweep = false }: VisionEvalBoardProps
           </div>
         </div>
       </CompareModal>
+      )}
     </div>
   );
 }
